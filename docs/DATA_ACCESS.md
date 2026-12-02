@@ -32,7 +32,7 @@ writes a manifest of remote sizes and CRC32C checksums. The splits used here:
 |---|---|---|
 | `training_20s` | 1000 | Primary source: non-overlapping 20 s segments |
 | `validation` | 150 | Held-out replication (9.1 s windows from different segments) |
-| `training` | first 100 | The 9.1 s format used by the conference paper |
+| `training` | first 140 | The 9.1 s format used by the conference paper |
 
 ```bash
 source env.sh

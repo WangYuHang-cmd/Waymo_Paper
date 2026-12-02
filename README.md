@@ -24,7 +24,7 @@ contain identifiers only (scenario id, track id, frame index) so that licensed u
 ## Data
 
 WOMD v1.3.1, scenario format, from `gs://waymo_open_dataset_motion_v_1_3_1/uncompressed/scenario/`:
-`training_20s` (all shards), `validation` (all shards) and the first 100 shards of `training`.
+`training_20s` (all shards), `validation` (all shards) and the first 140 shards of `training`.
 Access requires a Google account that has accepted the licence at <https://waymo.com/open>.
 See `docs/DATA_ACCESS.md`.
 

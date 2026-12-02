@@ -22,7 +22,9 @@ import google_crc32c
 from . import paths
 
 # How many shards of each split the project uses (None = all).
-SCOPE = {"training_20s": None, "validation": None, "training": 100}
+# 140 shards of `training` hold about as many usable 9.1 s scenarios as the conference paper analysed
+# (pilot: 39.5% of windows pass its speed filter, 490 windows per shard; see docs/PILOT_REPORT.md).
+SCOPE = {"training_20s": None, "validation": None, "training": 140}
 PILOT = {"training_20s": 20, "training": 10, "validation": 10}
 _CHUNK = 16 * 1024 * 1024
 
