@@ -1,0 +1,19 @@
+[project]
+name = "womdcut"
+version = "0.1.0"
+description = "Cut-in and lane-change analysis on the Waymo Open Motion Dataset"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py", "*_tests.py"]
+addopts = "-q -p no:cacheprovider"
+markers = ["slow: needs real WOMD shards on disk (set RUN_SLOW=1)"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501", "E741"]

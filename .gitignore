@@ -1,0 +1,35 @@
+# environments, local data, manuscript (kept in its own local repository)
+.venv/
+fast/
+paper/
+data/
+
+# data and model artefacts never enter this repository (Waymo licence: no redistribution)
+*.tfrecord*
+*.parquet
+*.feather
+*.npz
+*.npy
+*.pkl
+*.pt
+*.ckpt
+*.h5
+*.zarr/
+qc/review_packs/
+
+# python
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+.ipynb_checkpoints/
+
+# latex build products
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
+*.synctex.gz
