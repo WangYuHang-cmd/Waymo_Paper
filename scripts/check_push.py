@@ -39,7 +39,7 @@ def main() -> int:
         if size > MAX_BYTES:
             problems.append(f"{f}: {size / 1e6:.1f} MB exceeds the 5 MB limit")
         if p.suffix in {".csv", ".tsv"}:
-            with open(p, "r", errors="ignore") as fh:
+            with open(p, errors="ignore") as fh:
                 header = set(fh.readline().strip().replace("\t", ",").split(","))
             if len(header & TRAJECTORY_COLUMNS) >= 2:
                 problems.append(f"{f}: looks like a per-frame trajectory table ({sorted(header & TRAJECTORY_COLUMNS)})")

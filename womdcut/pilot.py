@@ -627,14 +627,14 @@ def chain_segments(probes: list[dict], max_dist: float = 3.0, max_dhead: float =
 def to_jsonable(o):
     if isinstance(o, dict):
         return {str(k): to_jsonable(v) for k, v in o.items()}
-    if isinstance(o, (list, tuple)):
+    if isinstance(o, list | tuple):
         return [to_jsonable(v) for v in o]
     if isinstance(o, np.ndarray):
         return o.tolist()
-    if isinstance(o, (np.integer,)):
+    if isinstance(o, np.integer):
         return int(o)
-    if isinstance(o, (np.floating,)):
+    if isinstance(o, np.floating):
         return float(o)
-    if isinstance(o, (np.bool_,)):
+    if isinstance(o, np.bool_):
         return bool(o)
     return o

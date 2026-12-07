@@ -16,8 +16,8 @@ def main() -> int:
     ok = True
     print(f"python          {sys.version.split()[0]}  ({sys.executable})")
 
-    from google.protobuf.internal import api_implementation
     import google.protobuf as pb
+    from google.protobuf.internal import api_implementation
 
     backend = api_implementation.Type()
     print(f"protobuf        {pb.__version__}  backend={backend}")
