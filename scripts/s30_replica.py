@@ -5,7 +5,8 @@
 For every scenario that passes the conference paper's filter (SDC stored speed >= 5 m/s for >= 50 consecutive
 steps) the candidate entries of womdcut.replica are written, for both frame axes, to
 $WOMD_FAST_ROOT/derived/<run>/replica/<split>/part-NNN.parquet; the scenarios themselves (uid, shard, filter,
-SDC fingerprints for de-duplication) go to .../replica_scenes/<split>/part-NNN.parquet. Lowest priority.
+the SDC's object id and the mined objects_of_interest) go to .../replica_scenes/<split>/part-NNN.parquet.
+Lowest priority.
 """
 from __future__ import annotations
 
@@ -66,9 +67,12 @@ def build_part(task: tuple) -> dict:
         if keep:
             for axis in ("target", "sdc"):
                 rows += replica.candidates(s, axis=axis, prefilter=True)
+        ooi = [int(x) for x in s.objects_of_interest]
         scenes.append({"uid": int(s.uid), "shard": int(s.shard), "sdc_run_ge5": int(run), "kept": bool(keep),
                        "n_candidates": len(rows) - n_before, "n_steps": int(s.n_steps), "flags": int(s.flags),
-                       "fp_sdc": s.fp_sdc.astype(np.uint64).tolist()})
+                       "sdc_id": int(s.object_id[i]) if 0 <= i < s.n_tracks else -1,
+                       "ooi_a": ooi[0] if len(ooi) > 0 else -1, "ooi_b": ooi[1] if len(ooi) > 1 else -1,
+                       "n_ooi": len(ooi)})
     scene_path.unlink(missing_ok=True)
     _write(pa.Table.from_pylist(rows) if rows else pa.table({"uid": pa.array([], type=pa.int64())}), cand_path)
     _write(pa.Table.from_pylist(scenes), scene_path)

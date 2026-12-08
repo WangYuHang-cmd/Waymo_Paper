@@ -7,9 +7,9 @@ Updated: 2026-12-07
 | Stage | Content | State |
 |---|---|---|
 | 0 | Repository, environment, download tooling | done |
-| 1 | Pilot shards, TFRecord/proto parser, compact store, format checks (pilot report) | pilot report done (`docs/PILOT_REPORT.md`); parsing layer written and tested (344 synthetic tests pass), independent review not yet run; data not yet ingested |
-| 2 | Lane association, lane-change/cut-in events, opportunity table, quality control | not started |
-| 3 | Reproduction of the conference results (replica detector, reconciliation table) | not started |
+| 1 | Pilot shards, TFRecord/proto parser, compact store, format checks | done: 182,967 scenarios in the store (`docs/PARSE_LAYER.md`, `docs/PILOT_REPORT.md`) |
+| 2 | Lane association, lane-change events, followers and gaps, event table | event table done for the 20 s segments (`docs/EVENTS.md`); opportunity table and review tool not started |
+| 3 | Reproduction of the conference results (replica detector, reconciliation table) | detector and protocol done (`docs/REPLICATION.md`); results being computed |
 | 4 | Freeze the analysis plan on a development subset | not started |
 | 5 | Core analyses: accepted gaps, opportunity-level hazard, follower response | not started |
 | 6 | Learning-based models: transfer test, causal ML, structural and leader-follower models | not started |
@@ -30,8 +30,11 @@ Updated: 2026-12-07
 - 2026-12-02: download finished for training_20s (1000/1000 shards), validation (150/150) and training shards 0–99. Shards 100–139 of training were added to the scope after the download had started and are still to be fetched.
 - 2026-12-07: parsing layer committed: TFRecord reader/writer with CRC checks (`womdcut/tfrecord.py`), proto conversion (`proto_io.py`), Parquet compact store (`store.py`), synthetic scenes with analytic ground truth (`synth.py`), window-to-segment linkage and event de-duplication (`segments.py`), ingest driver (`ingest.py`, `scripts/s10_parse.py`, `s11_index.py`). The review run that was to check them stopped half-way (expired login) and will be re-run.
 
+- 2026-12-08: all three splits ingested into the store on the SSD (70,541 + 44,097 + 68,329 scenarios, 0 failures, every record's CRC checked). Stage 2 modules written and tested on synthetic ground truth: kinematics, lane graph, lane association, lane changes, followers and gaps; event table built for all 20 s segments (130,839 valid lane changes). Replica of the conference detector and its replication protocol committed before any result.
+- 2026-12-08: first look on the development subset (`docs/EVENTS.md`): the raw contrast of the conference paper reappears with the map-based detector, but it is produced by Waymo's scenario mining. Cut-ins in which cutter and follower are the mined pair have a gap near 6.8 m whoever the follower is, and they make up 54% of the cut-ins in front of the SDC against 24% of the others; among lane changes that were not mined the gaps do not differ.
+
 ## Next steps
 
-1. `python scripts/s01_download.py --all --split training` (shards 100–139, about 18 GB), then `python scripts/s02_verify_raw.py` (size and CRC32C of every raw shard).
-2. Independent review of the parsing layer, then ingestion of the pilot shards and a comparison with the direct parse used in the pilot report.
-3. Ingestion of all splits; stage 2 (lane association, events, opportunity table).
+1. Replication results on the 9.1 s windows (`scripts/s31_replication.py`), then the same split by mining status.
+2. Decide with the authors how the journal paper is framed, given the mining finding.
+3. Opportunity (risk-set) table, follower response, analysis plan freeze, confirmation on the remaining 85% and on the validation split.
