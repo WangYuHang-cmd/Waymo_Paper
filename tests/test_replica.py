@@ -116,6 +116,24 @@ def test_rules_are_applied() -> None:
     assert len(rp.select(tab.assign(v_t=1.0), replace(WIDE, target_moving=True))) == 0
 
 
+def test_physical_event_key_is_shared_by_overlapping_windows() -> None:
+    """The same cut-in seen in two windows cut from one segment gets the same key, different cut-ins do not."""
+    from womdcut.segments import window_from_segment
+
+    proto, _ = synth.scene_cutin_straight(T=199)
+    seg = parse_scenario(proto.SerializeToString(), "synthetic", 0, 0)
+    keys = []
+    for start in (0, 20):
+        win = window_from_segment(seg, start, 91, uid=100 + start, scenario_id=f"w{start}")
+        ev = rp.select(pd.DataFrame(rp.candidates(win)), WIDE)
+        ev = ev[ev.target_is_sdc]
+        assert len(ev) == 1
+        keys.append((ev["phys_key"].iloc[0], int(ev["t_e"].iloc[0]) + start))
+    assert keys[0] == keys[1]                                    # same key, same instant on the segment timeline
+    other, _ = table(synth.scene_cutin_hdv_target)
+    assert set(rp.select(other, WIDE)["phys_key"]).isdisjoint({keys[0][0]})
+
+
 def test_prefilter_changes_no_selection() -> None:
     for scene in (synth.scene_cutin_straight, synth.scene_target_changes_lane, synth.scene_intervening_vehicle,
                   synth.scene_merge, synth.scene_overpass):

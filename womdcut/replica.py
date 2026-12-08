@@ -31,6 +31,11 @@ Targets: the SDC, and every other vehicle within 75 m of the SDC at t_e (NEAR = 
 (NEAR = "any"); TARGET_MOVING optionally requires T's speed >= 2 m/s at t_e.
 One event per (target, cutter): the first entry that passes every rule.
 
+Physical events. Overlapping 9.1 s windows of one 20 s segment share the coordinate frame and hold identical
+states, so the same entry found in two windows has identical global positions of the cutter and of the target
+at the entry step (`cx_e`, `cy_e`, `tx_e`, `ty_e`, metres). Rounded to the centimetre they identify the
+physical event; object ids cannot, because they change between windows.
+
 Metrics at the entry step (the paper's Sec. IV-B): gap = x - (len_C + len_T) / 2 (m); cut-in speed = C's speed
 (km/h); speed difference = v_C - v_T (km/h); TTC = gap / (v_T - v_C) when v_T > v_C (s); minimum distance over
 t_e .. t_c in three versions (bumper gap, centre distance, centre distance minus half lengths); duration
@@ -203,6 +208,8 @@ def _measure(s, sdc, tau, c, te, thr, x, y, ok, speed, length, heading, d_sdc, a
            "n_pre_30": pre[3.0], "n_pre_37": pre[3.7], "n_pre_45": pre[4.5], "stay_end": stay,
            "x_e": float(x[te]), "y_e": float(y[te]), "len_c": float(length[c, te]), "len_t": float(length[tau, te]),
            "v_c": float(speed[c, te]), "v_t": float(speed[tau, te]),
+           "cx_e": float(s.origin[0] + s.xyz[c, te, 0]), "cy_e": float(s.origin[1] + s.xyz[c, te, 1]),
+           "tx_e": float(s.origin[0] + s.xyz[tau, te, 0]), "ty_e": float(s.origin[1] + s.xyz[tau, te, 1]),
            "d_sdc_e": float(d_sdc[tau, te]) if tau != sdc else 0.0,
            "d_sdc_min": float(d_sdc[tau].min()) if tau != sdc else 0.0,
            "n_steps": int(n_steps)}
@@ -271,6 +278,8 @@ def select(table, st: Setting):
     closing = ev["v_t"] - ev["v_c"]
     out = pd.DataFrame({
         "uid": ev["uid"], "target_id": ev["target_id"], "cutter_id": ev["cutter_id"], "target_is_sdc": ev["target_is_sdc"],
+        "phys_key": (ev["cx_e"].round(2).astype(str) + "," + ev["cy_e"].round(2).astype(str) + ","
+                     + ev["tx_e"].round(2).astype(str) + "," + ev["ty_e"].round(2).astype(str)),
         "t_e": ev["t_e"], "side": ev["side"], "gap": ev["gap_e"], "cutin_speed_kmh": 3.6 * ev["v_c"],
         "target_speed_kmh": 3.6 * ev["v_t"], "speed_diff_kmh": 3.6 * (ev["v_c"] - ev["v_t"]),
         "closing": closing, "ttc": np.where(closing > 0, ev["gap_e"] / closing.where(closing > 0), np.nan),
