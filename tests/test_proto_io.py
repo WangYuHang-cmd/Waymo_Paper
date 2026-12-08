@@ -21,6 +21,7 @@ from womdcut.scenario import (  # noqa: E402
     FLAG_LEN_MISMATCH,
     FLAG_SDC_GAPS,
     FLAG_SDC_INVALID,
+    FLAG_TS_DROPPED,
     FLAG_TS_IRREGULAR,
     FLAG_UNKNOWN_FIELDS,
     KIND_CROSSWALK,
@@ -34,6 +35,7 @@ from womdcut.scenario import (  # noqa: E402
     SIDE_RIGHT,
     make_uid,
     split_uid,
+    timestamp_flags,
 )
 
 SPLIT = "synthetic"
@@ -229,6 +231,23 @@ def test_irregular_timestamps_flag():
         s = parse(mp.build_scenario(arr, timestamps=bad))
         assert s.flags & FLAG_TS_IRREGULAR
         np.testing.assert_array_equal(s.timestamps, bad)             # stored as given
+
+
+def test_dropped_frame_flag():
+    """FLAG_TS_DROPPED marks a step longer than 0.15 s; millisecond jitter is only FLAG_TS_IRREGULAR."""
+    arr = vehicles(2, 30)
+    grid = 0.1 * np.arange(30)
+    dropped = np.concatenate([grid[:10], grid[10:] + 0.1])          # one step of 0.2 s, as on real data
+    s = parse(mp.build_scenario(arr, timestamps=dropped))
+    assert s.flags & FLAG_TS_DROPPED and s.flags & FLAG_TS_IRREGULAR
+    jitter = np.concatenate([grid[:10], grid[10:] + 0.003])         # one step of 0.103 s
+    s = parse(mp.build_scenario(arr, timestamps=jitter))
+    assert s.flags & FLAG_TS_IRREGULAR and not s.flags & FLAG_TS_DROPPED
+    assert not parse(mp.build_scenario(arr, timestamps=grid)).flags & (FLAG_TS_DROPPED | FLAG_TS_IRREGULAR)
+    assert not parse(mp.build_scenario(arr, timestamps=None)).flags & FLAG_TS_DROPPED   # synthesised grid
+    assert timestamp_flags(np.array([0.0, 0.1, 0.3])) == FLAG_TS_DROPPED | FLAG_TS_IRREGULAR
+    assert timestamp_flags(np.array([0.0, np.nan])) == FLAG_TS_IRREGULAR
+    assert timestamp_flags(np.array([0.0])) == timestamp_flags(np.array([])) == 0
 
 
 # ---- indices versus ids, SDC -------------------------------------------------------------------

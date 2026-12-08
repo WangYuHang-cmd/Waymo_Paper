@@ -2,7 +2,8 @@
 
 Rules enforced here
 - Raw data and large artefacts live under WOMD_DATA_ROOT (data disk).
-- Frequently-read, medium-size derived data may live under WOMD_FAST_ROOT (system SSD).
+- Frequently-read derived data may live under WOMD_FAST_ROOT (system SSD), including the compact store
+  (WOMD_STORE_ROOT; env.sh sets it to WOMD_FAST_ROOT/store, the default without env.sh is the data disk).
   That directory is capped (FAST_CAP_GB) and writes are refused when the SSD is nearly full,
   in which case the caller falls back to the data disk.
 - Nothing data-like is ever written inside the code repository except aggregate results.
@@ -21,7 +22,7 @@ WOMD_VERSION = "womd_v1_3_1"
 BUCKET = "gs://waymo_open_dataset_motion_v_1_3_1/uncompressed/scenario"
 
 RAW = DATA / "raw" / WOMD_VERSION / "scenario"
-STORE = DATA / "store"
+STORE = Path(os.environ.get("WOMD_STORE_ROOT", DATA / "store"))   # env.sh puts it on the SSD: FAST / "store"
 DERIVED = DATA / "derived"
 MODELS = DATA / "models"
 MANIFESTS = DATA / "manifests"
@@ -73,6 +74,14 @@ def fast_ok(extra_gb: float = 0.0) -> bool:
         return False
     # cache/ holds only tiny tool caches; everything else counts toward the cap
     return dir_size_gb(FAST) + extra_gb <= FAST_CAP_GB
+
+
+def fast_budget_gb() -> float:
+    """GB that may still be written under FAST: the smaller of the room left under FAST_CAP_GB and the SSD's
+    free space above SSD_MIN_FREE_GB (0 when either is used up)."""
+    FAST.mkdir(parents=True, exist_ok=True)
+    free_gb = shutil.disk_usage(FAST).free / 1e9
+    return max(0.0, min(FAST_CAP_GB - dir_size_gb(FAST), free_gb - SSD_MIN_FREE_GB))
 
 
 def hot_dir(kind: str, run_id: str, extra_gb: float = 0.0) -> Path:

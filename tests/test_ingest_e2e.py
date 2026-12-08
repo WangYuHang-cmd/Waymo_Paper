@@ -30,6 +30,7 @@ from womdcut.proto_io import parse_scenario
 from womdcut.scenario import (
     FLAG_SDC_GAPS,
     FLAG_SDC_INVALID,
+    FLAG_TS_DROPPED,
     FLAG_TS_IRREGULAR,
     TYPE_VEHICLE,
     MapArrays,
@@ -184,9 +185,11 @@ def test_part_roundtrip_field_by_field(roots: Roots, protos: list) -> None:
     assert (log["tracks_path"], log["maps_path"]) == (str(tracks), str(maps))
     assert (log["tracks_bytes"], log["maps_bytes"]) == (tracks.stat().st_size, maps.stat().st_size)
     assert log["bytes_out"] == tracks.stat().st_size + maps.stat().st_size
-    # flag bits: protos[12] has SDC gaps, [13] no SDC, [15] SDC gaps and irregular timestamps
+    # flag bits: protos[12] has SDC gaps, [13] no SDC, [15] SDC gaps and a timestamp moved by +50 ms (a step of
+    # 0.15 s plus rounding, which counts as a dropped frame, and a step of 0.05 s)
     want = {name: sum(bool(s.flags & bit) for s in expected.values()) for name, bit in FLAG_BITS.items()}
-    assert want == {"len_mismatch": 0, "ts_irregular": 1, "sdc_invalid": 1, "unknown_fields": 0, "sdc_gaps": 2}
+    assert want == {"len_mismatch": 0, "ts_irregular": 1, "sdc_invalid": 1, "unknown_fields": 0, "sdc_gaps": 2,
+                    "ts_dropped": 1}
     assert log["flag_counts"] == want and log["n_flagged"] == 3
     assert log["seconds"] >= 0.0 and log["peak_rss_mb"] > 20.0
     log_path = roots.logs / SPLIT / "part-000.json"
@@ -204,7 +207,7 @@ def test_part_roundtrip_field_by_field(roots: Roots, protos: list) -> None:
                              dataclasses.replace(ref, map=None))
     assert stored[3].flags == FLAG_SDC_GAPS and stored[4].n_steps == 199 and stored[4].map.sig_t.size > 0
     assert stored[5].flags == FLAG_SDC_INVALID and stored[5].sdc_track_index == -1
-    assert stored[6].flags == FLAG_SDC_GAPS | FLAG_TS_IRREGULAR
+    assert stored[6].flags == FLAG_SDC_GAPS | FLAG_TS_IRREGULAR | FLAG_TS_DROPPED
 
 
 def test_part_without_map(roots: Roots, protos: list) -> None:
@@ -278,13 +281,18 @@ def test_idempotent(roots: Roots, protos: list) -> None:
     assert forced["status"] == "ok" and stat_key(tracks)[0] != before[0][0]
     assert (tracks.read_bytes(), maps.read_bytes()) == old
 
-    # another set of shards is another request
-    fewer = ingest.ingest_part(SPLIT, 0, [files[0], files[2]], **roots.kw())
+    # a request that leaves out shards of the part on disk is refused unless forced (it would drop scenarios)
+    held = [stat_key(p) for p in (tracks, maps, log_path)]
+    with pytest.raises(IngestError, match="holds shards 1 that this request leaves out"):
+        ingest.ingest_part(SPLIT, 0, [files[0], files[2]], **roots.kw())
+    assert [stat_key(p) for p in (tracks, maps, log_path)] == held
+    assert not log_path.with_suffix(".error.json").exists()
+    fewer = ingest.ingest_part(SPLIT, 0, [files[0], files[2]], force=True, **roots.kw())
     assert fewer["status"] == "ok" and fewer["scenarios_written"] == 3
     assert [s.uid for s in store.read_part(SPLIT, 0, roots.store)] == [
         make_uid(SPLIT, 0, 0), make_uid(SPLIT, 0, 1), make_uid(SPLIT, 2, 0)]
     assert ingest.ingest_part(SPLIT, 0, [files[2], files[0]], **roots.kw())["status"] == "skipped"
-    assert ingest.ingest_part(SPLIT, 0, files.values(), **roots.kw())["status"] == "ok"
+    assert ingest.ingest_part(SPLIT, 0, files.values(), **roots.kw())["status"] == "ok"   # more shards: no force needed
 
     # a shard that changed size, an output that is not what the log describes, a missing log: all redone
     synth.write_synthetic_shard(files[1], protos[2:4])
@@ -318,8 +326,8 @@ def test_maps_follow_the_tracks(roots: Roots, protos: list) -> None:
     assert ingest.ingest_part(SPLIT, 0, files.values(), **roots.kw())["status"] == "skipped"
     assert all(s.map is not None for s in store.read_part(SPLIT, 0, roots.store))
 
-    # a tracks-only run of other shards makes the maps file stale: it is removed, readers keep working
-    log = ingest.ingest_part(SPLIT, 0, [files[1]], with_map=False, **roots.kw())
+    # a (forced) tracks-only run of other shards makes the maps file stale: it is removed, readers keep working
+    log = ingest.ingest_part(SPLIT, 0, [files[1]], with_map=False, force=True, **roots.kw())
     assert log["has_maps"] is False and log["stale_maps_removed"] is True and not maps.exists()
     assert [s.map for s in store.read_part(SPLIT, 0, roots.store)] == [None]
     assert store.build_index(SPLIT, roots.store).num_rows == 1
@@ -695,8 +703,70 @@ def test_index_copy_on_the_ssd(roots: Roots, protos: list, monkeypatch: pytest.M
     info = ingest.write_split_index(SPLIT, roots.store, fast)
     assert info["fast_path"] is None and not copy.exists() and main.is_file()
 
+    # the store itself on the SSD: the index is its own copy, so nothing is copied and nothing is removed
+    monkeypatch.setattr(paths, "fast_ok", lambda extra_gb=0.0: pytest.fail("fast_ok must not be consulted"))
+    info = ingest.write_split_index(SPLIT, roots.store, roots.store / "index")
+    assert info["fast_path"] == info["path"] == str(main) and main.is_file()
+
     with pytest.raises(FileNotFoundError):
         ingest.write_split_index("validation", roots.store, fast)
+
+
+def test_ssd_budget_limits_the_parts_started(roots: Roots, protos: list, monkeypatch: pytest.MonkeyPatch,
+                                             capsys: pytest.CaptureFixture) -> None:
+    files = write_shards(roots.raw, {0: protos[0:2], 10: protos[2:3], 20: protos[3:4]}, 30)
+    monkeypatch.setattr(paths, "FAST", roots.store.parent)            # the store lies inside the SSD directory
+    need0 = ingest.STORE_RAW_RATIO * files[0].stat().st_size / 1e9      # estimate for part 0 (no part written yet)
+    monkeypatch.setattr(paths, "fast_budget_gb", lambda: 1.0001 * need0)
+    out = ingest.run_ingest(SPLIT, [0, 10, 20], workers=1, **roots.driver_kw())
+    assert out["over_budget"] == [1, 2] and out["n_ok"] == 1 and out["n_failed"] == 0
+    assert "SSD budget exhausted: 2 parts not started (1-2)" in capsys.readouterr().out
+    assert sorted(p.name for p in (roots.store / SPLIT / "tracks").iterdir()) == ["part-000.parquet"]
+
+    # the ratio of the parts written so far replaces the default
+    log = json.loads((roots.logs / SPLIT / "part-000.json").read_text())
+    assert ingest._store_raw_ratio(SPLIT, roots.logs) == pytest.approx(log["bytes_out"] / log["bytes_in"])
+
+    monkeypatch.setattr(paths, "FAST", roots.store.parent / "elsewhere")   # store not on the SSD: no budget
+    out = ingest.run_ingest(SPLIT, [0, 10, 20], workers=1, **roots.driver_kw())
+    assert out["over_budget"] == [] and out["n_ok"] == 2 and out["n_skipped"] == 1
+
+
+def test_fast_budget(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(paths, "FAST", tmp_path)
+    monkeypatch.setattr(paths, "SSD_MIN_FREE_GB", 0.0)
+    monkeypatch.setattr(paths, "FAST_CAP_GB", 1e-5)                   # 10 kB
+    (tmp_path / "a.bin").write_bytes(b"x" * 4000)
+    assert paths.fast_budget_gb() == pytest.approx(6e-6)
+    (tmp_path / "b.bin").write_bytes(b"x" * 8000)
+    assert paths.fast_budget_gb() == 0.0
+    monkeypatch.setattr(paths, "FAST_CAP_GB", 1e6)
+    monkeypatch.setattr(paths, "SSD_MIN_FREE_GB", 1e9)                # far more than any disk: no room
+    assert paths.fast_budget_gb() == 0.0
+
+
+def _child(code: str, **env: str) -> str:
+    """stdout of `python -c code` in a fresh process with the test environment plus `env`."""
+    full = {**os.environ, "PYTHONPATH": os.pathsep.join(p for p in sys.path if p), **env}
+    out = subprocess.run([sys.executable, "-c", code], env=full, capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    return out.stdout.strip()
+
+
+def test_lower_priority_in_a_child_process() -> None:
+    psutil = pytest.importorskip("psutil")
+    code = ("import os, psutil\nfrom womdcut import ingest\ningest.lower_priority()\n"
+            "print(os.nice(0), int(psutil.Process().ionice().ioclass))")
+    assert _child(code).split() == ["19", str(int(psutil.IOPRIO_CLASS_IDLE))]
+
+
+def test_store_root_from_the_environment(tmp_path: Path) -> None:
+    code = "from womdcut import paths\nprint(paths.STORE)"
+    assert _child(code, WOMD_STORE_ROOT=str(tmp_path / "ssd" / "store")) == str(tmp_path / "ssd" / "store")
+    env = {k: v for k, v in os.environ.items() if k != "WOMD_STORE_ROOT"}
+    full = {**env, "PYTHONPATH": os.pathsep.join(p for p in sys.path if p), "WOMD_DATA_ROOT": str(tmp_path / "d")}
+    out = subprocess.run([sys.executable, "-c", code], env=full, capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0 and out.stdout.strip() == str(tmp_path / "d" / "store")
 
 
 # ---- command line ------------------------------------------------------------------------------------
@@ -714,7 +784,8 @@ def test_scripts(tmp_path: Path, protos: list) -> None:
     for i, scenes in layout.items():
         synth.write_synthetic_shard(files[i], scenes)
     write_manifest(data / "manifests" / f"remote_{split}.csv", files, split=split)
-    env = {**os.environ, "WOMD_DATA_ROOT": str(data), "WOMD_FAST_ROOT": str(fast), "WOMD_SSD_MIN_FREE_GB": "0",
+    env = {**{k: v for k, v in os.environ.items() if k != "WOMD_STORE_ROOT"},   # never the real store on the SSD
+           "WOMD_DATA_ROOT": str(data), "WOMD_FAST_ROOT": str(fast), "WOMD_SSD_MIN_FREE_GB": "0",
            "WOMD_CODE": str(REPO), "PYTHONPATH": os.pathsep.join(p for p in sys.path if p)}
 
     def run(script: str, *args: str) -> subprocess.CompletedProcess:

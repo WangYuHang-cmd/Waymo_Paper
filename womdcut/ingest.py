@@ -53,6 +53,8 @@ MEM_RESERVE_GB = 3.0       # memory left to the rest of the machine when the num
 MEM_PER_WORKER_GB = 1.2    # budget of one worker
 MEM_PAUSE_GB = 2.5         # no new part is started while MemAvailable is below this
 _POLL_S = 2.0              # s, how often the parent looks at memory while it waits
+STORE_RAW_RATIO = 0.3      # store bytes per raw byte assumed before any part of the split has been written
+DEFAULT_WORKERS = 3        # the workstation is shared with projects that take precedence
 
 # name -> bit of every FLAG_* constant of the contract, in definition order
 FLAG_BITS = {name[5:].lower(): value for name, value in vars(scenario).items() if name.startswith("FLAG_")}
@@ -100,6 +102,21 @@ def mem_available_gb() -> float:
     return math.inf
 
 
+def lower_priority() -> None:
+    """Lowest CPU priority (nice 19) and the idle I/O class for this process and for every worker it starts
+    afterwards (both settings are inherited). The workstation is shared with jobs that take precedence."""
+    try:
+        os.nice(19 - os.nice(0))
+    except OSError as exc:
+        print(f"warning: CPU priority unchanged ({exc})", flush=True)
+    try:
+        import psutil
+
+        psutil.Process().ionice(psutil.IOPRIO_CLASS_IDLE)
+    except Exception as exc:   # psutil missing, or no I/O classes on this platform
+        print(f"warning: I/O priority unchanged ({exc})", flush=True)
+
+
 def worker_count(requested: int, mem_gb: float) -> int:
     """Number of worker processes: max(1, min(requested, floor((mem_gb - 3) / 1.2))), mem_gb = MemAvailable."""
     if math.isinf(mem_gb):
@@ -137,6 +154,24 @@ def _ranges(numbers: Iterable[int]) -> str:
 
 
 # ---- one part ---------------------------------------------------------------------------------
+
+def _refuse_to_drop_shards(log_path: Path, requested: list[int], split: str, part: int) -> None:
+    """IngestError if the part on disk was written from shards that this request leaves out.
+
+    Replacing such a part would silently drop the scenarios of those shards (for example after
+    `s10_parse.py --shards 3` on a complete part 0); force=True does it on purpose.
+    """
+    try:
+        with open(log_path) as fh:
+            log = json.load(fh)
+        held = {int(d["shard"]) for d in log["shards"]} if log.get("status") == "ok" else set()
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):   # no or unreadable log: nothing to protect
+        return
+    dropped = held - set(requested)
+    if dropped:
+        raise IngestError(f"{split} part {part:03d} on disk holds shards {_ranges(dropped)} that this request leaves "
+                          f"out; use force=True (--force) to replace it with shards {_ranges(requested)} only")
+
 
 class _Counters:
     """Filled by _scenarios while store.write_part consumes it."""
@@ -262,6 +297,9 @@ def ingest_part(split: str, part: int, shard_paths: Iterable[str | os.PathLike[s
 
     Idempotent: when the part on disk was made from exactly these shards (same names and sizes) and has maps
     if `with_map`, nothing is read or written and the stored log is returned with status "skipped".
+    Without `force`, a request that leaves out shards the part on disk was made from raises IngestError and
+    changes nothing (replacing the part would drop their scenarios); the same or a larger set of shards is
+    ingested as usual.
     All or nothing: a truncated or corrupted shard, an unparsable record or a scenario that violates the
     contract raises IngestError (the original exception is its __cause__) and no part file is created or
     changed; an output of an earlier successful run stays as it was, with its log.
@@ -288,6 +326,8 @@ def ingest_part(split: str, part: int, shard_paths: Iterable[str | os.PathLike[s
     t0 = time.perf_counter()
     counters = _Counters()
     with _part_lock(log_path):
+        if not force:
+            _refuse_to_drop_shards(log_path, [i for i, _ in shards], split, part)
         try:
             inputs = [{"shard": i, "name": p.name, "bytes": p.stat().st_size} for i, p in shards]
             if not force:
@@ -543,7 +583,54 @@ def _run_tasks(tasks: list[dict], n_workers: int, func: Callable[[dict], dict] =
 
 # ---- driver -------------------------------------------------------------------------------------
 
-def run_ingest(split: str, shard_ids: Iterable[int] | None = None, workers: int = 6, with_map: bool = True,
+def _store_on_ssd(store_root: Path | None) -> bool:
+    root = Path(store_root) if store_root is not None else paths.STORE
+    try:
+        root.resolve().relative_to(paths.FAST.resolve())
+    except ValueError:
+        return False
+    return True
+
+
+def _store_raw_ratio(split: str, log_dir: Path | None) -> float:
+    """Store bytes per raw byte over the parts of `split` written so far (STORE_RAW_RATIO when there are none)."""
+    out = raw = 0
+    for path in _log_path(split, 0, log_dir).parent.glob("part-*.json"):
+        if path.name.endswith(".error.json"):
+            continue
+        try:
+            with open(path) as fh:
+                log = json.load(fh)
+            if log.get("status") == "ok":
+                out, raw = out + int(log["bytes_out"]), raw + int(log["bytes_in"])
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return out / raw if raw > 0 and out > 0 else STORE_RAW_RATIO
+
+
+def _fit_ssd_budget(tasks: list[dict], split: str, store_root: Path | None,
+                    log_dir: Path | None) -> tuple[list[dict], list[int]]:
+    """When the store lies on the SSD (inside womdcut.paths.FAST), keep the tasks, in order, whose estimated
+    output fits womdcut.paths.fast_budget_gb(); returns (tasks kept, part numbers left out). The estimate of a
+    part is its raw bytes times the store/raw ratio of the parts already written."""
+    if not tasks or not _store_on_ssd(store_root):
+        return tasks, []
+    ratio = _store_raw_ratio(split, log_dir)
+    budget = paths.fast_budget_gb()
+    kept: list[dict] = []
+    left: list[int] = []
+    used = 0.0
+    for task in tasks:
+        need = ratio * sum(Path(p).stat().st_size for p in task["shard_paths"]) / 1e9
+        if not left and used + need <= budget:
+            kept.append(task)
+            used += need
+        else:
+            left.append(task["part"])
+    return kept, left
+
+
+def run_ingest(split: str, shard_ids: Iterable[int] | None = None, workers: int = DEFAULT_WORKERS, with_map: bool = True,
                force: bool = False, *, raw_dir: Path | None = None, store_root: Path | None = None,
                log_dir: Path | None = None, manifest: Path | None = None) -> dict:
     """Ingest every part of `split` that is ready (see plan_parts), in parallel, one task per part.
@@ -557,9 +644,11 @@ def run_ingest(split: str, shard_ids: Iterable[int] | None = None, workers: int 
                the directory that holds the shard files of this split).
 
     Prints one line per part that was run, and summary lines for parts that were complete or not ready.
+    When the store lies on the SSD, parts whose estimated output does not fit womdcut.paths.fast_budget_gb()
+    are not started (listed in "over_budget").
     Returns {"split", "workers", "seconds", "n_ok", "n_skipped", "n_failed", "parts": [the dict of
     ingest_part or {"status": "failed", "split", "part", "error"} for every planned part, by part number],
-    "missing": {part: shard indices that are absent or have the wrong size}}.
+    "missing": {part: shard indices that are absent or have the wrong size}, "over_budget": [part numbers]}.
     """
     t0 = time.perf_counter()
     explicit = shard_ids is not None
@@ -592,6 +681,10 @@ def run_ingest(split: str, shard_ids: Iterable[int] | None = None, workers: int 
                       "force": force, "log_dir": None if log_dir is None else str(log_dir)})
     if results:
         print(f"{tag} already complete: {len(results)} parts ({_ranges(results)})", flush=True)
+    tasks, over_budget = _fit_ssd_budget(tasks, split, store_root, log_dir)
+    if over_budget:
+        print(f"{tag} SSD budget exhausted: {len(over_budget)} parts not started ({_ranges(over_budget)}); free space "
+              f"on the SSD or raise WOMD_FAST_CAP_GB, then run again", flush=True)
 
     mem = mem_available_gb()
     n_workers = min(worker_count(workers, mem), max(1, len(tasks)))
@@ -620,7 +713,7 @@ def run_ingest(split: str, shard_ids: Iterable[int] | None = None, workers: int 
           flush=True)
     return {"split": split, "workers": n_workers, "seconds": seconds, "n_ok": counts["ok"],
             "n_skipped": counts["skipped"], "n_failed": counts["failed"],
-            "parts": [results[p] for p in sorted(results)], "missing": missing}
+            "parts": [results[p] for p in sorted(results)], "missing": missing, "over_budget": over_budget}
 
 
 # ---- index --------------------------------------------------------------------------------------
@@ -631,6 +724,8 @@ def write_split_index(split: str, store_root: Path | None = None, fast_dir: Path
     The copy goes to `fast_dir` (default womdcut.paths.FAST_STORE / "index") under the same file name when
     womdcut.paths.fast_ok allows the extra bytes. When it does not, an older copy there is removed, so that
     the SSD never holds an index that disagrees with the store.
+    When the store itself lies on the SSD the two paths are the same file: nothing is copied or removed and
+    `fast_path` is the index path.
 
     Returns {"split", "path", "fast_path" (None if not copied), "rows" (scenarios), "parts", "bytes"}.
     """
@@ -639,7 +734,9 @@ def write_split_index(split: str, store_root: Path | None = None, fast_dir: Path
     size = path.stat().st_size
     fast_path = (Path(fast_dir) if fast_dir is not None else paths.FAST_STORE / "index") / path.name
     paths.assert_not_in_repo(fast_path)
-    if paths.fast_ok(size / 1e9):
+    if fast_path.resolve() == path.resolve():     # the store itself is on the SSD: nothing to copy
+        pass
+    elif paths.fast_ok(size / 1e9):
         fast_path.parent.mkdir(parents=True, exist_ok=True)
         tmp = fast_path.with_name(fast_path.name + ".tmp")
         try:

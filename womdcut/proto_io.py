@@ -42,15 +42,16 @@ from womdcut.scenario import (
     KIND_STOP_SIGN,
     SIDE_LEFT,
     SIDE_RIGHT,
+    TS_STEP,
     TYPE_VEHICLE,
     MapArrays,
     ScenarioArrays,
     make_uid,
+    timestamp_flags,
     wrap_angle,
 )
 
-DT = 0.1        # s, nominal sampling interval
-TS_TOL = 1e-3   # s, tolerated deviation of a timestamp difference from DT
+DT = TS_STEP    # s, nominal sampling interval (timestamps are synthesised on this grid when none are stored)
 
 # Columns of the raw state table, in this order (ObjectState fields; `valid` becomes 1.0 / 0.0).
 _STATE_GET = attrgetter("center_x", "center_y", "center_z", "length", "width", "height", "heading",
@@ -309,8 +310,10 @@ def parse_scenario(data: bytes | scenario_pb2.Scenario, split: str, shard: int, 
         arrays, `origin` and `flags` are identical either way.
 
     Track arrays are [N, T] with T = len(timestamps_seconds). A track with a different number of states
-    is truncated or padded with invalid states and FLAG_LEN_MISMATCH is set. Without any timestamps, T is
-    the largest state count, timestamps are 0.1 * t and FLAG_TS_IRREGULAR is set. Invalid states are NaN
+    is truncated or padded with invalid states and FLAG_LEN_MISMATCH is set (on real data the timestamps are
+    then the incomplete side, so truncation misaligns states and times: such scenarios must be excluded).
+    FLAG_TS_IRREGULAR and FLAG_TS_DROPPED come from womdcut.scenario.timestamp_flags. Without any timestamps,
+    T is the largest state count, timestamps are 0.1 * t and FLAG_TS_IRREGULAR is set. Invalid states are NaN
     in xyz, size, heading and vel. Units: metres, seconds, radians (heading wrapped to [-pi, pi)), m/s;
     `speed_limit_mph` stays in miles per hour as in the proto (NaN when the lane has no value).
 
@@ -337,8 +340,7 @@ def parse_scenario(data: bytes | scenario_pb2.Scenario, split: str, shard: int, 
     raw, n_steps, counts = _raw_states(tracks, n_ts if n_ts else None)
     if n_ts:
         timestamps = np.fromiter(sc.timestamps_seconds, dtype=np.float64, count=n_ts)
-        if n_ts > 1 and not bool(np.all(np.abs(np.diff(timestamps) - DT) <= TS_TOL)):
-            flags |= FLAG_TS_IRREGULAR
+        flags |= timestamp_flags(timestamps)
     else:
         timestamps = DT * np.arange(n_steps, dtype=np.float64)
         flags |= FLAG_TS_IRREGULAR

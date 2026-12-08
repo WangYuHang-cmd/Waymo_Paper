@@ -5,7 +5,10 @@ Conventions
 - Coordinates are metres in the scenario's global frame (x east, y north, z up), stored RELATIVE to
   `origin` as float32. `origin` is float64 and has integer-metre values, so `origin + xyz` reproduces the
   raw value to ~1e-4 m. Never compare relative coordinates across scenarios without adding the origin.
-- Time index t runs over 0..T-1 at 10 Hz (T = 91 for 9.1 s windows, ~199 for 20 s segments).
+- Time index t runs over 0..T-1 at 10 Hz (T = 91 for 9.1 s windows, ~199 for 20 s segments). Step t is at
+  `timestamps[t]`; frames can be missing from the log (FLAG_TS_DROPPED), so derivatives must use timestamps.
+- `current_time_index` is -1 when the proto has none (all 20 s segments): never use it as an array index
+  without checking.
 - Track arrays are dense [N, T]; entries where `valid` is False are NaN (0 for integer arrays).
 - `heading` is wrapped to [-pi, pi) at parse time (the raw data is not always normalised).
 - `objects_of_interest` holds object IDS (Track.id); `sdc_track_index` and `ttp_index` are INDICES
@@ -31,11 +34,39 @@ SPLIT_CODES = {"training_20s": 1, "training": 2, "validation": 3, "synthetic": 9
 SPLIT_NAMES = {v: k for k, v in SPLIT_CODES.items()}
 
 # ---- flag bits ---------------------------------------------------------------------------------
+# What the bits mean on real data (pilot, docs/PILOT_REPORT.md):
+# - FLAG_LEN_MISMATCH (0.2% of 20 s segments): the tracks hold MORE states than there are timestamps and the
+#   states stay on a regular 0.1 s grid, i.e. timestamps are missing rather than frames. The parser truncates
+#   the tracks to the timestamps, which misaligns states and times after the first missing timestamp:
+#   EXCLUDE these scenarios from every analysis.
+# - FLAG_TS_IRREGULAR (about 10% of 20 s segments): mostly 1-5 ms jitter of the timestamp steps; harmless
+#   when derivatives use the timestamps.
+# - FLAG_TS_DROPPED (about 2.5% of 20 s segments): a step longer than 0.15 s; the states skip that frame too
+#   (the displacement over the step is twice the usual one), so timestamps are right and must be used.
 FLAG_LEN_MISMATCH = 1 << 0     # some track's number of states != number of timestamps
-FLAG_TS_IRREGULAR = 1 << 1     # timestamps are not a regular 0.1 s grid (tolerance 1 ms)
+FLAG_TS_IRREGULAR = 1 << 1     # timestamps are not a regular 0.1 s grid (tolerance TS_TOL), or were synthesised
 FLAG_SDC_INVALID = 1 << 2      # sdc_track_index missing, out of range, or not a vehicle
 FLAG_UNKNOWN_FIELDS = 1 << 3   # the proto carried fields our compiled schema does not know
 FLAG_SDC_GAPS = 1 << 4         # the SDC track has invalid states
+FLAG_TS_DROPPED = 1 << 5       # some timestamp step exceeds TS_DROP: a frame is missing from the log
+
+TS_STEP = 0.1    # s, nominal sampling interval
+TS_TOL = 1e-3    # s, tolerated deviation of a timestamp step from TS_STEP (FLAG_TS_IRREGULAR)
+TS_DROP = 0.15   # s, a longer timestamp step means a missing frame (FLAG_TS_DROPPED)
+
+
+def timestamp_flags(timestamps: np.ndarray) -> int:
+    """FLAG_TS_IRREGULAR and FLAG_TS_DROPPED of a vector of timestamps in seconds (0 for fewer than 2)."""
+    t = np.asarray(timestamps, dtype=np.float64)
+    if t.size < 2:
+        return 0
+    d = np.diff(t)
+    flags = 0
+    if not bool(np.all(np.abs(d - TS_STEP) <= TS_TOL)):    # NaN steps count as irregular
+        flags |= FLAG_TS_IRREGULAR
+    if bool((d > TS_DROP).any()):
+        flags |= FLAG_TS_DROPPED
+    return flags
 
 
 def make_uid(split: str, shard: int, rec: int) -> int:

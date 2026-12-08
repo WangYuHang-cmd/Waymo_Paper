@@ -5,15 +5,24 @@
 ```
 raw TFRecord shards            $WOMD_DATA_ROOT/raw/womd_v1_3_1/scenario/<split>/
    | womdcut.tfrecord + womdcut.proto_io            (s10_parse)
-compact store                  $WOMD_DATA_ROOT/store/<split>/{tracks,maps}/part-NNN.parquet
+compact store                  $WOMD_STORE_ROOT/<split>/{tracks,maps}/part-NNN.parquet
    | womdcut.store.load_scenario -> ScenarioArrays  (womdcut/scenario.py is the contract)
 derived tables                 events, opportunities, time series (later stages)
 ```
 
+The compact store is read by every later stage, so `env.sh` puts it on the system SSD
+(`WOMD_STORE_ROOT=$WOMD_FAST_ROOT/store`, about 50 GB); without that variable it is `$WOMD_DATA_ROOT/store`.
+To move it, set `WOMD_STORE_ROOT` and re-run `s10_parse.py` and `s11_index.py` (or move the directory).
+While the store is on the SSD, `s10_parse.py` starts only the parts that fit the SSD budget
+(`WOMD_FAST_CAP_GB`, `WOMD_SSD_MIN_FREE_GB`; see `womdcut/paths.py`).
+
 ## In-memory contract
 
 `womdcut.scenario.ScenarioArrays` and `MapArrays`. Read the docstrings there; they define units,
-frames, index-vs-id conventions and flag bits.
+frames, index-vs-id conventions and flag bits. Two flags matter for every analysis: scenarios with
+`FLAG_LEN_MISMATCH` (0.2% of 20 s segments; their tracks are misaligned with their timestamps) are
+excluded, and `FLAG_TS_DROPPED` (about 2.5%) marks missing frames, which is why derivatives always use
+the timestamps.
 
 ## Scenario key
 
@@ -62,7 +71,7 @@ One row per scenario: `uid`, `scenario_id`, `part`, `row` (position inside the p
 `n_steps`, `n_features`, `sdc_track_index`, `flags`, `n_vehicles`, and the SDC's speed summary used
 for the conference paper's scenario filter. Small enough to keep on the SSD.
 
-## What never leaves the data disks
+## What never enters the repository
 
-Raw shards, the compact store and every per-frame derived table. The repository holds code and
-aggregates only.
+Raw shards, the compact store and every per-frame derived table stay on the local disks (data disk or
+SSD). The repository holds code and aggregates only.

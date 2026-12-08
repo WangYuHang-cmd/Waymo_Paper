@@ -14,6 +14,8 @@ from womdcut.fphash import fp_dims_series, fp_sdc_series
 from womdcut.scenario import (
     FLAG_SDC_GAPS,
     FLAG_SDC_INVALID,
+    FLAG_TS_DROPPED,
+    FLAG_TS_IRREGULAR,
     FLAG_UNKNOWN_FIELDS,
     TYPE_PEDESTRIAN,
     TYPE_VEHICLE,
@@ -195,6 +197,22 @@ def test_window_sdc_flags_and_dropped_sdc():
 
     seg.object_type[SDC] = TYPE_PEDESTRIAN
     assert window_from_segment(seg, 0, 40, uid=5, scenario_id="d").flags & FLAG_SDC_INVALID
+
+
+def test_window_timestamp_flags_are_recomputed():
+    """A dropped frame of the segment flags only the windows that contain it."""
+    seg = make_segment(3, uid=1)
+    seg.timestamps = seg.timestamps.copy()
+    seg.timestamps[150:] += 0.1                                     # the step 149 -> 150 lasts 0.2 s
+    seg.flags |= FLAG_TS_IRREGULAR | FLAG_TS_DROPPED                # as the parser would flag this segment
+    early = window_from_segment(seg, 0, uid=2, scenario_id="a")      # steps 0..90
+    assert early.flags == FLAG_UNKNOWN_FIELDS
+    late = window_from_segment(seg, 100, uid=3, scenario_id="b")     # steps 100..190 contain the step
+    assert late.flags == FLAG_UNKNOWN_FIELDS | FLAG_TS_IRREGULAR | FLAG_TS_DROPPED
+    # a segment whose timestamps were synthesised (regular grid, FLAG_TS_IRREGULAR set) keeps the bit
+    synth_ts = make_segment(3, uid=4)
+    synth_ts.flags |= FLAG_TS_IRREGULAR
+    assert window_from_segment(synth_ts, 0, uid=5, scenario_id="c").flags == FLAG_UNKNOWN_FIELDS | FLAG_TS_IRREGULAR
 
 
 def test_window_argument_checks():

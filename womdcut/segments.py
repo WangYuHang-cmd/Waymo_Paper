@@ -43,7 +43,16 @@ from typing import NamedTuple
 import numpy as np
 import polars as pl
 
-from womdcut.scenario import FLAG_SDC_GAPS, FLAG_SDC_INVALID, TYPE_VEHICLE, ScenarioArrays, split_uid
+from womdcut.scenario import (
+    FLAG_SDC_GAPS,
+    FLAG_SDC_INVALID,
+    FLAG_TS_DROPPED,
+    FLAG_TS_IRREGULAR,
+    TYPE_VEHICLE,
+    ScenarioArrays,
+    split_uid,
+    timestamp_flags,
+)
 
 __all__ = [
     "AmbiguousPair",
@@ -80,8 +89,9 @@ def window_from_segment(
       of the window and of the segment are directly comparable.
     - `map` is the SAME object as `seg.map` (not copied). Its traffic-signal rows therefore stay on the
       segment timeline: window step t corresponds to `map.sig_t == t + start`.
-    - `flags`: FLAG_SDC_INVALID and FLAG_SDC_GAPS are recomputed for the window; the other bits describe
-      the source record and are inherited.
+    - `flags`: FLAG_SDC_INVALID, FLAG_SDC_GAPS, FLAG_TS_IRREGULAR and FLAG_TS_DROPPED are recomputed for the
+      window (FLAG_TS_IRREGULAR stays set when the segment had it without irregular timestamps, i.e. when its
+      timestamps were synthesised); the other bits describe the source record and are inherited.
     - `split`, `shard`, `rec` are decoded from `uid` when it is a valid scenario key, otherwise inherited
       from `seg`.
     - `extra` is `{"segment_uid": seg.uid, "segment_start": start}`.
@@ -114,7 +124,10 @@ def window_from_segment(
     valid = seg.valid[keep, start:stop]
     object_type = seg.object_type[keep]
 
-    flags = int(seg.flags) & ~(FLAG_SDC_INVALID | FLAG_SDC_GAPS)
+    ts_bits = FLAG_TS_IRREGULAR | FLAG_TS_DROPPED
+    synthesised = int(seg.flags) & FLAG_TS_IRREGULAR & ~timestamp_flags(seg.timestamps)
+    flags = int(seg.flags) & ~(FLAG_SDC_INVALID | FLAG_SDC_GAPS | ts_bits)
+    flags |= timestamp_flags(seg.timestamps[start:stop]) | synthesised
     if sdc < 0 or object_type[sdc] != TYPE_VEHICLE:
         flags |= FLAG_SDC_INVALID
     if sdc >= 0 and not valid[sdc].all():
