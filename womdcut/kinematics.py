@@ -49,6 +49,8 @@ class Kinematics:
     pos: np.ndarray          # float64 [N, T, 2]  centre position, m, relative to the scenario origin
     vel: np.ndarray          # float64 [N, T, 2]  m/s
     acc: np.ndarray          # float64 [N, T, 2]  m/s^2 (wider kernel)
+    vel_wide: np.ndarray     # float64 [N, T, 2]  m/s, velocity of the wider-kernel fit: about a third of the noise
+                             #                    of `vel`, for thresholds on small velocities (NaN unless acc_ok)
     speed: np.ndarray        # float64 [N, T]     |vel|
     heading: np.ndarray      # float64 [N, T]     orientation, rad in [-pi, pi)
     yaw_rate: np.ndarray     # float64 [N, T]     rad/s (NaN below V_HEADING)
@@ -123,7 +125,7 @@ def smooth(s: ScenarioArrays, *, bandwidth: float = BANDWIDTH, window: int = WIN
     valid = s.valid
     xy = s.xyz[..., :2].astype(np.float64)
     pos, vel, _, ok = local_quadratic(t, xy, valid, bandwidth, window)
-    _, _, c2, acc_ok = local_quadratic(t, xy, valid, acc_bandwidth, acc_window)
+    _, vel_wide, c2, acc_ok = local_quadratic(t, xy, valid, acc_bandwidth, acc_window)
     acc = 2.0 * c2
     speed = np.hypot(vel[..., 0], vel[..., 1])
 
@@ -157,7 +159,8 @@ def smooth(s: ScenarioArrays, *, bandwidth: float = BANDWIDTH, window: int = WIN
         q75, q25 = np.nanpercentile(size[has, :, 0], [75, 25], axis=1)
         iqr[has] = q75 - q25
 
-    return Kinematics(pos=pos, vel=vel, acc=np.where(acc_ok[..., None], acc, np.nan), speed=np.where(ok, speed, np.nan),
+    return Kinematics(pos=pos, vel=vel, acc=np.where(acc_ok[..., None], acc, np.nan), vel_wide=vel_wide,
+                      speed=np.where(ok, speed, np.nan),
                       heading=heading, yaw_rate=yaw_rate, ok=ok, acc_ok=acc_ok,
                       edge=ok & _lopsided(valid, window), reversing=reversing, length=length, width=width,
                       length_iqr=iqr, n_valid=n_valid)
