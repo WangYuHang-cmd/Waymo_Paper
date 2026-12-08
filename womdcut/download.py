@@ -4,7 +4,8 @@ Design notes
 - Shard names are taken from a listing of the bucket, never assumed.
 - Downloads are resumable: `gcloud storage cp -n` skips files that already exist, and a file is only
   counted as done after its size and CRC32C match the remote manifest.
-- Everything runs at low CPU and I/O priority because the data disk is shared with other jobs.
+- Everything runs at the lowest CPU and I/O priority (nice 19, idle I/O class): the machine and the data
+  disk are shared with other projects that take precedence.
 """
 from __future__ import annotations
 
@@ -117,7 +118,7 @@ def download(split: str, n: int | None, streams: int = 6) -> int:
                CLOUDSDK_STORAGE_PROCESS_COUNT=str(max(1, streams // 2)),
                CLOUDSDK_STORAGE_THREAD_COUNT="2")
     urls = "\n".join(f"gs://{_bucket_name()}/{o.name}" for o in todo) + "\n"
-    cmd = ["ionice", "-c2", "-n6", "nice", "-n10", _gcloud(), "storage", "cp", "-n",
+    cmd = ["ionice", "-c3", "nice", "-n19", _gcloud(), "storage", "cp", "-n",
            "--read-paths-from-stdin", str(dest) + "/"]
     proc = subprocess.run(cmd, input=urls, text=True, env=env)
     missing = [o for o in wanted if not is_complete(o, dest)]
