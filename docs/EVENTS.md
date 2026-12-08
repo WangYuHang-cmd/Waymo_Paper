@@ -56,8 +56,8 @@ follower gap at t_x in (0, 25] m.
 | Other vehicle | 3,314 | 12.86 | 7.41 – 18.85 | 25% | 1.18 |
 
 The raw contrast of the conference paper (7.58 m against 9.57 m) therefore reappears with an independent,
-map-based detector. It does not survive a split by **mining status**. WOMD scenarios were mined for
-interactions, and each lists the two `objects_of_interest` it was mined for:
+map-based detector. In this subset it does not survive a split by **mining status**. WOMD scenarios were
+mined for interactions, and many list the two `objects_of_interest` they were mined for:
 
 | Follower | Mining status of (cutter, follower) | n | Median gap (m) | Quartiles (m) | t_x within 1.5 s of second 10.5 |
 |---|---|---|---|---|---|
@@ -69,8 +69,9 @@ interactions, and each lists the two `objects_of_interest` it was mined for:
 | Other vehicle | neither mined | 1,789 | 15.50 | 10.37 – 20.08 | 15% |
 
 - Mined pairs have a gap near 6.8 m with a very narrow spread, at every follower speed, whoever the follower
-  is, and they sit at the centre of the segment (second 10.5). This is what selection on the outcome looks
-  like: the scenario was kept because a close cut-in happened.
+  is, and they sit at the centre of the segment (second 10.5). This is the pattern expected when scenarios
+  are selected on the outcome, i.e. kept because a close interaction happened. Waymo does not publish the
+  mining rule, so this reading is an inference from the data.
 - 54% of the cut-ins in front of the SDC are mined pairs, against 24% of those in front of other vehicles.
   The pooled difference between the two groups comes from this mix.
 - Among lane changes that were not mined, gaps in front of the SDC are not shorter (16.9 against 15.5 m;

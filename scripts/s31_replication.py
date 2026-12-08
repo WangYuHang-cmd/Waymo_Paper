@@ -29,7 +29,7 @@ PUB = {"n_av": 706, "n_hdv": 3172, "duration": 0.60, "left_share": 297 / 706, "g
 
 def load(split: str, max_shard: int) -> tuple[pd.DataFrame, pd.DataFrame]:
     root = events.default_root()
-    scenes = pd.concat([pq.read_table(p, columns=["uid", "shard", "kept", "sdc_run_ge5"]).to_pandas()
+    scenes = pd.concat([pq.read_table(p, columns=["uid", "shard", "kept", "sdc_run_ge5", "ooi_a", "ooi_b", "n_ooi"]).to_pandas()
                         for p in sorted(glob.glob(str(root / "replica_scenes" / split / "part-*.parquet")))])
     scenes = scenes[scenes["shard"] <= max_shard]
     cand = pd.concat([pq.read_table(p).to_pandas() for p in sorted(glob.glob(str(root / "replica" / split / "part-*.parquet")))])
@@ -127,6 +127,25 @@ def criteria(o: dict) -> dict:
     }
 
 
+def mining_breakdown(ev: pd.DataFrame, scenes: pd.DataFrame) -> dict:
+    """Reconciliation, computed after the protocol results: the centre events split by whether cutter and target
+    are the scenario's mined objects_of_interest ("pair": both, "one": exactly one, "none")."""
+    e = ev.merge(scenes[["uid", "ooi_a", "ooi_b", "n_ooi"]], on="uid", how="left")
+    c_in = (e["cutter_id"] == e["ooi_a"]) | (e["cutter_id"] == e["ooi_b"])
+    t_in = (e["target_id"] == e["ooi_a"]) | (e["target_id"] == e["ooi_b"])
+    e["mined"] = np.where(c_in & t_in, "pair", np.where(c_in | t_in, "one", "none"))
+    out: dict = {"share_of_scenarios_with_mined_objects": float((scenes.loc[scenes["kept"], "n_ooi"] > 0).mean())}
+    for name, g in (("av", e[e["target_is_sdc"]]), ("hdv", e[~e["target_is_sdc"]])):
+        out[f"share_pair_{name}"] = float((g["mined"] == "pair").mean()) if len(g) else math.nan
+        for m in ("pair", "one", "none"):
+            x = g.loc[g["mined"] == m, "gap"].to_numpy()
+            out[f"{name}_{m}"] = {"n": int(x.size)} if x.size < 15 else {
+                "n": int(x.size), "gap_median": float(np.median(x)), "gap_q25": float(np.percentile(x, 25)),
+                "gap_q75": float(np.percentile(x, 75)), "share_5_to_9m": float(((x >= 5) & (x < 9)).mean()),
+                "t_e_median_step": float(g.loc[g["mined"] == m, "t_e"].median())}
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--split", default="training")
@@ -183,7 +202,7 @@ def main(argv: list[str] | None = None) -> int:
            "published": PUB, "centre": {"setting": asdict(centre), "label": centre.label(), "selection": sel[centre]},
            "centre_outcomes": out, "criteria": crit, "criteria_passed": int(sum(crit.values())),
            "centre_dedup": {"events": len(dedup), "duplicates_removed": len(ev) - len(dedup), **out_dd},
-           "family": fam_summary}
+           "family": fam_summary, "mining": mining_breakdown(ev, scenes)}
     out_dir = paths.RESULTS / "replication"
     out_dir.mkdir(parents=True, exist_ok=True)
     with open(out_dir / "replication.json", "w") as fh:
@@ -205,6 +224,9 @@ def main(argv: list[str] | None = None) -> int:
     print(f"after de-duplication: {len(dedup)} events ({len(ev) - len(dedup)} duplicates removed); "
           f"n {out_dd['n_av']} / {out_dd['n_hdv']}; gap {out_dd['gap_av']:.2f} vs {out_dd['gap_hdv']:.2f}, diff {out_dd['gap_diff']:.2f} {out_dd['gap_diff_ci']}")
     print("family:", json.dumps(fam_summary))
+    print("mining status of the centre events (reconciliation, not part of the protocol):")
+    for k, v in res["mining"].items():
+        print(f"  {k}: {v if not isinstance(v, dict) else {a_: (round(b_, 2) if isinstance(b_, float) else b_) for a_, b_ in v.items()}}")
     return 0
 
 

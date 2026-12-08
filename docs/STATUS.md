@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-12-07
+Updated: 2026-12-08
 
 ## Stages
 
@@ -31,7 +31,7 @@ Updated: 2026-12-07
 - 2026-12-07: parsing layer committed: TFRecord reader/writer with CRC checks (`womdcut/tfrecord.py`), proto conversion (`proto_io.py`), Parquet compact store (`store.py`), synthetic scenes with analytic ground truth (`synth.py`), window-to-segment linkage and event de-duplication (`segments.py`), ingest driver (`ingest.py`, `scripts/s10_parse.py`, `s11_index.py`). The review run that was to check them stopped half-way (expired login) and will be re-run.
 
 - 2026-12-08: all three splits ingested into the store on the SSD (70,541 + 44,097 + 68,329 scenarios, 0 failures, every record's CRC checked). Stage 2 modules written and tested on synthetic ground truth: kinematics, lane graph, lane association, lane changes, followers and gaps; event table built for all 20 s segments (130,839 valid lane changes). Replica of the conference detector and its replication protocol committed before any result.
-- 2026-12-08: first look on the development subset (`docs/EVENTS.md`): the raw contrast of the conference paper reappears with the map-based detector, but it is produced by Waymo's scenario mining. Cut-ins in which cutter and follower are the mined pair have a gap near 6.8 m whoever the follower is, and they make up 54% of the cut-ins in front of the SDC against 24% of the others; among lane changes that were not mined the gaps do not differ.
+- 2026-12-08: first look on the development subset (`docs/EVENTS.md`): the raw contrast of the conference paper reappears with the map-based detector. In this subset it is accounted for by Waymo's scenario mining: cut-ins in which cutter and follower are the mined pair have a gap near 6.8 m whoever the follower is, and they make up 54% of the cut-ins in front of the SDC against 24% of the others; among lane changes that were not mined the gaps do not differ. Exploratory, 15% of the data; to be confirmed on the rest under a frozen plan.
 
 ## Next steps
 
