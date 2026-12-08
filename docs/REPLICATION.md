@@ -66,4 +66,97 @@ the detector is not tuned to make it pass.
 
 ## 3. Results
 
-Not yet computed.
+Computed by `scripts/s31_replication.py`; numbers in `results/replication/replication.json` and
+`results/replication/family.csv` (one row per reading).
+
+### 3.1 Data
+
+65,920 windows in shards 0–134, of which 25,870 pass the speed filter (published: 25,906).
+
+### 3.2 Centre reading
+
+The pre-specified distance selects `thr = 1.85 m, moving targets` (entry when the cutter comes within 1.85 m
+of the target's axis, completion within 1.5 m, targets at 2 m/s or more).
+
+| Statistic | Published | Centre reading |
+|---|---|---|
+| Events, SDC target / other target | 706 / 3,172 | 568 / 3,673 |
+| Median duration (s) | 0.60 | 0.60 |
+| Entered from the left, SDC target | 42.1% | 39.6% |
+| Median gap at entry, SDC target (m) | 7.58 [7.43, 7.80] | 9.20 [8.17, 10.14] |
+| Median gap at entry, other target (m) | 9.57 [9.14, 9.99] | 8.09 [7.92, 8.22] |
+| Difference (m) | −1.99 | **+1.11 [0.07, 2.11]** |
+| Gap under 5 m | 9.1% / 14.4% | 5.3% / 15.2% |
+| Gap under 10 m | 68.0% / 51.8% | 53.5% / 62.3% |
+| Median cut-in speed (km/h) | 51.7 / 37.7 | 40.2 / 41.0 |
+| Target faster than cutter, SDC target | 8.6% | 17.8% |
+| Target speed 40–65 km/h: median gap (m) | 7.51 / 9.25 | 10.55 / 8.73 |
+
+Intervals are 95% percentile intervals from 2,000 bootstrap resamples of scenarios.
+
+| # | Criterion | Result |
+|---|---|---|
+| R1 | difference between −1.0 and −3.0 m | fail |
+| R2 | both medians within 1.0 m of the paper | fail |
+| R3 | share under 5 m lower for SDC targets | pass |
+| R4 | share in 5–10 m higher for SDC targets by 10 points | fail |
+| R5 | cut-in speed higher for SDC targets | fail |
+| R6 | target faster than cutter in 8.6% ± 5 points | fail |
+| R7 | difference negative for target speeds of 40–65 km/h | fail |
+
+**The published contrast is not reproduced by the centre reading.** 722 of its 4,241 events (17%) are the
+same physical event seen in overlapping windows; without them there are 464 / 3,055 events and the difference
+is +1.27 m [0.23, 2.37].
+
+### 3.3 The family of readings
+
+Of the 392 readings, 88% give a negative difference, as published; the median is −2.34 m and the range −5.31
+to +4.64 m. The published medians and the published difference lie inside the ranges spanned by the family.
+The sign depends on one unstated detail, the rule for when the manoeuvre is complete, together with the
+lateral threshold:
+
+| Completion rule | Threshold 1.75 m | 1.85 m | 2.00 m | 2.25 m |
+|---|---|---|---|---|
+| within 1.5 m of the target's axis | +3.21 | −0.34 | −2.18 | −2.72 |
+| within 1.0 m | −2.28 | −2.52 | −2.59 | −2.62 |
+| within 0.5 m | −2.30 | −2.41 | −2.54 | −2.70 |
+| lateral speed below 0.2 m/s | −1.49 | −1.65 | −1.82 | −1.92 |
+
+(median difference in metres over the readings of each cell). Events in front of the SDC per cell (median):
+230, 610, 1,470 and 2,498 in the first row; 1,800–2,800 elsewhere. Median duration: 0.60–0.80 s in the first
+row; 0.8–2.8 s elsewhere.
+
+Two regimes explain this.
+- With completion at 1.5 m and a threshold of 1.75–1.85 m, the manoeuvre covers 0.25–0.35 m. The minimum
+  duration of 0.5 s then demands a lateral speed below 0.5–0.7 m/s, which an ordinary lane change exceeds
+  near the line (1.0–1.6 m/s). These readings discard ordinary lane changes and keep slow lateral drifts.
+  They are the only ones that match the published event counts and the published 0.60 s duration, and they
+  give no difference or a positive one.
+- Every other reading keeps ordinary lane changes and gives a difference of −1.5 to −2.7 m, close to the
+  published −1.99 m, but with two to four times the published number of events and longer durations.
+
+No reading matches the published event counts and the published gaps together. Closest to the published
+outcomes (found afterwards, not used for any choice): threshold 2.0 m, completion at 1.5 m, centre-distance
+proximity, moving targets, SDC-heading frame, with 1,367 / 9,712 events, median gaps 7.65 / 9.97 m, 7.5% /
+12.1% under 5 m and cut-in speeds of 49.7 / 40.1 km/h.
+
+### 3.4 Mined pairs among the events
+
+41% of these scenarios list `objects_of_interest`. In the centre reading, cutter and target are that mined
+pair in 26% of the SDC-targeted events and 18% of the others, and those events have the same narrow gap in
+both groups: median 6.95 m (quartiles 6.26–7.70) and 6.75 m (5.35–7.68). The 9.1 s windows do not always
+list the pair their segment was mined for, so the remaining events are not all free of mining; the 20 s
+segments always list it (see `docs/EVENTS.md`).
+
+### 3.5 Summary
+
+- The detector cannot be rebuilt uniquely from the text. The pre-specified reading fails six of seven
+  criteria; most alternative readings reproduce the direction and size of the published difference.
+- The published event counts and the published 0.60 s "lane-change duration" point to a reading in which the
+  duration covers about 0.3 m of lateral motion, not a lane change.
+- One event in six is a duplicate from overlapping windows.
+- The published Cliff's delta (−0.14) is inconsistent with the published U statistic, which gives −0.130.
+
+The windows used here are cut from the same 20 s segments as the confirmation subset of the main study. The
+confirmatory analyses use other estimands and are also run on the validation split, which shares no segment
+with them.
