@@ -129,16 +129,20 @@ row; 0.8–2.8 s elsewhere.
 Two regimes explain this.
 - With completion at 1.5 m and a threshold of 1.75–1.85 m, the manoeuvre covers 0.25–0.35 m. The minimum
   duration of 0.5 s then demands a lateral speed below 0.5–0.7 m/s, which an ordinary lane change exceeds
-  near the line (1.0–1.6 m/s). These readings discard ordinary lane changes and keep slow lateral drifts.
+  near the line (the map-based lane changes of `docs/EVENTS.md` peak at a median of 1.1 m/s). These readings
+  discard ordinary lane changes and keep slow lateral drifts.
   They are the only ones that match the published event counts and the published 0.60 s duration, and they
   give no difference or a positive one.
 - Every other reading keeps ordinary lane changes and gives a difference of −1.5 to −2.7 m, close to the
   published −1.99 m, but with two to four times the published number of events and longer durations.
 
-No reading matches the published event counts and the published gaps together. Closest to the published
-outcomes (found afterwards, not used for any choice): threshold 2.0 m, completion at 1.5 m, centre-distance
-proximity, moving targets, SDC-heading frame, with 1,367 / 9,712 events, median gaps 7.65 / 9.97 m, 7.5% /
-12.1% under 5 m and cut-in speeds of 49.7 / 40.1 km/h.
+No reading matches the published event counts and the published gaps together. By a distance to the
+published outcomes defined afterwards (gaps, counts, speeds; not used for any choice), the closest reading is:
+threshold 2.25 m, completion when the lateral speed falls below 0.2 m/s, moving targets, frame along the
+SDC's heading for every target. It gives 1,646 / 5,756 events (2.3 and 1.8 times the published counts), a
+median duration of 2.7 s, median gaps of 7.37 / 9.91 m (difference −2.54 m) and cut-in speeds of 53.4 /
+40.0 km/h, but more gaps under 5 m in front of the SDC (13.7% against 11.6%), the opposite of the published
+9.1% / 14.4%.
 
 ### 3.4 Mined pairs among the events
 
@@ -148,10 +152,44 @@ both groups: median 6.95 m (quartiles 6.26–7.70) and 6.75 m (5.35–7.68). The
 list the pair their segment was mined for, so the remaining events are not all free of mining; the 20 s
 segments always list it (see `docs/EVENTS.md`).
 
-### 3.5 Summary
+### 3.5 What the detector detects
+
+`scripts/s32_reconcile.py` runs the replica on the development 20 s segments (where the map-based lane changes
+of `docs/EVENTS.md` are available), removes duplicates, and classifies each event by the map-based lane
+changes within 3 s of its entry step: **A** the cutter changed into a lane in which the target is the nearest
+follower (a real cut-in in front of that target); **B** the cutter changed lane but the target is not its
+nearest follower; **C** the cutter did not change lane but the target did; **D** neither changed lane
+(turns, curves, rotation of the frame). Segments passing the speed filter; `results/replication/reconciliation.json`.
+
+| Reading | Target | Events | A | B | C | D | Median gap: all / A / not A (m) |
+|---|---|---|---|---|---|---|---|
+| Centre (protocol) | SDC | 217 | 58% | 1% | 2% | 39% | 9.61 / 7.70 / 12.20 |
+| | other | 1,511 | 35% | 6% | 21% | 38% | 8.50 / 8.05 / 8.90 |
+| Closest to the published outcomes (post hoc) | SDC | 705 | 62% | 2% | 11% | 25% | 7.64 / 6.80 / 12.48 |
+| | other | 3,170 | 23% | 7% | 24% | 46% | 10.02 / 7.33 / 11.26 |
+
+Share of the map-based cut-ins (valid lane change outside junctions, follower gap 0–25 m) that the replica
+also reports: centre reading 18% in front of the SDC and 18% in front of other vehicles; post-hoc reading
+**60% in front of the SDC and 24% in front of other vehicles**.
+
+- Most events of the map-free detector are not cut-ins in front of the target: 42–65% in front of the SDC are
+  real cut-ins under the two readings, 23–35% in front of other vehicles.
+- In the reading that reproduces the published difference, the frame follows the SDC's heading. That is right
+  for the SDC as target and wrong for every other target, whose "lateral offset" is then measured across
+  someone else's direction of travel. The detector therefore finds real cut-ins in front of the SDC two and a
+  half times as often as in front of other vehicles, and fills the other group with turns, curves and the
+  target's own lane changes, whose gaps are longer (11.3 m).
+- Among the real cut-ins (class A) the difference is −0.53 m (6.80 against 7.33 m) instead of −2.38 m. This
+  remainder is of the size explained by the mined pairs (section 3.4 and `docs/EVENTS.md`).
+
+### 3.6 Summary
 
 - The detector cannot be rebuilt uniquely from the text. The pre-specified reading fails six of seven
   criteria; most alternative readings reproduce the direction and size of the published difference.
+- In those readings the difference is made by the detector, not by drivers: most events in front of other
+  vehicles are not cut-ins in front of them, and real cut-ins in front of the SDC are found far more often
+  than in front of other vehicles. Among real cut-ins the difference shrinks to about half a metre, the size
+  that Waymo's selection of mined interactions produces.
 - The published event counts and the published 0.60 s "lane-change duration" point to a reading in which the
   duration covers about 0.3 m of lateral motion, not a lane change.
 - One event in six is a duplicate from overlapping windows.

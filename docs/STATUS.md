@@ -9,7 +9,7 @@ Updated: 2026-12-08
 | 0 | Repository, environment, download tooling | done |
 | 1 | Pilot shards, TFRecord/proto parser, compact store, format checks | done: 182,967 scenarios in the store (`docs/PARSE_LAYER.md`, `docs/PILOT_REPORT.md`) |
 | 2 | Lane association, lane-change events, followers and gaps, event table | event table done for the 20 s segments (`docs/EVENTS.md`); opportunity table and review tool not started |
-| 3 | Reproduction of the conference results (replica detector, reconciliation table) | detector and protocol done (`docs/REPLICATION.md`); results being computed |
+| 3 | Reproduction of the conference results (replica detector, reconciliation table) | done (`docs/REPLICATION.md`): not reproduced under the protocol; the readings that reproduce it do so through detector artefacts and scenario mining |
 | 4 | Freeze the analysis plan on a development subset | not started |
 | 5 | Core analyses: accepted gaps, opportunity-level hazard, follower response | not started |
 | 6 | Learning-based models: transfer test, causal ML, structural and leader-follower models | not started |
@@ -33,8 +33,9 @@ Updated: 2026-12-08
 - 2026-12-08: all three splits ingested into the store on the SSD (70,541 + 44,097 + 68,329 scenarios, 0 failures, every record's CRC checked). Stage 2 modules written and tested on synthetic ground truth: kinematics, lane graph, lane association, lane changes, followers and gaps; event table built for all 20 s segments (130,839 valid lane changes). Replica of the conference detector and its replication protocol committed before any result.
 - 2026-12-08: first look on the development subset (`docs/EVENTS.md`): the raw contrast of the conference paper reappears with the map-based detector. In this subset it is accounted for by Waymo's scenario mining: cut-ins in which cutter and follower are the mined pair have a gap near 6.8 m whoever the follower is, and they make up 54% of the cut-ins in front of the SDC against 24% of the others; among lane changes that were not mined the gaps do not differ. Exploratory, 15% of the data; to be confirmed on the rest under a frozen plan.
 
+- 2026-12-08: replication under the protocol committed beforehand (`docs/REPLICATION.md`). The pre-specified reading of the paper's detector gives +1.1 m instead of −1.99 m (6 of 7 criteria fail); 88% of 392 readings give a negative difference. Reconciled with the map-based lane changes, the readings that reproduce the published difference report mostly non-cut-ins in front of other vehicles and find real cut-ins in front of the SDC 2.5 times as often; among real cut-ins the difference is about −0.5 m.
+
 ## Next steps
 
-1. Replication results on the 9.1 s windows (`scripts/s31_replication.py`), then the same split by mining status.
-2. Decide with the authors how the journal paper is framed, given the mining finding.
-3. Opportunity (risk-set) table, follower response, analysis plan freeze, confirmation on the remaining 85% and on the validation split.
+1. Decide with the authors how the journal paper is framed, given the replication and the mining finding.
+2. Opportunity (risk-set) table and follower response on the 20 s segments; analysis plan frozen on the development subset; confirmation on the other 85% and on the validation split.
