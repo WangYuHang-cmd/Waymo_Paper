@@ -226,6 +226,24 @@ def main(argv: list[str] | None = None) -> int:
                      "close_then_lane_change_within_5s": round(float((close["f_lc_after_s"] <= 5.0).mean()), 4) if len(close) else None,
                      "end_reasons": g["end_reason"].value_counts(normalize=True).round(3).to_dict()}
     res["what_next"] = nxt
+    # the same, where the follower can still be observed afterwards (the episode did not end through lost
+    # perception or the end of the segment, and at least 5 s of the segment remain): the SDC is always tracked,
+    # other leaders often are not, so the raw rates above are not comparable; and by mining status
+    mining3 = np.where(main_["follower_in_ooi"] & main_["leader_in_ooi"], "pair",
+                       np.where(main_["follower_in_ooi"] | main_["leader_in_ooi"], "one", "neither"))
+    observable = (~main_["end_reason"].isin(["leader_lost", "follower_lost", "segment_end"]) & (main_["t_end"] <= 14.0)).to_numpy()
+    obs = {}
+    for name, m in (("observable", observable), ("observable_neither_mined", observable & (mining3 == "neither")),
+                    ("observable_close", observable & (main_["thw_min"] < 1.0).to_numpy()),
+                    ("observable_close_neither_mined", observable & (main_["thw_min"] < 1.0).to_numpy() & (mining3 == "neither"))):
+        g = main_[m]
+        obs[name] = {grp: {"episodes": len(x), "lane_change_within_5s": round(float((x["f_lc_after_s"] <= 5.0).mean()), 4) if len(x) else None,
+                           "cut_in_front_of_former_leader": int(x["f_cut_in_front_of_leader"].sum())}
+                     for grp, x in (("sdc_led", g[g["leader_is_sdc"]]), ("hdv_led", g[~g["leader_is_sdc"]]))}
+    res["what_next_observable"] = obs
+    res["cut_in_front_of_former_leader_by_mining"] = {
+        grp: pd.Series(mining3[(main_["leader_is_sdc"] == (grp == "sdc_led")).to_numpy() & main_["f_cut_in_front_of_leader"].to_numpy()]).value_counts().to_dict()
+        for grp in ("sdc_led", "hdv_led")}
     out = paths.RESULTS / "dev"
     out.mkdir(parents=True, exist_ok=True)
     with open(out / "tailgating.json", "w") as fh:

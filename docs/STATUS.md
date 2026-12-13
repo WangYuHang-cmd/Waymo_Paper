@@ -35,8 +35,10 @@ Updated: 2026-12-13
 
 - 2026-12-08: replication under the protocol committed beforehand (`docs/REPLICATION.md`). The pre-specified reading of the paper's detector gives +1.1 m instead of −1.99 m (6 of 7 criteria fail); 88% of 392 readings give a negative difference. Reconciled with the map-based lane changes, the readings that reproduce the published difference report mostly non-cut-ins in front of other vehicles and find real cut-ins in front of the SDC 2.5 times as often; among real cut-ins the difference is about −0.5 m.
 - 2026-12-13: readings of the paper's detector that keep ordinary lane changes (`docs/REPLICATION.md` 3.6): 91 of 288 reproduce the published pattern on the windows, with 2-4 times the published counts. On development segments most of the difference is made by the event sample (non-cut-ins in front of other vehicles, unequal detection, mined pairs with equal gaps); among cut-ins the selection did not touch the subset cannot exclude about -1.5 m, and cut-ins with exactly one mined participant show about -2 m. Numbers checked by an independent recomputation and an adversarial review.
+- 2026-12-13: journal direction set with the authors: human drivers and the SDC ("is the AV bullied?"), adding a tailgating analysis, without a correction framing for the conference version. Car-following episodes extracted for all 20 s segments with the standard criteria (`womdcut/following.py`). Development subset (`docs/TAILGATING.md`): drivers keep about 10-16% longer headways behind the SDC than behind other vehicles, in every stratum and variant; the overtake-and-cut-back pattern behind the SDC is concentrated in mined interactions.
 
 ## Next steps
 
-1. Decide with the authors how the journal paper is framed, given the replication and the mining finding.
-2. Opportunity (risk-set) table and follower response on the 20 s segments; analysis plan frozen on the development subset; confirmation on the other 85% and on the validation split.
+1. Opportunity-level cut-in analysis (given the same gap, do drivers cut in front of the SDC more often?) and the SDC's response as follower.
+2. Freeze `prereg/ANALYSIS_PLAN.md` (cut-ins by mining status, tailgating, opportunity hazard, follower response) with the authors.
+3. Run the frozen plan once on the confirmation subset (85%) and on the validation split.
