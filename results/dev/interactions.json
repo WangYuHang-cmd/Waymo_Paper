@@ -1,0 +1,706 @@
+{
+ "note": "exploratory, development subset",
+ "events": 2353,
+ "B2_not_letting_the_sdc_in": {
+  "all": {
+   "n_sdc": 140,
+   "n_hdv": 1717,
+   "dv_f_mean": [
+    1.02,
+    0.298
+   ],
+   "dv_f_median": [
+    0.811,
+    0.125
+   ],
+   "diff_mean_dv_f": 0.723,
+   "diff_ci": [
+    0.434,
+    1.019
+   ],
+   "yield_gain_median": [
+    -1.147,
+    -0.137
+   ],
+   "share_follower_speeds_up_0.5": [
+    0.564,
+    0.409
+   ],
+   "share_follower_slows_0.5": [
+    0.164,
+    0.273
+   ],
+   "gap_on_median": [
+    8.29,
+    10.39
+   ],
+   "follower_speed_on_median": [
+    9.98,
+    9.08
+   ],
+   "closing_on_median": [
+    -0.77,
+    -0.79
+   ],
+   "duration_median": [
+    2.56,
+    2.53
+   ]
+  },
+  "regression": {
+   "basic": {
+    "coef_dv_f": 0.737,
+    "ci": [
+     0.45,
+     1.024
+    ],
+    "n": 1857
+   },
+   "full": {
+    "coef_dv_f": 0.791,
+    "ci": [
+     0.494,
+     1.087
+    ],
+    "n": 1857
+   }
+  },
+  "by_mining": {
+   "pair": {
+    "n_sdc": 86,
+    "n_hdv": 534,
+    "dv_f_mean": [
+     1.128,
+     0.016
+    ],
+    "dv_f_median": [
+     1.031,
+     0.083
+    ],
+    "diff_mean_dv_f": 1.113,
+    "diff_ci": [
+     0.705,
+     1.533
+    ],
+    "yield_gain_median": [
+     -1.361,
+     -0.101
+    ],
+    "share_follower_speeds_up_0.5": [
+     0.616,
+     0.39
+    ],
+    "share_follower_slows_0.5": [
+     0.163,
+     0.358
+    ],
+    "gap_on_median": [
+     7.05,
+     5.98
+    ],
+    "follower_speed_on_median": [
+     10.15,
+     11.45
+    ],
+    "closing_on_median": [
+     -0.63,
+     -0.15
+    ],
+    "duration_median": [
+     2.53,
+     2.75
+    ]
+   },
+   "one": {
+    "n_sdc": 26,
+    "n_hdv": 377,
+    "dv_f_mean": [
+     1.044,
+     0.229
+    ],
+    "dv_f_median": [
+     0.952,
+     0.012
+    ],
+    "diff_mean_dv_f": 0.815,
+    "diff_ci": [
+     0.195,
+     1.482
+    ],
+    "yield_gain_median": [
+     -1.21,
+     -0.012
+    ],
+    "share_follower_speeds_up_0.5": [
+     0.538,
+     0.369
+    ],
+    "share_follower_slows_0.5": [
+     0.115,
+     0.265
+    ],
+    "gap_on_median": [
+     14.76,
+     16.58
+    ],
+    "follower_speed_on_median": [
+     9.71,
+     9.47
+    ],
+    "closing_on_median": [
+     -1.49,
+     -1.1
+    ],
+    "duration_median": [
+     2.56,
+     2.41
+    ]
+   },
+   "neither": {
+    "n_sdc": 28,
+    "n_hdv": 806,
+    "dv_f_mean": [
+     0.667,
+     0.517
+    ],
+    "dv_f_median": [
+     0.06,
+     0.236
+    ],
+    "diff_mean_dv_f": 0.15,
+    "diff_ci": [
+     -0.493,
+     0.907
+    ],
+    "yield_gain_median": [
+     -0.112,
+     -0.268
+    ],
+    "share_follower_speeds_up_0.5": [
+     0.429,
+     0.44
+    ],
+    "share_follower_slows_0.5": [
+     0.214,
+     0.22
+    ],
+    "gap_on_median": [
+     15.53,
+     13.17
+    ],
+    "follower_speed_on_median": [
+     5.39,
+     7.8
+    ],
+    "closing_on_median": [
+     -1.48,
+     -1.23
+    ],
+    "duration_median": [
+     2.81,
+     2.41
+    ]
+   }
+  },
+  "by_gap_on": {
+   "0-10 m": {
+    "n_sdc": 84,
+    "n_hdv": 824,
+    "dv_f_mean": [
+     1.411,
+     0.675
+    ],
+    "dv_f_median": [
+     1.557,
+     0.44
+    ],
+    "diff_mean_dv_f": 0.736,
+    "diff_ci": [
+     0.316,
+     1.159
+    ],
+    "yield_gain_median": [
+     -2.035,
+     -0.514
+    ],
+    "share_follower_speeds_up_0.5": [
+     0.69,
+     0.487
+    ],
+    "share_follower_slows_0.5": [
+     0.131,
+     0.217
+    ],
+    "gap_on_median": [
+     6.62,
+     5.06
+    ],
+    "follower_speed_on_median": [
+     10.15,
+     8.01
+    ],
+    "closing_on_median": [
+     -0.79,
+     -0.99
+    ],
+    "duration_median": [
+     2.53,
+     2.65
+    ]
+   },
+   "10-20 m": {
+    "n_sdc": 31,
+    "n_hdv": 454,
+    "dv_f_mean": [
+     0.602,
+     -0.045
+    ],
+    "dv_f_median": [
+     0.497,
+     -0.0
+    ],
+    "diff_mean_dv_f": 0.646,
+    "diff_ci": [
+     0.062,
+     1.217
+    ],
+    "yield_gain_median": [
+     -0.729,
+     0.0
+    ],
+    "share_follower_speeds_up_0.5": [
+     0.484,
+     0.366
+    ],
+    "share_follower_slows_0.5": [
+     0.226,
+     0.363
+    ],
+    "gap_on_median": [
+     11.86,
+     13.63
+    ],
+    "follower_speed_on_median": [
+     9.85,
+     10.55
+    ],
+    "closing_on_median": [
+     0.08,
+     0.08
+    ],
+    "duration_median": [
+     2.59,
+     2.45
+    ]
+   },
+   "20-40 m": {
+    "n_sdc": 25,
+    "n_hdv": 439,
+    "dv_f_mean": [
+     0.227,
+     -0.057
+    ],
+    "dv_f_median": [
+     -0.0,
+     0.0
+    ],
+    "diff_mean_dv_f": 0.284,
+    "diff_ci": [
+     -0.27,
+     0.998
+    ],
+    "yield_gain_median": [
+     0.0,
+     -0.0
+    ],
+    "share_follower_speeds_up_0.5": [
+     0.24,
+     0.308
+    ],
+    "share_follower_slows_0.5": [
+     0.2,
+     0.282
+    ],
+    "gap_on_median": [
+     33.06,
+     28.41
+    ],
+    "follower_speed_on_median": [
+     1.64,
+     9.71
+    ],
+    "closing_on_median": [
+     -3.18,
+     -0.65
+    ],
+    "duration_median": [
+     2.55,
+     2.34
+    ]
+   }
+  },
+  "mining_share": {
+   "sdc": {
+    "pair": 0.614,
+    "neither": 0.2,
+    "one": 0.186
+   },
+   "hdv": {
+    "neither": 0.469,
+    "pair": 0.311,
+    "one": 0.22
+   }
+  }
+ },
+ "B4_sdc_response": {
+  "all": {
+   "n_sdc": 496,
+   "n_hdv": 1717,
+   "dv_f_mean": [
+    -0.058,
+    0.298
+   ],
+   "dv_f_median": [
+    -0.066,
+    0.125
+   ],
+   "diff_mean_dv_f": -0.356,
+   "diff_ci": [
+    -0.552,
+    -0.15
+   ],
+   "yield_gain_median": [
+    0.082,
+    -0.137
+   ],
+   "share_follower_speeds_up_0.5": [
+    0.333,
+    0.409
+   ],
+   "share_follower_slows_0.5": [
+    0.379,
+    0.273
+   ],
+   "gap_on_median": [
+    6.71,
+    10.39
+   ],
+   "follower_speed_on_median": [
+    12.64,
+    9.08
+   ],
+   "closing_on_median": [
+    -0.94,
+    -0.79
+   ],
+   "duration_median": [
+    2.66,
+    2.53
+   ]
+  },
+  "regression": {
+   "basic": {
+    "coef_dv_f": -0.379,
+    "ci": [
+     -0.571,
+     -0.188
+    ],
+    "n": 2213
+   },
+   "full": {
+    "coef_dv_f": -0.334,
+    "ci": [
+     -0.53,
+     -0.137
+    ],
+    "n": 2213
+   }
+  },
+  "by_mining": {
+   "pair": {
+    "n_sdc": 257,
+    "n_hdv": 534,
+    "dv_f_mean": [
+     -0.15,
+     0.016
+    ],
+    "dv_f_median": [
+     -0.214,
+     0.083
+    ],
+    "diff_mean_dv_f": -0.165,
+    "diff_ci": [
+     -0.463,
+     0.137
+    ],
+    "yield_gain_median": [
+     0.254,
+     -0.101
+    ],
+    "share_follower_speeds_up_0.5": [
+     0.319,
+     0.39
+    ],
+    "share_follower_slows_0.5": [
+     0.409,
+     0.358
+    ],
+    "gap_on_median": [
+     4.49,
+     5.98
+    ],
+    "follower_speed_on_median": [
+     13.04,
+     11.45
+    ],
+    "closing_on_median": [
+     -0.71,
+     -0.15
+    ],
+    "duration_median": [
+     2.78,
+     2.75
+    ]
+   },
+   "one": {
+    "n_sdc": 124,
+    "n_hdv": 377,
+    "dv_f_mean": [
+     -0.299,
+     0.229
+    ],
+    "dv_f_median": [
+     -0.148,
+     0.012
+    ],
+    "diff_mean_dv_f": -0.528,
+    "diff_ci": [
+     -0.978,
+     -0.109
+    ],
+    "yield_gain_median": [
+     0.112,
+     -0.012
+    ],
+    "share_follower_speeds_up_0.5": [
+     0.29,
+     0.369
+    ],
+    "share_follower_slows_0.5": [
+     0.419,
+     0.265
+    ],
+    "gap_on_median": [
+     15.21,
+     16.58
+    ],
+    "follower_speed_on_median": [
+     12.97,
+     9.47
+    ],
+    "closing_on_median": [
+     -1.2,
+     -1.1
+    ],
+    "duration_median": [
+     2.62,
+     2.41
+    ]
+   },
+   "neither": {
+    "n_sdc": 115,
+    "n_hdv": 806,
+    "dv_f_mean": [
+     0.407,
+     0.517
+    ],
+    "dv_f_median": [
+     0.067,
+     0.236
+    ],
+    "diff_mean_dv_f": -0.11,
+    "diff_ci": [
+     -0.562,
+     0.32
+    ],
+    "yield_gain_median": [
+     -0.102,
+     -0.268
+    ],
+    "share_follower_speeds_up_0.5": [
+     0.409,
+     0.44
+    ],
+    "share_follower_slows_0.5": [
+     0.27,
+     0.22
+    ],
+    "gap_on_median": [
+     15.89,
+     13.17
+    ],
+    "follower_speed_on_median": [
+     10.35,
+     7.8
+    ],
+    "closing_on_median": [
+     -1.52,
+     -1.23
+    ],
+    "duration_median": [
+     2.54,
+     2.41
+    ]
+   }
+  },
+  "by_gap_on": {
+   "0-10 m": {
+    "n_sdc": 302,
+    "n_hdv": 824,
+    "dv_f_mean": [
+     0.175,
+     0.675
+    ],
+    "dv_f_median": [
+     -0.0,
+     0.44
+    ],
+    "diff_mean_dv_f": -0.5,
+    "diff_ci": [
+     -0.747,
+     -0.248
+    ],
+    "yield_gain_median": [
+     0.0,
+     -0.514
+    ],
+    "share_follower_speeds_up_0.5": [
+     0.377,
+     0.487
+    ],
+    "share_follower_slows_0.5": [
+     0.331,
+     0.217
+    ],
+    "gap_on_median": [
+     4.07,
+     5.06
+    ],
+    "follower_speed_on_median": [
+     12.71,
+     8.01
+    ],
+    "closing_on_median": [
+     -1.21,
+     -0.99
+    ],
+    "duration_median": [
+     2.64,
+     2.65
+    ]
+   },
+   "10-20 m": {
+    "n_sdc": 100,
+    "n_hdv": 454,
+    "dv_f_mean": [
+     -0.301,
+     -0.045
+    ],
+    "dv_f_median": [
+     -0.394,
+     -0.0
+    ],
+    "diff_mean_dv_f": -0.256,
+    "diff_ci": [
+     -0.715,
+     0.206
+    ],
+    "yield_gain_median": [
+     0.475,
+     0.0
+    ],
+    "share_follower_speeds_up_0.5": [
+     0.27,
+     0.366
+    ],
+    "share_follower_slows_0.5": [
+     0.48,
+     0.363
+    ],
+    "gap_on_median": [
+     13.85,
+     13.63
+    ],
+    "follower_speed_on_median": [
+     11.6,
+     10.55
+    ],
+    "closing_on_median": [
+     0.85,
+     0.08
+    ],
+    "duration_median": [
+     2.83,
+     2.45
+    ]
+   },
+   "20-40 m": {
+    "n_sdc": 94,
+    "n_hdv": 439,
+    "dv_f_mean": [
+     -0.548,
+     -0.057
+    ],
+    "dv_f_median": [
+     -0.122,
+     0.0
+    ],
+    "diff_mean_dv_f": -0.491,
+    "diff_ci": [
+     -0.986,
+     -0.025
+    ],
+    "yield_gain_median": [
+     0.125,
+     -0.0
+    ],
+    "share_follower_speeds_up_0.5": [
+     0.255,
+     0.308
+    ],
+    "share_follower_slows_0.5": [
+     0.426,
+     0.282
+    ],
+    "gap_on_median": [
+     28.54,
+     28.41
+    ],
+    "follower_speed_on_median": [
+     13.41,
+     9.71
+    ],
+    "closing_on_median": [
+     -0.41,
+     -0.65
+    ],
+    "duration_median": [
+     2.5,
+     2.34
+    ]
+   }
+  },
+  "mining_share": {
+   "sdc": {
+    "pair": 0.518,
+    "one": 0.25,
+    "neither": 0.232
+   },
+   "hdv": {
+    "neither": 0.469,
+    "pair": 0.311,
+    "one": 0.22
+   }
+  }
+ }
+}

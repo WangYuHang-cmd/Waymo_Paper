@@ -1,0 +1,193 @@
+{
+ "note": "exploratory, development subset",
+ "rows": 579108,
+ "rows_sdc_follower": 135266,
+ "cut_ins": 3665,
+ "cut_ins_sdc_follower": 582,
+ "rates_by_lag_gap": {
+  "0-5 m": {
+   "sdc": {
+    "cut_ins": 176,
+    "opportunity_s": 11083.0,
+    "per_1000_s": 15.88
+   },
+   "hdv": {
+    "cut_ins": 444,
+    "opportunity_s": 189414.0,
+    "per_1000_s": 2.34
+   }
+  },
+  "5-10 m": {
+   "sdc": {
+    "cut_ins": 109,
+    "opportunity_s": 10553.0,
+    "per_1000_s": 10.33
+   },
+   "hdv": {
+    "cut_ins": 599,
+    "opportunity_s": 173509.5,
+    "per_1000_s": 3.45
+   }
+  },
+  "10-20 m": {
+   "sdc": {
+    "cut_ins": 142,
+    "opportunity_s": 17968.0,
+    "per_1000_s": 7.9
+   },
+   "hdv": {
+    "cut_ins": 859,
+    "opportunity_s": 224225.5,
+    "per_1000_s": 3.83
+   }
+  },
+  "20-40 m": {
+   "sdc": {
+    "cut_ins": 126,
+    "opportunity_s": 19922.5,
+    "per_1000_s": 6.32
+   },
+   "hdv": {
+    "cut_ins": 964,
+    "opportunity_s": 214298.0,
+    "per_1000_s": 4.5
+   }
+  },
+  "40-60 m": {
+   "sdc": {
+    "cut_ins": 29,
+    "opportunity_s": 8106.5,
+    "per_1000_s": 3.58
+   },
+   "hdv": {
+    "cut_ins": 217,
+    "opportunity_s": 81612.5,
+    "per_1000_s": 2.66
+   }
+  }
+ },
+ "models": {
+  "all": {
+   "total": {
+    "odds_ratio": 2.357,
+    "ci": [
+     2.147,
+     2.587
+    ],
+    "events": 3665,
+    "events_sdc": 582,
+    "rows": 579108
+   },
+   "direct": {
+    "odds_ratio": 2.409,
+    "ci": [
+     2.194,
+     2.645
+    ],
+    "events": 3665,
+    "events_sdc": 582,
+    "rows": 579108
+   }
+  },
+  "without_mined_pair": {
+   "total": {
+    "odds_ratio": 1.691,
+    "ci": [
+     1.505,
+     1.899
+    ],
+    "events": 2935,
+    "events_sdc": 347,
+    "rows": 569521
+   },
+   "direct": {
+    "odds_ratio": 1.728,
+    "ci": [
+     1.538,
+     1.941
+    ],
+    "events": 2935,
+    "events_sdc": 347,
+    "rows": 569521
+   }
+  },
+  "neither_mined": {
+   "total": {
+    "odds_ratio": 1.61,
+    "ci": [
+     1.364,
+     1.902
+    ],
+    "events": 1950,
+    "events_sdc": 164,
+    "rows": 452047
+   },
+   "direct": {
+    "odds_ratio": 1.646,
+    "ci": [
+     1.394,
+     1.944
+    ],
+    "events": 1950,
+    "events_sdc": 164,
+    "rows": 452047
+   }
+  },
+  "without_segment_centre": {
+   "total": {
+    "odds_ratio": 2.567,
+    "ci": [
+     2.318,
+     2.842
+    ],
+    "events": 2846,
+    "events_sdc": 484,
+    "rows": 461656
+   },
+   "direct": {
+    "odds_ratio": 2.618,
+    "ci": [
+     2.364,
+     2.9
+    ],
+    "events": 2846,
+    "events_sdc": 484,
+    "rows": 461656
+   }
+  },
+  "all_outcome_f_still_behind_at_crossing": {
+   "total": {
+    "odds_ratio": 3.411,
+    "ci": [
+     3.074,
+     3.784
+    ],
+    "events": 2187,
+    "events_sdc": 483,
+    "rows": 579108
+   },
+   "direct": {
+    "odds_ratio": 3.497,
+    "ci": [
+     3.15,
+     3.882
+    ],
+    "events": 2187,
+    "events_sdc": 483,
+    "rows": 579108
+   }
+  }
+ },
+ "mining_share_of_cut_ins": {
+  "sdc": {
+   "pair": 0.404,
+   "one": 0.314,
+   "neither": 0.282
+  },
+  "hdv": {
+   "neither": 0.579,
+   "one": 0.26,
+   "pair": 0.161
+  }
+ }
+}
