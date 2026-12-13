@@ -69,6 +69,8 @@ def gradient(d: pd.DataFrame) -> dict:
     m = smf.glm(s45.TOTAL.replace("y ~ sdc +", "y ~ C(band) +"), data=x, family=sm.families.Binomial(),
                 freq_weights=x["weight"]).fit(cov_type="cluster", cov_kwds={"groups": pd.factorize(x["uid"])[0]})
     for b, name in enumerate(DIST_NAMES[1:], start=1):
+        if f"C(band)[T.{b}]" not in m.params:          # empty band (no cutter is beyond about 83 m of the SDC)
+            continue
         coef, se = float(m.params[f"C(band)[T.{b}]"]), float(m.bse[f"C(band)[T.{b}]"])
         out[name]["odds_ratio_vs_0_30"] = round(math.exp(coef), 3)
         out[name]["ci"] = [round(math.exp(coef - 1.96 * se), 3), round(math.exp(coef + 1.96 * se), 3)]
