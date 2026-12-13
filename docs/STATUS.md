@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-12-08
+Updated: 2026-12-13
 
 ## Stages
 
@@ -34,6 +34,7 @@ Updated: 2026-12-08
 - 2026-12-08: first look on the development subset (`docs/EVENTS.md`): the raw contrast of the conference paper reappears with the map-based detector. In this subset it is accounted for by Waymo's scenario mining: cut-ins in which cutter and follower are the mined pair have a gap near 6.8 m whoever the follower is, and they make up 54% of the cut-ins in front of the SDC against 24% of the others; among lane changes that were not mined the gaps do not differ. Exploratory, 15% of the data; to be confirmed on the rest under a frozen plan.
 
 - 2026-12-08: replication under the protocol committed beforehand (`docs/REPLICATION.md`). The pre-specified reading of the paper's detector gives +1.1 m instead of −1.99 m (6 of 7 criteria fail); 88% of 392 readings give a negative difference. Reconciled with the map-based lane changes, the readings that reproduce the published difference report mostly non-cut-ins in front of other vehicles and find real cut-ins in front of the SDC 2.5 times as often; among real cut-ins the difference is about −0.5 m.
+- 2026-12-13: readings of the paper's detector that keep ordinary lane changes (`docs/REPLICATION.md` 3.6): 91 of 288 reproduce the published pattern on the windows, with 2-4 times the published counts. On development segments most of the difference is made by the event sample (non-cut-ins in front of other vehicles, unequal detection, mined pairs with equal gaps); among cut-ins the selection did not touch the subset cannot exclude about -1.5 m, and cut-ins with exactly one mined participant show about -2 m. Numbers checked by an independent recomputation and an adversarial review.
 
 ## Next steps
 

@@ -182,14 +182,89 @@ also reports: centre reading 18% in front of the SDC and 18% in front of other v
 - Among the real cut-ins (class A) the difference is −0.53 m (6.80 against 7.33 m) instead of −2.38 m. This
   remainder is of the size explained by the mined pairs (section 3.4 and `docs/EVENTS.md`).
 
-### 3.6 Summary
+### 3.6 Readings that keep ordinary lane changes (asked for after the protocol results)
+
+The readings that match the published counts and duration call the manoeuvre complete after about 0.3 m of
+lateral motion. The 288 readings examined here require real progress: completion within 1.0 m or 0.5 m of the
+target's axis, or once the lateral speed falls below 0.2 m/s (`scripts/s33_normal_lane_changes.py`;
+`results/replication/normal_lc.json`, `normal_lc_readings.csv`, `normal_lc_criteria.csv`). This analysis is
+not part of the protocol. Every number below was recomputed by an independent check with separate code.
+
+**On the paper's windows a subset of these readings reproduces the published pattern.** On de-duplicated
+events, 91 of the 288 pass all seven criteria (108 without de-duplication). They pass only with thresholds up
+to 2.0 m and with front-bumper or centre proximity, and always with 2–4 times the published event counts
+(1,469–2,204 SDC-target and 5,571–13,621 other-target events) and durations of 0.8–2.5 s.
+
+| Frame / completion | Readings passing all seven | Median difference after de-duplication (m) |
+|---|---|---|
+| SDC heading / within 0.5 m | 22 of 48 | −2.52 |
+| SDC heading / within 1.0 m | 18 of 48 | −2.67 |
+| SDC heading / lateral speed | 11 of 48 | −2.80 |
+| target heading / within 0.5 m | 24 of 48 | −2.34 |
+| target heading / within 1.0 m | 16 of 48 | −1.68 |
+| target heading / lateral speed | 0 of 48 | −0.33 |
+
+Two readings with a 1.85 m threshold (de-duplicated windows; intervals resample windows, which overlap within a
+segment, so they are somewhat too narrow):
+
+| Statistic | Published | Within 0.5 m, target frame | Lateral speed, target frame |
+|---|---|---|---|
+| Events, SDC / other target | 706 / 3,172 | 2,055 / 10,132 | 1,539 / 3,769 |
+| Median gap (m) | 7.58 / 9.57 | 8.01 / 10.17 | 7.99 / 8.15 |
+| Difference (m) | −1.99 | −2.15 [−2.35, −1.93] | −0.16 [−0.41, 0.04] |
+| Gap under 5 m | 9.1% / 14.4% | 6.6% / 12.7% | 6.5% / 15.1% |
+| Gap 5–10 m | 59% / 37% | 55% / 36% | 57% / 46% |
+| Cut-in speed (km/h) | 51.7 / 37.7 | 50.3 / 33.4 | 51.7 / 41.2 |
+| Median duration (s) | 0.60 | 1.3 / 1.1 | 2.5 / 2.6 |
+
+**What the difference is made of** (development 20 s segments, exploratory; medians over the 91 readings that
+pass all seven criteria):
+
+- *Which events count.* 56% of the detector's SDC-target events are real cut-ins in front of the target
+  (class A of section 3.5), against 18% of its other-target events. The others have long gaps (11–13 m). In
+  the 1.85 m / 0.5 m example a third of the other-target events have a stationary target (parked or queued
+  vehicles), against 9% of the SDC-target events, because the speed filter applies to the SDC only; among
+  moving targets the difference is −1.12 m [−1.69, −0.52] instead of −1.73 m.
+- *Which cut-ins are found.* The detector finds 76% of the map-based cut-ins in front of the SDC and 48% of
+  those in front of other vehicles; by follower gap 0–5 / 5–10 / 10–15 / 15–20 m: 93 / 91 / 74 / 56% against
+  63 / 74 / 46 / 34%.
+- *Mined pairs.* 47% of the SDC-target events and 15% of the others are the scenario's mined pair. Their gaps
+  do not differ: map-based 6.87 against 6.87 m, difference 0.00 [−0.31, 0.22].
+- Among the real cut-ins this detector finds, the difference is −0.33 m (range over readings −0.76 to −0.08).
+
+Map-based cut-ins on the same segments (valid, outside junctions, follower gap 0–25 m), by mining status:
+
+| Stratum | n, SDC / other | Median gap (m) | Difference [95%] (m) |
+|---|---|---|---|
+| All | 657 / 2,165 | 7.81 / 11.86 | −4.05 [−4.68, −3.37] |
+| Cutter and follower are the mined pair | 382 / 654 | 6.87 / 6.87 | 0.00 [−0.31, 0.22] |
+| Exactly one of them is mined | 148 / 473 | 13.72 / 15.87 | −2.15 [−3.80, −0.13] |
+| Neither is mined | 127 / 1,038 | 16.03 / 15.10 | +0.93 [−1.62, 2.38] |
+
+The last two rows are what the development subset cannot settle. Where neither vehicle is mined the
+difference is compatible with zero, but the interval also contains differences of about −1.5 m. Where exactly
+one is mined there is a difference of about 2 m. Those events are still touched by the selection, because one
+participant was mined for an interaction with a third road user, so the selection mechanism needs to be
+understood before this difference can be read as driver behaviour.
+
+**Conclusion of this section.** Readings that keep ordinary lane changes can reproduce the published contrast
+on WOMD. Most of it is a property of the event sample, not evidence that drivers accept shorter gaps in front
+of the SDC: the detector counts many non-cut-ins in front of other vehicles, finds real cut-ins in front of the
+SDC more readily, and half of the SDC-target events are Waymo's mined pairs, whose gaps are the same in both
+groups. Whether a residual difference exists among cut-ins the selection did not touch is left to the
+confirmation subset and the validation split, with the strata above specified in advance.
+
+### 3.7 Summary
 
 - The detector cannot be rebuilt uniquely from the text. The pre-specified reading fails six of seven
-  criteria; most alternative readings reproduce the direction and size of the published difference.
-- In those readings the difference is made by the detector, not by drivers: most events in front of other
-  vehicles are not cut-ins in front of them, and real cut-ins in front of the SDC are found far more often
-  than in front of other vehicles. Among real cut-ins the difference shrinks to about half a metre, the size
-  that Waymo's selection of mined interactions produces.
+  criteria; most alternative readings give a negative difference, and 91 of the 288 readings that keep
+  ordinary lane changes reproduce the published pattern, with 2–4 times the published event counts.
+- In those readings most of the difference is made by the event sample, not by drivers: most events in front
+  of other vehicles are not cut-ins in front of them, real cut-ins in front of the SDC are found more readily,
+  and half of the SDC-target events are Waymo's mined pairs, whose gaps are the same in both groups. Among the
+  real cut-ins the detector finds, the difference shrinks to about −0.3 m. Among cut-ins the selection did not
+  touch, the development subset is compatible with no difference but cannot exclude about −1.5 m, and cut-ins
+  with exactly one mined participant show about −2 m (section 3.6).
 - The published event counts and the published 0.60 s "lane-change duration" point to a reading in which the
   duration covers about 0.3 m of lateral motion, not a lane change.
 - One event in six is a duplicate from overlapping windows.

@@ -18,7 +18,12 @@ the map-based lane changes within 3 s of its entry (A: the cutter changed into a
 nearest follower; B: the cutter changed lane, the target is not its follower; C: only the target changed lane;
 D: neither), and split by whether cutter and target are the segment's mined objects_of_interest.
 
-Writes results/replication/normal_lc.json and results/replication/normal_lc_readings.csv (aggregates only).
+The seven replication criteria of docs/REPLICATION.md are evaluated on de-duplicated events (and, for
+comparison, on all events as in s31). Window intervals resample 9.1 s windows; overlapping windows of one segment
+are correlated, so these intervals are somewhat too narrow.
+
+Writes results/replication/normal_lc.json, normal_lc_readings.csv (one row per reading) and normal_lc_criteria.csv
+(the criteria per reading) under results/replication/ (aggregates only).
 """
 from __future__ import annotations
 
@@ -71,6 +76,11 @@ def readings_on_windows(cand: pd.DataFrame, readings: list) -> pd.DataFrame:
              "closing_share_av": float((av["closing"] > 0).mean()), "closing_share_hdv": float((hd["closing"] > 0).mean())}
         m = dd[(dd["target_speed_kmh"] >= 40) & (dd["target_speed_kmh"] <= 65)]
         r.update({f"{k}_matched": v for k, v in group_stats(m).items()})
+        for tag, e in (("dedup", dd), ("raw", ev)):
+            crit = s31.criteria(s31.outcome_stats(e))
+            r[f"passed_{tag}"] = int(sum(crit.values()))
+            if tag == "dedup":
+                r.update({k.split()[0]: bool(v) for k, v in crit.items()})
         rows.append(r)
     return pd.DataFrame(rows)
 
@@ -120,7 +130,15 @@ def reading_on_dev(st, cand: pd.DataFrame, scenes: pd.DataFrame, lcs: pd.DataFra
     c_in = (ev["cutter_id"].to_numpy()[:, None] == o).any(axis=1)
     t_in = (ev["target_id"].to_numpy()[:, None] == o).any(axis=1)
     ev["pair"] = c_in & t_in
+    ev["one"] = c_in ^ t_in
     out: dict = {"label": st.label(), "events": len(ev)}
+    mv = ev[ev["target_speed_kmh"] >= 7.2]                     # moving targets (2 m/s)
+    for name, g in (("av", mv[mv["target_is_sdc"]]), ("hdv", mv[~mv["target_is_sdc"]])):
+        out[f"{name}_n_moving"] = len(g)
+        out[f"{name}_share_A_moving"] = float((g["cls"] == "A").mean()) if len(g) else math.nan
+        out[f"{name}_gap_moving"] = med(g["gap"])
+        out[f"{name}_share_stationary_target"] = float((ev.loc[ev["target_is_sdc"] == (name == "av"), "target_speed_kmh"] < 7.2).mean())
+    out["diff_moving"] = out["av_gap_moving"] - out["hdv_gap_moving"]
     for name, g in (("av", ev[ev["target_is_sdc"]]), ("hdv", ev[~ev["target_is_sdc"]])):
         sh = g["cls"].value_counts(normalize=True)
         out.update({f"{name}_n": len(g), **{f"{name}_share_{c}": float(sh.get(c, 0.0)) for c in "ABCD"},
@@ -131,7 +149,11 @@ def reading_on_dev(st, cand: pd.DataFrame, scenes: pd.DataFrame, lcs: pd.DataFra
                     f"{name}_n_A_nonpair": int(((g["cls"] == "A") & ~g["pair"]).sum()),
                     f"{name}_gap_A_pair": med(g.loc[(g["cls"] == "A") & g["pair"], "gap"]),
                     f"{name}_gap_nonpair": med(g.loc[~g["pair"], "gap"])})
-    for k in ("all", "A", "notA", "A_nonpair", "A_pair", "nonpair"):
+    for name, g in (("av", ev[ev["target_is_sdc"]]), ("hdv", ev[~ev["target_is_sdc"]])):
+        out[f"{name}_gap_A_one"] = med(g.loc[(g["cls"] == "A") & g["one"], "gap"])
+        out[f"{name}_gap_A_neither"] = med(g.loc[(g["cls"] == "A") & ~g["pair"] & ~g["one"], "gap"])
+        out[f"{name}_n_A_neither"] = int(((g["cls"] == "A") & ~g["pair"] & ~g["one"]).sum())
+    for k in ("all", "A", "notA", "A_nonpair", "A_pair", "nonpair", "A_one", "A_neither"):
         out[f"diff_{k}"] = out[f"av_gap_{k}"] - out[f"hdv_gap_{k}"]
     view = lcs[lcs["valid"] & ~lcs["is_sdc"] & ~lcs["junction"] & (lcs["lag_id"] >= 0) & (lcs["lag_gap_path_x"] > 0)
                & (lcs["lag_gap_path_x"] <= 25) & lcs["uid"].isin(keep)]
@@ -140,6 +162,11 @@ def reading_on_dev(st, cand: pd.DataFrame, scenes: pd.DataFrame, lcs: pd.DataFra
     sdc = view["lag_is_sdc"].to_numpy()
     out["recall_av"] = float(found[sdc].mean()) if sdc.any() else math.nan
     out["recall_hdv"] = float(found[~sdc].mean()) if (~sdc).any() else math.nan
+    gap = view["lag_gap_path_x"].to_numpy()
+    for lo in (0, 5, 10, 15, 20):
+        band = (gap > lo) & (gap <= lo + 5)
+        out[f"recall_av_{lo}_{lo + 5}"] = float(found[band & sdc].mean()) if (band & sdc).any() else math.nan
+        out[f"recall_hdv_{lo}_{lo + 5}"] = float(found[band & ~sdc].mean()) if (band & ~sdc).any() else math.nan
     return out, ev
 
 
@@ -197,7 +224,9 @@ def main(argv: list[str] | None = None) -> int:
         dev_rows.append(row)
         if st in REPRESENTATIVE:
             ci = {"all": boot_diff(ev, ev["cls"].notna(), a.boot), "A": boot_diff(ev, ev["cls"] == "A", a.boot),
-                  "A_nonpair": boot_diff(ev, (ev["cls"] == "A") & ~ev["pair"], a.boot)}
+                  "A_nonpair": boot_diff(ev, (ev["cls"] == "A") & ~ev["pair"], a.boot),
+                  "A_neither": boot_diff(ev, (ev["cls"] == "A") & ~ev["pair"] & ~ev["one"], a.boot),
+                  "moving": boot_diff(ev, ev["target_speed_kmh"] >= 7.2, a.boot)}
             rep_dev[st.label()] = {**{k: (round(v, 3) if isinstance(v, float) else v) for k, v in row.items()},
                                    "ci": {k: [round(x, 2) for x in v] for k, v in ci.items()}}
     dev = pd.DataFrame(dev_rows)
@@ -206,6 +235,28 @@ def main(argv: list[str] | None = None) -> int:
                              ("diff_all", "diff_A", "diff_notA", "diff_A_nonpair", "diff_A_pair", "av_share_A", "hdv_share_A",
                               "av_share_D", "hdv_share_D", "hdv_share_C", "av_share_pair", "hdv_share_pair", "recall_av", "recall_hdv")}
     res["dev_all_normal"]["share_readings_diff_all_negative"] = round(float((dev["diff_all"] < 0).mean()), 3)
+    passing = set(tab.loc[tab["passed_dedup"] == 7, "label"])
+    res["windows_criteria"] = {
+        "passing_all_seven_dedup": len(passing), "passing_all_seven_raw": int((tab["passed_raw"] == 7).sum()),
+        "passing_by_axis_and_completion": {f"{ax}/{sb}": f"{int((g['passed_dedup'] == 7).sum())} of {len(g)}"
+                                           for (ax, sb), g in tab.groupby(["axis", "stab"])},
+        "passing_by_threshold": {str(th): f"{int((g['passed_dedup'] == 7).sum())} of {len(g)}" for th, g in tab.groupby("thr")},
+        "passing_by_proximity": {pr: f"{int((g['passed_dedup'] == 7).sum())} of {len(g)}" for pr, g in tab.groupby("prox")},
+        "passing_n_av_range": [int(tab.loc[tab["passed_dedup"] == 7, "n_av_dedup"].min()), int(tab.loc[tab["passed_dedup"] == 7, "n_av_dedup"].max())],
+        "passing_n_hdv_range": [int(tab.loc[tab["passed_dedup"] == 7, "n_hdv_dedup"].min()), int(tab.loc[tab["passed_dedup"] == 7, "n_hdv_dedup"].max())],
+        "passing_duration_range": [float(tab.loc[tab["passed_dedup"] == 7, "duration"].min()), float(tab.loc[tab["passed_dedup"] == 7, "duration"].max())],
+    }
+    dp = dev[dev["label"].isin(passing)]
+    res["dev_passing_readings"] = {
+        "readings": len(dp),
+        **{f"{k}_median": round(float(dp[k].median()), 3) for k in ("diff_all", "diff_moving", "diff_A", "diff_A_pair", "diff_A_one", "diff_A_neither",
+                                                                    "av_share_A", "hdv_share_A", "av_share_A_moving", "hdv_share_A_moving",
+                                                                    "av_share_pair", "hdv_share_pair", "hdv_share_stationary_target",
+                                                                    "av_share_stationary_target", "recall_av", "recall_hdv")},
+        **{f"{k}_range": [round(float(dp[k].min()), 3), round(float(dp[k].max()), 3)] for k in ("diff_all", "diff_A", "diff_A_neither")},
+        "recall_by_gap_band_median": {f"{lo}-{lo + 5} m": [round(float(dp[f"recall_av_{lo}_{lo + 5}"].median()), 2),
+                                                           round(float(dp[f"recall_hdv_{lo}_{lo + 5}"].median()), 2)] for lo in (0, 5, 10, 15, 20)},
+    }
     res["dev_all_normal"]["share_readings_diff_A_nonpair_negative"] = round(float((dev["diff_A_nonpair"] < 0).mean()), 3)
     res["dev_by_axis"] = {axis: {k: round(float(g[k].median()), 3) for k in
                                  ("diff_all", "diff_A", "diff_A_nonpair", "av_share_A", "hdv_share_A", "recall_av", "recall_hdv")}
@@ -214,18 +265,23 @@ def main(argv: list[str] | None = None) -> int:
     keep = set(dscenes.loc[dscenes["sdc_run_ge5"] >= 50, "uid"])
     v = lcs[lcs["valid"] & ~lcs["is_sdc"] & ~lcs["junction"] & (lcs["lag_id"] >= 0) & (lcs["lag_gap_path_x"] > 0)
             & (lcs["lag_gap_path_x"] <= 25) & lcs["uid"].isin(keep)]
+    v = v.assign(gap=v["lag_gap_path_x"], target_is_sdc=v["lag_is_sdc"])
     pair = v["cutter_in_ooi"] & v["lag_in_ooi"]
+    one = v["cutter_in_ooi"] ^ v["lag_in_ooi"]
     ref = {}
-    for name, g in (("all", v), ("not_pair", v[~pair]), ("pair", v[pair])):
+    for name, g in (("all", v), ("not_pair", v[~pair]), ("pair", v[pair]), ("one_mined", v[one]), ("neither_mined", v[~pair & ~one])):
         av, hd = g[g["lag_is_sdc"]], g[~g["lag_is_sdc"]]
-        ref[name] = {"n_av": len(av), "n_hdv": len(hd), "gap_av": round(med(av["lag_gap_path_x"]), 2),
-                     "gap_hdv": round(med(hd["lag_gap_path_x"]), 2),
-                     "diff": round(med(av["lag_gap_path_x"]) - med(hd["lag_gap_path_x"]), 2)}
+        ref[name] = {"n_av": len(av), "n_hdv": len(hd), "gap_av": round(med(av["gap"]), 2), "gap_hdv": round(med(hd["gap"]), 2),
+                     "diff": round(med(av["gap"]) - med(hd["gap"]), 2),
+                     "diff_ci": [round(x, 2) for x in boot_diff(g, g["gap"].notna(), a.boot)]}
     res["dev_map_based_reference"] = ref
 
     out_dir = paths.RESULTS / "replication"
     out_dir.mkdir(parents=True, exist_ok=True)
     tab.merge(dev, on="label", how="left").to_csv(out_dir / "normal_lc_readings.csv", index=False, float_format="%.4f")
+    tab[["label", "axis", "stab", "thr", "n_pre", "prox", "target_moving", "n_av_dedup", "n_hdv_dedup", "gap_av_dedup", "gap_hdv_dedup",
+         "diff_dedup", "duration", "passed_dedup", "passed_raw", "R1", "R2", "R3", "R4", "R5", "R6", "R7"]].to_csv(
+        out_dir / "normal_lc_criteria.csv", index=False, float_format="%.4f")
     with open(out_dir / "normal_lc.json", "w") as fh:
         json.dump(res, fh, indent=1)
     print(json.dumps(res, indent=1))
