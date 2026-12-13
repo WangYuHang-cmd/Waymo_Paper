@@ -36,7 +36,10 @@ import statsmodels.formula.api as smf
 
 from womdcut import events, paths
 
-BOX_EXCESS = 0.3      # m, plausible excess of the SDC's box over the car's rear (5.29 m box, 4.68 m car)
+# How far the SDC's fixed 5.29 m box extends behind the real rear bumper: its centre is 1.33 m ahead of the rear
+# axle (pilot), so with spec dimensions the excess is 0.30 m for a Chrysler Pacifica (5.18 m long, rear overhang
+# about 1.02 m) and 0.46 m for a Jaguar I-PACE (4.68 m, rear overhang about 0.85 m).
+BOX_EXCESS = (0.30, 0.46)
 SPEED_BANDS = ((5, 10), (10, 15), (15, 20), (20, 40))
 
 
@@ -198,9 +201,10 @@ def main(argv: list[str] | None = None) -> int:
     res["sdc_as_follower"] = {"n": len(sdc_follows), "thw_median": round(float(sdc_follows["thw_median"].median()), 3),
                               "hdv_led_thw_median": res["primary"].get("thw_median_hdv_led")}
     # measurement checks
-    adj = d.copy()
-    adj.loc[adj["leader_is_sdc"], "thw_median"] += BOX_EXCESS / adj.loc[adj["leader_is_sdc"], "v_f_mean"]
-    res["check_sdc_box_0.3m_longer"] = contrast(adj, a.boot)
+    for excess in BOX_EXCESS:
+        adj = d.copy()
+        adj.loc[adj["leader_is_sdc"], "thw_median"] += excess / adj.loc[adj["leader_is_sdc"], "v_f_mean"]
+        res[f"check_sdc_box_{excess:.2f}m_longer"] = contrast(adj, a.boot)
     near = d[d["leader_is_sdc"] | (d["sdc_dist_mean"] <= 40.0)]
     res["check_hdv_pairs_within_40m_of_sdc"] = contrast(near, a.boot)
     # variants
