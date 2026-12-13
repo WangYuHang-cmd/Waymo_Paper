@@ -1,0 +1,193 @@
+{
+ "note": "exploratory, development subset; post hoc checks of s45",
+ "sdc_rows_beyond_60_m": 53,
+ "identity": {
+  "sdc": {
+   "n": 582,
+   "share_f_at_crossing": 0.83,
+   "by_band": {
+    "0-30 m": [
+     473,
+     0.852
+    ],
+    "30-60 m": [
+     109,
+     0.734
+    ]
+   }
+  },
+  "hdv": {
+   "n": 3083,
+   "share_f_at_crossing": 0.553,
+   "by_band": {
+    "0-30 m": [
+     1853,
+     0.563
+    ],
+    "30-60 m": [
+     1120,
+     0.541
+    ],
+    "60-100 m": [
+     110,
+     0.491
+    ]
+   }
+  }
+ },
+ "gradient": {
+  "rows": 443842,
+  "0-30 m": {
+   "cut_ins": 1853,
+   "opportunity_s": 358990.5,
+   "per_1000_s": 5.16
+  },
+  "30-60 m": {
+   "cut_ins": 1120,
+   "opportunity_s": 409030.0,
+   "per_1000_s": 2.74,
+   "odds_ratio_vs_0_30": 0.573,
+   "ci": [
+    0.527,
+    0.624
+   ]
+  },
+  "60-100 m": {
+   "cut_ins": 110,
+   "opportunity_s": 115039.0,
+   "per_1000_s": 0.96,
+   "odds_ratio_vs_0_30": 0.231,
+   "ci": [
+    0.186,
+    0.286
+   ]
+  },
+  ">100 m": {
+   "cut_ins": 0,
+   "opportunity_s": 0.0,
+   "per_1000_s": null
+  }
+ },
+ "near": {
+  "near_60": {
+   "total": {
+    "odds_ratio": 2.19,
+    "ci": [
+     1.995,
+     2.405
+    ],
+    "events": 3555,
+    "events_sdc": 582,
+    "rows": 521453
+   },
+   "neither_mined": {
+    "odds_ratio": 1.502,
+    "ci": [
+     1.271,
+     1.774
+    ],
+    "events": 1851,
+    "events_sdc": 164,
+    "rows": 398513
+   }
+  },
+  "near_30": {
+   "total": {
+    "odds_ratio": 1.91,
+    "ci": [
+     1.714,
+     2.129
+    ],
+    "events": 2326,
+    "events_sdc": 473,
+    "rows": 274018
+   },
+   "neither_mined": {
+    "odds_ratio": 1.265,
+    "ci": [
+     1.025,
+     1.561
+    ],
+    "events": 985,
+    "events_sdc": 106,
+    "rows": 191170
+   }
+  },
+  "near_60_no_sdc_leader": {
+   "total": {
+    "odds_ratio": 2.311,
+    "ci": [
+     2.103,
+     2.541
+    ],
+    "events": 3274,
+    "events_sdc": 582,
+    "rows": 500988
+   },
+   "neither_mined": {
+    "odds_ratio": 1.536,
+    "ci": [
+     1.299,
+     1.815
+    ],
+    "events": 1763,
+    "events_sdc": 164,
+    "rows": 386093
+   }
+  }
+ },
+ "within_segment": {
+  "all": {
+   "odds_ratio": 1.676,
+   "ci": [
+    1.473,
+    1.879
+   ],
+   "strata_with_both": 21998,
+   "segments_with_both": 6258,
+   "cut_ins_in_those_strata": {
+    "sdc": 484,
+    "hdv": 1301
+   }
+  },
+  "near_60": {
+   "odds_ratio": 1.496,
+   "ci": [
+    1.311,
+    1.69
+   ],
+   "strata_with_both": 21319,
+   "segments_with_both": 6164,
+   "cut_ins_in_those_strata": {
+    "sdc": 470,
+    "hdv": 1244
+   }
+  },
+  "neither_mined": {
+   "odds_ratio": 1.237,
+   "ci": [
+    0.995,
+    1.552
+   ],
+   "strata_with_both": 13286,
+   "segments_with_both": 4266,
+   "cut_ins_in_those_strata": {
+    "sdc": 127,
+    "hdv": 445
+   }
+  },
+  "near_60_neither_mined": {
+   "odds_ratio": 1.101,
+   "ci": [
+    0.853,
+    1.378
+   ],
+   "strata_with_both": 12747,
+   "segments_with_both": 4180,
+   "cut_ins_in_those_strata": {
+    "sdc": 120,
+    "hdv": 408
+   }
+  }
+ }
+}

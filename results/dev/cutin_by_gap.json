@@ -1,0 +1,238 @@
+{
+ "note": "exploratory, development subset; post hoc",
+ "rows": 521453,
+ "all": {
+  "0-5 m": {
+   "sdc": [
+    176,
+    15.88
+   ],
+   "hdv": [
+    429,
+    2.55
+   ],
+   "within_segment": {
+    "odds_ratio": 2.915,
+    "ci": [
+     2.271,
+     3.749
+    ],
+    "strata_with_both": 4422,
+    "segments_with_both": 3231,
+    "cut_ins_in_those_strata": {
+     "sdc": 147,
+     "hdv": 232
+    }
+   }
+  },
+  "5-10 m": {
+   "sdc": [
+    109,
+    10.33
+   ],
+   "hdv": [
+    584,
+    3.77
+   ],
+   "within_segment": {
+    "odds_ratio": 1.773,
+    "ci": [
+     1.342,
+     2.425
+    ],
+    "strata_with_both": 4120,
+    "segments_with_both": 3049,
+    "cut_ins_in_those_strata": {
+     "sdc": 87,
+     "hdv": 235
+    }
+   }
+  },
+  "10-20 m": {
+   "sdc": [
+    142,
+    7.9
+   ],
+   "hdv": [
+    828,
+    4.2
+   ],
+   "within_segment": {
+    "odds_ratio": 1.329,
+    "ci": [
+     1.046,
+     1.679
+    ],
+    "strata_with_both": 5262,
+    "segments_with_both": 3702,
+    "cut_ins_in_those_strata": {
+     "sdc": 118,
+     "hdv": 367
+    }
+   }
+  },
+  "20-40 m": {
+   "sdc": [
+    126,
+    6.32
+   ],
+   "hdv": [
+    923,
+    5.1
+   ],
+   "within_segment": {
+    "odds_ratio": 0.985,
+    "ci": [
+     0.776,
+     1.262
+    ],
+    "strata_with_both": 5285,
+    "segments_with_both": 3896,
+    "cut_ins_in_those_strata": {
+     "sdc": 101,
+     "hdv": 355
+    }
+   }
+  },
+  ">40 m": {
+   "sdc": [
+    29,
+    3.59
+   ],
+   "hdv": [
+    209,
+    3.13
+   ],
+   "within_segment": {
+    "odds_ratio": 0.559,
+    "ci": [
+     0.255,
+     1.001
+    ],
+    "strata_with_both": 2230,
+    "segments_with_both": 1910,
+    "cut_ins_in_those_strata": {
+     "sdc": 17,
+     "hdv": 55
+    }
+   }
+  }
+ },
+ "neither_mined": {
+  "0-5 m": {
+   "sdc": [
+    21,
+    3.33
+   ],
+   "hdv": [
+    168,
+    1.18
+   ],
+   "within_segment": {
+    "odds_ratio": 1.233,
+    "ci": [
+     0.541,
+     2.356
+    ],
+    "strata_with_both": 2608,
+    "segments_with_both": 1998,
+    "cut_ins_in_those_strata": {
+     "sdc": 15,
+     "hdv": 49
+    }
+   }
+  },
+  "5-10 m": {
+   "sdc": [
+    16,
+    2.7
+   ],
+   "hdv": [
+    269,
+    2.08
+   ],
+   "within_segment": {
+    "odds_ratio": 0.658,
+    "ci": [
+     0.24,
+     1.338
+    ],
+    "strata_with_both": 2389,
+    "segments_with_both": 1841,
+    "cut_ins_in_those_strata": {
+     "sdc": 9,
+     "hdv": 62
+    }
+   }
+  },
+  "10-20 m": {
+   "sdc": [
+    50,
+    5.01
+   ],
+   "hdv": [
+    507,
+    3.08
+   ],
+   "within_segment": {
+    "odds_ratio": 1.236,
+    "ci": [
+     0.784,
+     1.791
+    ],
+    "strata_with_both": 3054,
+    "segments_with_both": 2218,
+    "cut_ins_in_those_strata": {
+     "sdc": 39,
+     "hdv": 128
+    }
+   }
+  },
+  "20-40 m": {
+   "sdc": [
+    60,
+    5.14
+   ],
+   "hdv": [
+    614,
+    4.17
+   ],
+   "within_segment": {
+    "odds_ratio": 1.217,
+    "ci": [
+     0.797,
+     1.735
+    ],
+    "strata_with_both": 3234,
+    "segments_with_both": 2458,
+    "cut_ins_in_those_strata": {
+     "sdc": 47,
+     "hdv": 146
+    }
+   }
+  },
+  ">40 m": {
+   "sdc": [
+    17,
+    3.11
+   ],
+   "hdv": [
+    129,
+    2.38
+   ],
+   "within_segment": {
+    "odds_ratio": 0.811,
+    "ci": [
+     0.256,
+     1.756
+    ],
+    "strata_with_both": 1462,
+    "segments_with_both": 1261,
+    "cut_ins_in_those_strata": {
+     "sdc": 10,
+     "hdv": 23
+    }
+   }
+  }
+ }
+}
