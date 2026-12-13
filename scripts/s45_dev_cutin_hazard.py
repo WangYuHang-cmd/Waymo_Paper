@@ -43,6 +43,7 @@ def load() -> pd.DataFrame:
     d = pd.concat([pq.read_table(p).to_pandas() for p in sorted(glob.glob(str(root / "part-*.parquet")))
                    if pq.read_metadata(p).num_columns > 1], ignore_index=True)
     d = d[~d["cutter_is_sdc"] & (d["lag_gap"] > 0) & np.isfinite(d["v_c"]) & np.isfinite(d["v_f"])].copy()
+    d["v_c"] = d["v_c"].clip(3.0, 35.0)        # a few tracks jump (up to 83 m/s): keep the speed spline finite
     d["y"] = d["y_on"].astype(int)
     d["sdc"] = d["follower_is_sdc"].astype(int)
     d["has_lead"] = np.isfinite(d["lead_gap"]).astype(int)
@@ -62,6 +63,13 @@ def load() -> pd.DataFrame:
 
 
 def fit(d: pd.DataFrame, formula: str, outcome: str = "y") -> dict:
+    try:
+        return _fit(d, formula, outcome)
+    except np.linalg.LinAlgError as exc:          # a degenerate stratum: report instead of failing
+        return {"error": f"{type(exc).__name__}: {exc}"}
+
+
+def _fit(d: pd.DataFrame, formula: str, outcome: str = "y") -> dict:
     x = d.assign(y=d[outcome])
     n_ev = int(x["y"].sum())
     n_ev_sdc = int(x.loc[x["sdc"] == 1, "y"].sum())
