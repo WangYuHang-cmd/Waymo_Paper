@@ -13,6 +13,13 @@ leader both objects_of_interest / one / neither); regression of log median headw
 (spline), mean closing speed, road type, junction share and mining status, clustered by segment; measurement
 checks (SDC box 0.3 m longer than the car, HDV pairs near the SDC only); minimum-duration and setting variants;
 what the follower does next (lane change within 5 s, later cut-in in front of the former leader).
+
+Added before any result was seen, after quality checks that did not compare headways: (1) episodes led by other
+vehicles end through lost perception far more often than those led by the SDC (26% against 3% of episodes of
+10 s or more), so a minimum duration selects the two groups differently; time-weighted measures over all episodes
+of 3 s or more are therefore reported, and headways of HDV-led episodes are compared by end reason within that
+group. (2) The SDC usually drives well below the speed limit (median 66% of it), so followers catch up; the
+leader's speed relative to the limit enters the regression and a stratification.
 Writes results/dev/tailgating.json (aggregates only).
 """
 from __future__ import annotations
@@ -89,15 +96,47 @@ def within_segment(d: pd.DataFrame, n_boot: int) -> dict:
             "ratio": round(float(np.exp(delta.mean())), 3)}
 
 
+def limit_ratio(d: pd.DataFrame) -> pd.Series:
+    """Leader speed over the speed limit (NaN without a limit), clipped to [0, 2]."""
+    return (d["v_l_mean"] / (d["speed_limit_mph"] * 0.44704)).clip(0, 2)
+
+
+def time_weighted(d: pd.DataFrame, n_boot: int) -> dict:
+    """Group shares of following time below 1 s and 0.5 s (episodes weighted by duration) and the duration-
+    weighted median of the episode median headway, with an interval for the difference of the 1 s share."""
+    def wshare(x: pd.DataFrame, col: str) -> float:
+        return float((x["duration"] * x[col]).sum() / x["duration"].sum()) if len(x) else math.nan
+
+    def wmedian(x: pd.DataFrame) -> float:
+        o = np.argsort(x["thw_median"].to_numpy())
+        v, w = x["thw_median"].to_numpy()[o], x["duration"].to_numpy()[o]
+        return float(v[np.searchsorted(np.cumsum(w), 0.5 * w.sum())]) if len(x) else math.nan
+
+    sdc, hdv = d[d["leader_is_sdc"]], d[~d["leader_is_sdc"]]
+
+    def diff(x: pd.DataFrame) -> float:
+        return wshare(x[x["leader_is_sdc"]], "share_thw_lt_1") - wshare(x[~x["leader_is_sdc"]], "share_thw_lt_1")
+
+    return {"hours_sdc_led": round(float(sdc["duration"].sum() / 3600), 2), "hours_hdv_led": round(float(hdv["duration"].sum() / 3600), 2),
+            "time_share_below_1s": [round(wshare(sdc, "share_thw_lt_1"), 4), round(wshare(hdv, "share_thw_lt_1"), 4)],
+            "time_share_below_0.5s": [round(wshare(sdc, "share_thw_lt_0.5"), 4), round(wshare(hdv, "share_thw_lt_0.5"), 4)],
+            "weighted_median_thw": [round(wmedian(sdc), 3), round(wmedian(hdv), 3)],
+            "diff_share_below_1s": round(diff(d), 4), "diff_share_below_1s_ci": boot_ci(d, diff, n_boot)}
+
+
 def regression(d: pd.DataFrame) -> dict:
+    lr = limit_ratio(d)
     x = d.assign(lt=np.log(d["thw_median"]), sdc=d["leader_is_sdc"].astype(int),
                  freeway=(d["lane_type"] == 1).astype(int),
-                 limit=d["speed_limit_mph"].fillna(d["speed_limit_mph"].median()))
+                 limit=d["speed_limit_mph"].fillna(d["speed_limit_mph"].median()),
+                 lratio=lr.fillna(lr.median()))
     x["mining"] = np.where(x["follower_in_ooi"] & x["leader_in_ooi"], "pair",
                            np.where(x["follower_in_ooi"] | x["leader_in_ooi"], "one", "neither"))
     formulas = {
         "speed_only": "lt ~ sdc + bs(v_f_mean, df=4)",
         "full": "lt ~ sdc + bs(v_f_mean, df=4) + closing_mean + freeway + junction_share + limit + C(mining)",
+        "full_with_leader_speed_vs_limit": "lt ~ sdc + bs(v_f_mean, df=4) + closing_mean + freeway + junction_share + limit"
+                                           " + lratio + C(mining)",
     }
     out = {}
     for name, f in formulas.items():
@@ -125,6 +164,16 @@ def main(argv: list[str] | None = None) -> int:
     res["by_follower_speed"] = {f"{lo}-{hi} m/s": contrast(d[(d["v_f_mean"] >= lo) & (d["v_f_mean"] < hi)], a.boot)
                                 for lo, hi in SPEED_BANDS}
     res["within_segment"] = within_segment(d, a.boot)
+    res["time_weighted_all_episodes_ge_3s"] = time_weighted(main_, a.boot)
+    lr = limit_ratio(d)
+    res["by_leader_speed_vs_limit"] = {name: contrast(d[m], a.boot) for name, m in
+                                       (("below_0.7", lr < 0.7), ("0.7_to_0.9", (lr >= 0.7) & (lr < 0.9)), ("at_least_0.9", lr >= 0.9))}
+    hd = main_[~main_["leader_is_sdc"]]
+    lost = hd["end_reason"].isin(["leader_lost", "follower_lost"])
+    res["hdv_led_by_end_reason"] = {"perception_lost": {"n": int(lost.sum()), "thw_median": round(float(hd.loc[lost, "thw_median"].median()), 3),
+                                                        "spacing_median": round(float(hd.loc[lost, "spacing_mean"].median()), 2)},
+                                    "other_end": {"n": int((~lost).sum()), "thw_median": round(float(hd.loc[~lost, "thw_median"].median()), 3),
+                                                  "spacing_median": round(float(hd.loc[~lost, "spacing_mean"].median()), 2)}}
     mining = np.where(d["follower_in_ooi"] & d["leader_in_ooi"], "pair", np.where(d["follower_in_ooi"] | d["leader_in_ooi"], "one", "neither"))
     res["mining_share"] = {"sdc_led": pd.Series(mining[d["leader_is_sdc"].to_numpy()]).value_counts(normalize=True).round(3).to_dict(),
                            "hdv_led": pd.Series(mining[~d["leader_is_sdc"].to_numpy()]).value_counts(normalize=True).round(3).to_dict()}
@@ -137,6 +186,8 @@ def main(argv: list[str] | None = None) -> int:
         ctx[name] = {"follower_speed_median": round(float(g["v_f_mean"].median()), 2),
                      "leader_speed_median": round(float(g["v_l_mean"].median()), 2),
                      "leader_speed_over_limit_median": round(float((g["v_l_mean"] / lim).median()), 3),
+                     "share_episodes_ending_perception_lost": round(float(g["end_reason"].isin(["leader_lost", "follower_lost"]).mean()), 3),
+                     "follower_dist_to_sdc_median": round(float(g["sdc_dist_mean"].median()), 2),
                      "share_follower_closing_in": round(float((g["closing_mean"] > 0.2).mean()), 3),
                      "share_freeway": round(float((g["lane_type"] == 1).mean()), 3),
                      "junction_share_mean": round(float(g["junction_share"].mean()), 3),
