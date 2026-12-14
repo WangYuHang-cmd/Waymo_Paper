@@ -33,7 +33,7 @@ road users met it. Roles: C, the vehicle changing lanes (cutter); F, the vehicle
 | | Behaviour | Development result | In the confirmatory family |
 |---|---|---|---|
 | B0 | Tailgating the SDC | longer headways behind the SDC (`docs/TAILGATING.md`) | no |
-| B1 | Cutting in front of the SDC more readily | odds ratio 2.36 over all rows; with fair detection (cutter within 60 m of the SDC), neither participant mined and within segment: 1.37 [1.09, 1.72] | H1 |
+| B1 | Cutting in front of the SDC more readily | odds ratio 2.38 over all rows; with fair detection (cutter within 60 m of the SDC), neither participant mined and within segment: 1.37 [1.09, 1.72] | H1 |
 | B2 | Resisting the SDC's lane changes | +0.12 m/s² [-0.02, 0.29] relative to the before-trend over all events; clear only in mined pairs (+0.25 [0.05, 0.45]) | H5 |
 | B3 | Cutting in and braking | signs differ by mining status | no (secondary) |
 | B4 | The SDC paying for the cut-in | gives way more, brakes harder, drops back further; braking holds outside mined interactions | H2, H3, H4 |

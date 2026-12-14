@@ -1,41 +1,74 @@
 {
  "note": "exploratory, development subset",
  "provenance": {
-  "sample": "dev",
-  "commit": "42148fc8cf5f46666830e23a4c4e22a59ba5d8d1",
-  "code_modified_since_commit": true,
-  "deviation": null
+  "at_start": {
+   "sample": "dev",
+   "commit": "e02135cce04cba55fed1e5677923200b612c76ee",
+   "code_modified_since_commit": false,
+   "argv": [],
+   "deviation": null,
+   "manifest_sha256": "ab35f524f45740fc4782f56b30652db51b55382167849753eb445df805fe07a0",
+   "software": {
+    "python": "3.12.4",
+    "numpy": "2.1.1",
+    "pandas": "2.2.2",
+    "scipy": "1.17.1",
+    "statsmodels": "0.15.0",
+    "patsy": "1.0.3",
+    "pyarrow": "23.0.1"
+   },
+   "software_changed_since_freeze": []
+  },
+  "at_end": {
+   "sample": "dev",
+   "commit": "e02135cce04cba55fed1e5677923200b612c76ee",
+   "code_modified_since_commit": false,
+   "argv": [],
+   "deviation": null,
+   "manifest_sha256": "ab35f524f45740fc4782f56b30652db51b55382167849753eb445df805fe07a0",
+   "software": {
+    "python": "3.12.4",
+    "numpy": "2.1.1",
+    "pandas": "2.2.2",
+    "scipy": "1.17.1",
+    "statsmodels": "0.15.0",
+    "patsy": "1.0.3",
+    "pyarrow": "23.0.1"
+   },
+   "software_changed_since_freeze": []
+  }
  },
  "alpha": 0.05,
  "boot": 2000,
+ "h1_sample": "neither_mined",
  "hypotheses": {
   "H1": {
-   "estimate": 0.09641491212023495,
-   "se": 0.12333730107815434,
-   "n_sdc": 120,
-   "n_hdv": 408,
-   "segments": 4180,
+   "estimate": 0.31292459067130296,
+   "se": 0.11667252615549924,
+   "n_sdc": 138,
+   "n_hdv": 405,
+   "segments": 4534,
    "percentile_ci_or": [
-    0.861,
-    1.384
+    1.094,
+    1.716
    ],
-   "p": 0.43438068401462715,
+   "p": 0.00731668197509107,
    "what": "B1 cut-in readiness, odds ratio",
-   "value": 1.1012,
+   "value": 1.3674,
    "ci95": [
-    0.8647,
-    1.4024
+    1.0879,
+    1.7188
    ],
    "ci90": [
-    0.899,
-    1.3489
+    1.1286,
+    1.6567
    ],
    "bounds": [
     0.8,
     1.25
    ],
-   "p_holm": 1.0,
-   "decision": "inconclusive",
+   "p_holm": 0.03658340987545535,
+   "decision": "difference",
    "bullying_direction": true
   },
   "H2": {
@@ -58,7 +91,7 @@
     -0.1,
     0.1
    ],
-   "p_holm": 0.8759239001842123,
+   "p_holm": 0.6569429251381592,
    "decision": "inconclusive",
    "bullying_direction": true
   },
@@ -82,7 +115,7 @@
     -0.1,
     0.1
    ],
-   "p_holm": 0.09669819601909221,
+   "p_holm": 0.07735855681527377,
    "decision": "inconclusive",
    "bullying_direction": true
   },
@@ -106,7 +139,7 @@
     -0.1,
     0.1
    ],
-   "p_holm": 1.0,
+   "p_holm": 0.8508544297862559,
    "decision": "inconclusive",
    "bullying_direction": true
   },
@@ -130,9 +163,104 @@
     -0.1,
     0.1
    ],
-   "p_holm": 1.0,
+   "p_holm": 0.8508544297862559,
    "decision": "inconclusive",
    "bullying_direction": true
+  }
+ },
+ "secondary": {
+  "H1": {
+   "at_most_one_mined_like_with_like": {
+    "estimate": 0.2411547016587408,
+    "se": 0.09903735862673324,
+    "n_sdc": 212,
+    "n_hdv": 477,
+    "segments": 5610,
+    "percentile_ci_or": [
+     1.045,
+     1.537
+    ],
+    "value": 1.2727,
+    "ci95": [
+     1.0482,
+     1.5454
+    ],
+    "p_uncorrected": 0.014892316047396688
+   },
+   "at_most_one_mined_pooled": {
+    "estimate": 0.31592968673738736,
+    "se": 0.07534756122524043,
+    "n_sdc": 306,
+    "n_hdv": 903,
+    "segments": 6483,
+    "percentile_ci_or": [
+     1.185,
+     1.587
+    ],
+    "value": 1.3715,
+    "ci95": [
+     1.1832,
+     1.5898
+    ],
+    "p_uncorrected": 2.7533194168249925e-05
+   },
+   "cutter_within_30_m": {
+    "estimate": 0.20562680425611188,
+    "se": 0.16656717606606328,
+    "n_sdc": 73,
+    "n_hdv": 149,
+    "segments": 3382,
+    "percentile_ci_or": [
+     0.883,
+     1.699
+    ],
+    "value": 1.2283,
+    "ci95": [
+     0.8862,
+     1.7025
+    ],
+    "p_uncorrected": 0.21701748422718492
+   },
+   "one_mined_only": {
+    "estimate": 0.06056806208701582,
+    "se": 0.1886028512170079,
+    "n_sdc": 74,
+    "n_hdv": 72,
+    "segments": 2294,
+    "percentile_ci_or": [
+     0.741,
+     1.544
+    ],
+    "value": 1.0624,
+    "ci95": [
+     0.7341,
+     1.5376
+    ],
+    "p_uncorrected": 0.7481037264139145
+   },
+   "all_rows_with_mined_pairs": {
+    "estimate": 0.5928726833592912,
+    "se": 0.05905901597198085,
+    "n_sdc": 520,
+    "n_hdv": 1226,
+    "segments": 6627,
+    "percentile_ci_or": [
+     1.614,
+     2.034
+    ],
+    "value": 1.8092,
+    "ci95": [
+     1.6114,
+     2.0312
+    ],
+    "p_uncorrected": 1.030770326692608e-23
+   }
+  },
+  "H4_sdc_front_back_0_3_m": {
+   "estimate": 0.08099611509804568,
+   "se": 0.13778156998575453,
+   "n_sdc": 38,
+   "n_hdv": 131
   }
  }
 }
