@@ -18,7 +18,7 @@ from pathlib import Path
 
 import numpy as np
 
-from womdcut import paths
+from womdcut import paths, sample
 
 _here = Path(__file__).resolve().parent
 _spec = importlib.util.spec_from_file_location("s46", _here / "s46_dev_cutin_checks.py")
@@ -33,7 +33,7 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     d = s46.s45.load()
     d = d[d["sdc_dist"] <= 60].assign(gb=lambda z: np.digitize(z["lag_gap"], s46.GAP_CUTS))
-    res: dict = {"note": "exploratory, development subset; post hoc", "rows": len(d)}
+    res: dict = {"note": sample.describe() + "; post hoc", "rows": len(d)}
     for mining, x in (("all", d), ("neither_mined", d[d["mining"] == "neither"])):
         out = {}
         for b, name in enumerate(BANDS):
@@ -45,7 +45,7 @@ def main(argv: list[str] | None = None) -> int:
             r["within_segment"] = s46.mantel_haenszel(g, a.boot)
             out[name] = r
         res[mining] = out
-    out_dir = paths.RESULTS / "dev"
+    out_dir = paths.RESULTS / sample.name()
     out_dir.mkdir(parents=True, exist_ok=True)
     with open(out_dir / "cutin_by_gap.json", "w") as fh:
         json.dump(res, fh, indent=1)

@@ -26,7 +26,7 @@ import numpy as np
 import pandas as pd
 import statsmodels.formula.api as smf
 
-from womdcut import following, paths, store
+from womdcut import following, paths, sample, store
 from womdcut import kinematics as km
 from womdcut import laneassoc as la
 from womdcut import lanegraph as lg
@@ -99,7 +99,7 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     ev = s43.load()
     d = measure(ev[~ev["is_sdc"]]).assign(follower_is_sdc=lambda z: z["lag_is_sdc"])
-    res: dict = {"note": "exploratory, development subset", "events": len(d),
+    res: dict = {"note": sample.describe(), "events": len(d),
                  "defined": {c: {"sdc": int(np.isfinite(d.loc[d["follower_is_sdc"], c]).sum()),
                                  "hdv": int(np.isfinite(d.loc[~d["follower_is_sdc"], c]).sum())}
                              for c in ("thw_before", "thw_0", "thw_1", "thw_3", "thw_5", "recovery_3", "recovery_5")}}
@@ -109,7 +109,7 @@ def main(argv: list[str] | None = None) -> int:
                     "regression": regression(d, "follower_is_sdc", col, with_thw0),
                     "by_mining": {m: s44.contrast(d[d["mining"] == m], "follower_is_sdc", col, a.boot)
                                   for m in ("pair", "one", "neither")}}
-    out = paths.RESULTS / "dev"
+    out = paths.RESULTS / sample.name()
     out.mkdir(parents=True, exist_ok=True)
     with open(out / "headway_recovery.json", "w") as fh:
         json.dump(res, fh, indent=1)

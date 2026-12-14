@@ -1,0 +1,138 @@
+{
+ "note": "exploratory, development subset",
+ "provenance": {
+  "sample": "dev",
+  "commit": "42148fc8cf5f46666830e23a4c4e22a59ba5d8d1",
+  "code_modified_since_commit": true,
+  "deviation": null
+ },
+ "alpha": 0.05,
+ "boot": 2000,
+ "hypotheses": {
+  "H1": {
+   "estimate": 0.09641491212023495,
+   "se": 0.12333730107815434,
+   "n_sdc": 120,
+   "n_hdv": 408,
+   "segments": 4180,
+   "percentile_ci_or": [
+    0.861,
+    1.384
+   ],
+   "p": 0.43438068401462715,
+   "what": "B1 cut-in readiness, odds ratio",
+   "value": 1.1012,
+   "ci95": [
+    0.8647,
+    1.4024
+   ],
+   "ci90": [
+    0.899,
+    1.3489
+   ],
+   "bounds": [
+    0.8,
+    1.25
+   ],
+   "p_holm": 1.0,
+   "decision": "inconclusive",
+   "bullying_direction": true
+  },
+  "H2": {
+   "estimate": -0.08975477548918294,
+   "se": 0.07301634166351023,
+   "n_sdc": 96,
+   "n_hdv": 531,
+   "p": 0.21898097504605307,
+   "what": "B4 SDC gives way during the cut-in, m/s^2",
+   "value": -0.0898,
+   "ci95": [
+    -0.2329,
+    0.0534
+   ],
+   "ci90": [
+    -0.2099,
+    0.0304
+   ],
+   "bounds": [
+    -0.1,
+    0.1
+   ],
+   "p_holm": 0.8759239001842123,
+   "decision": "inconclusive",
+   "bullying_direction": true
+  },
+  "H3": {
+   "estimate": -0.1764305424241369,
+   "se": 0.07543252319131531,
+   "n_sdc": 99,
+   "n_hdv": 597,
+   "p": 0.019339639203818444,
+   "what": "B4 SDC's hardest braking after the crossing, m/s^2",
+   "value": -0.1764,
+   "ci95": [
+    -0.3243,
+    -0.0286
+   ],
+   "ci90": [
+    -0.3005,
+    -0.0523
+   ],
+   "bounds": [
+    -0.1,
+    0.1
+   ],
+   "p_holm": 0.09669819601909221,
+   "decision": "inconclusive",
+   "bullying_direction": true
+  },
+  "H4": {
+   "estimate": 0.09342009852131632,
+   "se": 0.13225979916180655,
+   "n_sdc": 38,
+   "n_hdv": 131,
+   "p": 0.47997807781458424,
+   "what": "B4 SDC drops back in the 3 s after the crossing, s",
+   "value": 0.0934,
+   "ci95": [
+    -0.1658,
+    0.3526
+   ],
+   "ci90": [
+    -0.1241,
+    0.311
+   ],
+   "bounds": [
+    -0.1,
+    0.1
+   ],
+   "p_holm": 1.0,
+   "decision": "inconclusive",
+   "bullying_direction": true
+  },
+  "H5": {
+   "estimate": 0.14630327568442064,
+   "se": 0.18355802783171637,
+   "n_sdc": 23,
+   "n_hdv": 531,
+   "p": 0.42542721489312796,
+   "what": "B2 followers resist the SDC's lane change, m/s^2",
+   "value": 0.1463,
+   "ci95": [
+    -0.2135,
+    0.5061
+   ],
+   "ci90": [
+    -0.1556,
+    0.4483
+   ],
+   "bounds": [
+    -0.1,
+    0.1
+   ],
+   "p_holm": 1.0,
+   "decision": "inconclusive",
+   "bullying_direction": true
+  }
+ }
+}

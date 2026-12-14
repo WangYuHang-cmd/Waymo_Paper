@@ -35,7 +35,7 @@ import pandas as pd
 import statsmodels.api as sm
 import statsmodels.formula.api as smf
 
-from womdcut import paths
+from womdcut import paths, sample
 
 _spec = importlib.util.spec_from_file_location("s45", Path(__file__).resolve().parent / "s45_dev_cutin_hazard.py")
 s45 = importlib.util.module_from_spec(_spec)
@@ -89,7 +89,7 @@ def identity(d: pd.DataFrame) -> dict:
     return out
 
 
-def mantel_haenszel(d: pd.DataFrame, n_boot: int, seed: int = 20261213) -> dict:
+def mantel_haenszel(d: pd.DataFrame, n_boot: int, seed: int = 20261213, draws_out: list | None = None) -> dict:
     x = d.assign(gb=np.digitize(d["lag_gap"], GAP_CUTS), vb=np.digitize(d["v_c"], SPEED_CUTS))
     st = x.groupby(["uid", "gb", "vb"], sort=False).ngroup().to_numpy()
     k = int(st.max()) + 1
@@ -107,8 +107,11 @@ def mantel_haenszel(d: pd.DataFrame, n_boot: int, seed: int = 20261213) -> dict:
     seg_den = np.bincount(seg_of_stratum, weights=den, minlength=n_seg)
     draws = np.random.default_rng(seed).multinomial(n_seg, np.full(n_seg, 1.0 / n_seg), size=n_boot)
     boot = (draws @ seg_num) / (draws @ seg_den)
+    if draws_out is not None:
+        draws_out.extend(boot.tolist())
     both = (e1 + n1 > 0) & (e0 + n0 > 0)
     return {"odds_ratio": round(float(seg_num.sum() / seg_den.sum()), 3),
+            "log_odds_ratio": float(np.log(seg_num.sum() / seg_den.sum())),
             "ci": [round(float(np.percentile(boot, 2.5)), 3), round(float(np.percentile(boot, 97.5)), 3)],
             "strata_with_both": int(both.sum()), "segments_with_both": int(np.unique(seg_of_stratum[both]).size),
             "cut_ins_in_those_strata": {"sdc": int(e1[both].sum()), "hdv": int(e0[both].sum())}}
@@ -120,13 +123,13 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     d = s45.load()
     n60 = d[d["sdc_dist"] <= 60]
-    res = {"note": "exploratory, development subset; post hoc checks of s45",
+    res = {"note": sample.describe() + "; post hoc checks of s45",
            "sdc_rows_beyond_60_m": int(((d["sdc"] == 1) & ~(d["sdc_dist"] <= 60)).sum()),
            "identity": identity(d), "gradient": gradient(d), "near": near(d),
            "within_segment": {"all": mantel_haenszel(d, a.boot), "near_60": mantel_haenszel(n60, a.boot),
                               "neither_mined": mantel_haenszel(d[d["mining"] == "neither"], a.boot),
                               "near_60_neither_mined": mantel_haenszel(n60[n60["mining"] == "neither"], a.boot)}}
-    out = paths.RESULTS / "dev"
+    out = paths.RESULTS / sample.name()
     out.mkdir(parents=True, exist_ok=True)
     with open(out / "cutin_checks.json", "w") as fh:
         json.dump(res, fh, indent=1)

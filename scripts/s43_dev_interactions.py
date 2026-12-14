@@ -32,7 +32,7 @@ import pandas as pd
 import pyarrow.parquet as pq
 import statsmodels.formula.api as smf
 
-from womdcut import events, paths
+from womdcut import events, paths, sample
 
 COLS = ["uid", "dev", "valid", "junction", "is_sdc", "lag_is_sdc", "lag_track", "lag_id", "lag_id_on", "t_on", "t_x",
         "t_on_censored", "lag_gap_path_on", "lag_gap_path_x", "lag_v_rear_on", "lag_v_rear_x", "lag_closing_on",
@@ -44,7 +44,7 @@ def load() -> pd.DataFrame:
     root = events.default_root() / "events" / "training_20s"
     ev = pd.concat([pq.read_table(p, columns=COLS).to_pandas() for p in sorted(glob.glob(str(root / "part-*.parquet")))],
                    ignore_index=True)
-    ev = ev[ev["dev"] & ev["valid"] & ~ev["junction"] & ~ev["t_on_censored"] & (ev["lag_track"] >= 0)
+    ev = ev[sample.keep(ev["dev"]) & ev["valid"] & ~ev["junction"] & ~ev["t_on_censored"] & (ev["lag_track"] >= 0)
             & (ev["lag_id_on"] == ev["lag_id"]) & (ev["lag_gap_path_on"] > 0) & (ev["lag_gap_path_on"] <= 40)].copy()
     ev = ev[np.isfinite(ev[["lag_v_rear_on", "lag_v_rear_x", "lag_closing_on", "t_x", "t_on"]]).all(axis=1)]
     ev["duration"] = ev["t_x"] - ev["t_on"]
@@ -113,14 +113,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--boot", type=int, default=1000)
     a = ap.parse_args(argv)
     ev = load()
-    res = {"note": "exploratory, development subset", "events": len(ev)}
+    res = {"note": sample.describe(), "events": len(ev)}
     b2 = ev[~ev["lag_is_sdc"]].copy()
     b2["cutter_is_sdc"] = b2["is_sdc"]
     res["B2_not_letting_the_sdc_in"] = analyse(b2, "cutter_is_sdc", a.boot)
     b4 = ev[~ev["is_sdc"]].copy()
     b4["follower_is_sdc"] = b4["lag_is_sdc"]
     res["B4_sdc_response"] = analyse(b4, "follower_is_sdc", a.boot)
-    out = paths.RESULTS / "dev"
+    out = paths.RESULTS / sample.name()
     out.mkdir(parents=True, exist_ok=True)
     with open(out / "interactions.json", "w") as fh:
         json.dump(res, fh, indent=1)

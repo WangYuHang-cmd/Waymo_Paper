@@ -35,7 +35,7 @@ import pandas as pd
 import statsmodels.formula.api as smf
 
 from womdcut import kinematics as km
-from womdcut import paths, store
+from womdcut import paths, sample, store
 
 _spec = importlib.util.spec_from_file_location("s43", Path(__file__).resolve().parent / "s43_dev_interactions.py")
 s43 = importlib.util.module_from_spec(_spec)
@@ -133,14 +133,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--boot", type=int, default=1000)
     a = ap.parse_args(argv)
     ev = measure(s43.load())
-    res = {"note": "exploratory, development subset", "events": len(ev),
+    res = {"note": sample.describe(), "events": len(ev),
            "with_response": int(np.isfinite(ev["response"]).sum())}
     b2 = ev[~ev["lag_is_sdc"]].assign(cutter_is_sdc=lambda z: z["is_sdc"])
     res["B2_not_letting_the_sdc_in"] = block(b2, "cutter_is_sdc", ("response", "a_before", "a_during"), a.boot)
     b4 = ev[~ev["is_sdc"]].assign(follower_is_sdc=lambda z: z["lag_is_sdc"])
     res["B4_sdc_response"] = block(b4, "follower_is_sdc", ("response", "a_before", "a_during", "f_min_after"), a.boot)
     res["B3_cutter_brakes_after_cutting_in"] = block(b4, "follower_is_sdc", ("c_min_after",), a.boot)
-    out = paths.RESULTS / "dev"
+    out = paths.RESULTS / sample.name()
     out.mkdir(parents=True, exist_ok=True)
     with open(out / "response_dynamics.json", "w") as fh:
         json.dump(res, fh, indent=1)

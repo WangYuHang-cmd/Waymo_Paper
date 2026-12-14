@@ -30,7 +30,7 @@ import pyarrow.parquet as pq
 import statsmodels.api as sm
 import statsmodels.formula.api as smf
 
-from womdcut import events, paths
+from womdcut import events, paths, sample
 
 GAP_BANDS = ((0, 5), (5, 10), (10, 20), (20, 40), (40, 60))
 TOTAL = ("y ~ sdc + bs(lag_gap, df=5) + bs(lead_gap_f, df=4) + has_lead + bs(v_c, df=4) + own_thw_f + has_own"
@@ -39,10 +39,11 @@ DIRECT = TOTAL + " + closing_lag + a_f + a_c_f"
 
 
 def load() -> pd.DataFrame:
-    root = events.default_root() / "opportunity_dev" / "training_20s"
-    d = pd.concat([pq.read_table(p).to_pandas() for p in sorted(glob.glob(str(root / "part-*.parquet")))
+    dev = sample.name() == "dev"
+    root = events.default_root() / ("opportunity_dev" if dev else "opportunity") / "training_20s"
+    d = pd.concat([pq.read_table(p, filters=[("dev", "==", dev)]).to_pandas() for p in sorted(glob.glob(str(root / "part-*.parquet")))
                    if pq.read_metadata(p).num_columns > 1], ignore_index=True)
-    d = d[~d["cutter_is_sdc"] & (d["lag_gap"] > 0) & np.isfinite(d["v_c"]) & np.isfinite(d["v_f"])].copy()
+    d = d[sample.keep(d["dev"]) & ~d["cutter_is_sdc"] & (d["lag_gap"] > 0) & np.isfinite(d["v_c"]) & np.isfinite(d["v_f"])].copy()
     d["v_c"] = d["v_c"].clip(3.0, 35.0)        # a few tracks jump (up to 83 m/s): keep the speed spline finite
     d["y"] = d["y_on"].astype(int)
     d["sdc"] = d["follower_is_sdc"].astype(int)
@@ -99,7 +100,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.parse_args(argv)
     d = load()
-    res: dict = {"note": "exploratory, development subset", "rows": len(d), "rows_sdc_follower": int(d["sdc"].sum()),
+    res: dict = {"note": sample.describe(), "rows": len(d), "rows_sdc_follower": int(d["sdc"].sum()),
                  "cut_ins": int(d["y"].sum()), "cut_ins_sdc_follower": int(d.loc[d["sdc"] == 1, "y"].sum()),
                  "rates_by_lag_gap": rates(d)}
     strata = {"all": d, "without_mined_pair": d[d["mining"] != "pair"], "neither_mined": d[d["mining"] == "neither"],
@@ -110,7 +111,7 @@ def main(argv: list[str] | None = None) -> int:
     res["mining_share_of_cut_ins"] = {
         "sdc": d.loc[(d["sdc"] == 1) & (d["y"] == 1), "mining"].value_counts(normalize=True).round(3).to_dict(),
         "hdv": d.loc[(d["sdc"] == 0) & (d["y"] == 1), "mining"].value_counts(normalize=True).round(3).to_dict()}
-    out = paths.RESULTS / "dev"
+    out = paths.RESULTS / sample.name()
     out.mkdir(parents=True, exist_ok=True)
     with open(out / "cutin_hazard.json", "w") as fh:
         json.dump(res, fh, indent=1)
