@@ -5,8 +5,8 @@
 Post hoc, after scripts/s45_dev_cutin_hazard.py and s46_dev_cutin_checks.py: in s45 the cut-in hazard in front of
 the SDC fell with the lag gap (highest at 0-5 m) while the hazard in front of human followers rose with it. This
 checks whether that pattern survives the two corrections of s46. Rows of s45 with the cutter within 60 m of the
-SDC; for all rows and for the neither-mined stratum, per lag-gap band (0-5, 5-10, 10-20, 20-40, >40 m): weighted
-cut-ins per 1,000 opportunity-seconds of each group, and the Mantel-Haenszel odds ratio within segment x
+SDC; for all rows and for the neither-mined stratum, per lag-gap band (0-5, 5-10, 10-20, 20-40, >40 m): cut-ins
+per 1,000 opportunity-seconds of each group (full risk set, every weight 1), and the Mantel-Haenszel odds ratio within segment x
 cutter-speed band (s46.mantel_haenszel, segment bootstrap). Writes results/dev/cutin_by_gap.json.
 """
 from __future__ import annotations
@@ -18,7 +18,7 @@ from pathlib import Path
 
 import numpy as np
 
-from womdcut import paths, sample
+from womdcut import sample
 
 _here = Path(__file__).resolve().parent
 _spec = importlib.util.spec_from_file_location("s46", _here / "s46_dev_cutin_checks.py")
@@ -31,6 +31,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--boot", type=int, default=1000)
     a = ap.parse_args(argv)
+    out_file = sample.output_file("cutin_by_gap.json")      # refuses before any work if a confirmation result exists
     d = s46.s45.load()
     d = d[d["sdc_dist"] <= 60].assign(gb=lambda z: np.digitize(z["lag_gap"], s46.GAP_CUTS))
     res: dict = {"note": sample.describe() + "; post hoc", "rows": len(d)}
@@ -45,10 +46,8 @@ def main(argv: list[str] | None = None) -> int:
             r["within_segment"] = s46.mantel_haenszel(g, a.boot)
             out[name] = r
         res[mining] = out
-    out_dir = paths.RESULTS / sample.name()
-    out_dir.mkdir(parents=True, exist_ok=True)
-    with open(out_dir / "cutin_by_gap.json", "w") as fh:
-        json.dump(res, fh, indent=1)
+    with open(out_file, "w") as fh:
+        json.dump(sample.stamp(res), fh, indent=1)
     print(json.dumps(res, indent=1))
     return 0
 

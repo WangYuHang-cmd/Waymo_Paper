@@ -1,6 +1,8 @@
 """Opportunity (risk-set) table for cut-ins: who could cut in front of whom, every 0.5 s, and who did.
 
-Unit: (candidate cutter C, side, decision instant t) on a grid of STEP_EVERY steps (0.5 s). Eligibility uses
+Unit: (candidate cutter C, side, decision instant t, target-lane follower F) on a grid of STEP_EVERY steps (0.5 s);
+the stored rows are per target lane B and are reduced to this unit, with one credit per lane change, by
+one_row_per_opportunity. Eligibility uses
 information up to t only: C's lane A and position come from the causal lane association (womdcut.laneassoc,
 lane_c / s_c); C moves at MIN_SPEED or faster; A has a same-direction neighbour lane B on that side at C's position
 (the LaneNeighbor index range of A covers C's polyline index); C projects onto B (a candidate within the search
@@ -35,6 +37,7 @@ MIN_SPEED = 3.0         # m/s, candidate cutters
 MAX_BEHIND = 60.0       # m, the target-lane follower must be this close (centres, along the lanes)
 MAX_AHEAD = 100.0       # m, leaders on B and on A
 KEEP_OTHER = 0.25
+CHAIN_CAP = 300           # m, longest successor chain counted for lane_end_ahead
 HORIZON = 0.5           # s
 
 
@@ -113,20 +116,25 @@ class _Occupancy:
         return (best, best_d) if best_d <= limit else (-1, np.inf)
 
 
-def _chain_after(g: lg.LaneGraph, lane: int, cache: dict, depth: int = 0) -> float:
-    """Length of the longest chain of successors after the end of `lane` (capped at 300 m)."""
-    if lane in cache:
-        return cache[lane]
-    if depth > 8 or g.succ[lane].size == 0:
-        cache[lane] = 0.0
+def _chain_after(g: lg.LaneGraph, lane: int, cache: dict, budget: int = CHAIN_CAP) -> float:
+    """Length of the longest chain of successors after the end of `lane`, capped at CHAIN_CAP m. A pure function of
+    (lane, remaining whole metres), memoised under that key, so the value never depends on the order of the calls
+    (the earlier depth-capped memo did: pre-freeze check, 2026-12-14). Every step uses at least 0.5 m of the budget,
+    so cycles end."""
+    if budget <= 0 or g.succ[lane].size == 0:
         return 0.0
+    key = (lane, budget)
+    if key in cache:
+        return cache[key]
     best = 0.0
     for q in g.succ[lane]:
-        best = max(best, float(g.length[int(q)]) + _chain_after(g, int(q), cache, depth + 1))
-        if best >= 300.0:
+        ln = float(g.length[int(q)])
+        rest = budget - max(ln, 0.5)
+        best = max(best, float(budget) if rest <= 0 else ln + _chain_after(g, int(q), cache, int(rest)))
+        if best >= budget:
             break
-    cache[lane] = min(best, 300.0)
-    return cache[lane]
+    cache[key] = min(best, float(budget))
+    return cache[key]
 
 
 def rows(s: ScenarioArrays, g: lg.LaneGraph, k: km.Kinematics, a: la.LaneAssoc, changes: list[dict],
@@ -152,7 +160,7 @@ def rows(s: ScenarioArrays, g: lg.LaneGraph, k: km.Kinematics, a: la.LaneAssoc, 
     by_cutter: dict[int, list[dict]] = {}
     for ev in changes:
         by_cutter.setdefault(int(ev["track_index"]), []).append(ev)
-    chain_cache: dict[int, float] = {}
+    chain_cache: dict[tuple[int, int], float] = {}
     out = []
     for u in range(0, n_steps, STEP_EVERY):
         if u + 1 >= n_steps:
@@ -176,10 +184,14 @@ def rows(s: ScenarioArrays, g: lg.LaneGraph, k: km.Kinematics, a: la.LaneAssoc, 
             a0, na = int(g.pt_start[lane_a]), int(g.n_pts[lane_a])
             pidx = int(np.clip(np.searchsorted(g.s[a0:a0 + na], s_c) - 1, 0, na - 1))
             lead_a, d_lead_a = occ.ahead(g, lane_a, s_c, MAX_AHEAD, int(c))
+            done_b: set[int] = set()
             for r in g.neighbours(lane_a):
                 if not (g.nb_self_start[r] - 2 <= pidx <= g.nb_self_end[r] + 2):
                     continue
                 lane_b = int(g.nb_other[r])
+                if lane_b in done_b:          # the map can list the same neighbour twice along one stretch
+                    continue
+                done_b.add(lane_b)
                 cr = proj.get((int(c), lane_b))
                 if cr is None:
                     continue
@@ -227,3 +239,39 @@ def rows(s: ScenarioArrays, g: lg.LaneGraph, k: km.Kinematics, a: la.LaneAssoc, 
                 row["closing_lead"] = row["v_c"] - row["v_lead"] if lead_b >= 0 else np.nan
                 out.append(row)
     return out
+
+
+OPPORTUNITY = ("uid", "t", "cutter_id", "side", "follower_id")
+DECISION = ("uid", "t", "cutter_id", "side")
+
+
+def one_row_per_opportunity(d, prefer=None):
+    """Clean the stored rows of one part (pandas DataFrame) to one row per opportunity and one credit per lane change.
+
+    1. Rows of one opportunity (cutter, side, instant, follower): the map can split the target lane into consecutive
+       segments next to the cutter, each giving a row (about 9% of the rows; pre-freeze review, 2026-12-14). One row
+       is kept: among the rows marked True in the optional boolean Series `prefer` (the analysis eligibility, which
+       does not involve the outcome) the one with the lowest lane_b id; the outcomes are pooled (y_on, y_x = any;
+       ev_lag_is_f = True if any outcome row has it).
+    2. One credit per lane change: where several followers of one (cutter, side, instant) carry the outcome (target
+       lanes whose corridors both match the lane change, mostly at junctions), it stays only on the row whose
+       follower is the follower at the crossing (ev_lag_is_f), else the nearest follower (lag_dist), else the lowest
+       lane_b; the other rows stay in the risk set without the outcome."""
+    d = d.assign(_pref=True if prefer is None else ~prefer.astype(bool))      # False sorts first: preferred rows
+    d = d.sort_values([*OPPORTUNITY, "_pref", "lane_b"], kind="stable").reset_index(drop=True)
+    keys = [d[k] for k in OPPORTUNITY]
+    pooled = {c: d[c].groupby(keys, sort=False).transform("max").astype(bool) for c in ("y_on", "y_x") if c in d}
+    if "ev_lag_is_f" in d:
+        same = (d["y_on"] & d["ev_lag_is_f"].eq(True)).groupby(keys, sort=False).transform("max")
+        pooled["ev_lag_is_f"] = d["ev_lag_is_f"].where(~pooled["y_on"], same.astype(object))
+    d = d.assign(**pooled)[~d.duplicated(list(OPPORTUNITY))].drop(columns="_pref").reset_index(drop=True)
+    for c in ("y_on", "y_x"):
+        if c not in d or not d[c].any():
+            continue
+        hit = d[d[c]]
+        rank = hit.assign(_not_f=~hit["ev_lag_is_f"].eq(True) if "ev_lag_is_f" in hit else True,
+                          _dist=hit["lag_dist"] if "lag_dist" in hit else 0.0)
+        rank = rank.sort_values([*DECISION, "_not_f", "_dist", "lane_b"], kind="stable")
+        extra = rank.index[rank.duplicated(list(DECISION))]
+        d.loc[extra, c] = False
+    return d

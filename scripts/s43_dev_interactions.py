@@ -32,7 +32,7 @@ import pandas as pd
 import pyarrow.parquet as pq
 import statsmodels.formula.api as smf
 
-from womdcut import events, paths, sample
+from womdcut import events, sample
 
 COLS = ["uid", "dev", "valid", "junction", "is_sdc", "lag_is_sdc", "lag_track", "lag_id", "lag_id_on", "t_on", "t_x",
         "t_on_censored", "lag_gap_path_on", "lag_gap_path_x", "lag_v_rear_on", "lag_v_rear_x", "lag_closing_on",
@@ -112,6 +112,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--boot", type=int, default=1000)
     a = ap.parse_args(argv)
+    out_file = sample.output_file("interactions.json")      # refuses before any work if a confirmation result exists
     ev = load()
     res = {"note": sample.describe(), "events": len(ev)}
     b2 = ev[~ev["lag_is_sdc"]].copy()
@@ -120,10 +121,8 @@ def main(argv: list[str] | None = None) -> int:
     b4 = ev[~ev["is_sdc"]].copy()
     b4["follower_is_sdc"] = b4["lag_is_sdc"]
     res["B4_sdc_response"] = analyse(b4, "follower_is_sdc", a.boot)
-    out = paths.RESULTS / sample.name()
-    out.mkdir(parents=True, exist_ok=True)
-    with open(out / "interactions.json", "w") as fh:
-        json.dump(res, fh, indent=1)
+    with open(out_file, "w") as fh:
+        json.dump(sample.stamp(res), fh, indent=1)
     print(json.dumps(res, indent=1))
     return 0
 

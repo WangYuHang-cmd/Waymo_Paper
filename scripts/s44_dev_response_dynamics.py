@@ -35,7 +35,7 @@ import pandas as pd
 import statsmodels.formula.api as smf
 
 from womdcut import kinematics as km
-from womdcut import paths, sample, store
+from womdcut import sample, store
 
 _spec = importlib.util.spec_from_file_location("s43", Path(__file__).resolve().parent / "s43_dev_interactions.py")
 s43 = importlib.util.module_from_spec(_spec)
@@ -132,6 +132,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--boot", type=int, default=1000)
     a = ap.parse_args(argv)
+    out_file = sample.output_file("response_dynamics.json")      # refuses before any work if a confirmation result exists
     ev = measure(s43.load())
     res = {"note": sample.describe(), "events": len(ev),
            "with_response": int(np.isfinite(ev["response"]).sum())}
@@ -140,10 +141,8 @@ def main(argv: list[str] | None = None) -> int:
     b4 = ev[~ev["is_sdc"]].assign(follower_is_sdc=lambda z: z["lag_is_sdc"])
     res["B4_sdc_response"] = block(b4, "follower_is_sdc", ("response", "a_before", "a_during", "f_min_after"), a.boot)
     res["B3_cutter_brakes_after_cutting_in"] = block(b4, "follower_is_sdc", ("c_min_after",), a.boot)
-    out = paths.RESULTS / sample.name()
-    out.mkdir(parents=True, exist_ok=True)
-    with open(out / "response_dynamics.json", "w") as fh:
-        json.dump(res, fh, indent=1)
+    with open(out_file, "w") as fh:
+        json.dump(sample.stamp(res), fh, indent=1)
     print(json.dumps(res, indent=1))
     return 0
 
