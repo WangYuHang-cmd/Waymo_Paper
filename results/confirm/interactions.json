@@ -1,0 +1,724 @@
+{
+ "note": "confirmatory, frozen plan prereg-v1",
+ "events": 12859,
+ "B2_not_letting_the_sdc_in": {
+  "all": {
+   "n_sdc": 820,
+   "n_hdv": 9522,
+   "dv_f_mean": [
+    0.896,
+    0.291
+   ],
+   "dv_f_median": [
+    0.715,
+    0.151
+   ],
+   "diff_mean_dv_f": 0.605,
+   "diff_ci": [
+    0.455,
+    0.741
+   ],
+   "yield_gain_median": [
+    -0.897,
+    -0.153
+   ],
+   "share_follower_speeds_up_0.5": [
+    0.544,
+    0.417
+   ],
+   "share_follower_slows_0.5": [
+    0.21,
+    0.272
+   ],
+   "gap_on_median": [
+    8.99,
+    10.91
+   ],
+   "follower_speed_on_median": [
+    10.32,
+    9.2
+   ],
+   "closing_on_median": [
+    -0.68,
+    -0.71
+   ],
+   "duration_median": [
+    2.63,
+    2.5
+   ]
+  },
+  "regression": {
+   "basic": {
+    "coef_dv_f": 0.583,
+    "ci": [
+     0.458,
+     0.708
+    ],
+    "n": 10342
+   },
+   "full": {
+    "coef_dv_f": 0.677,
+    "ci": [
+     0.549,
+     0.805
+    ],
+    "n": 10342
+   }
+  },
+  "by_mining": {
+   "pair": {
+    "n_sdc": 454,
+    "n_hdv": 2985,
+    "dv_f_mean": [
+     0.997,
+     -0.022
+    ],
+    "dv_f_median": [
+     1.027,
+     0.135
+    ],
+    "diff_mean_dv_f": 1.019,
+    "diff_ci": [
+     0.818,
+     1.213
+    ],
+    "yield_gain_median": [
+     -1.278,
+     -0.153
+    ],
+    "share_follower_speeds_up_0.5": [
+     0.584,
+     0.407
+    ],
+    "share_follower_slows_0.5": [
+     0.231,
+     0.362
+    ],
+    "gap_on_median": [
+     7.2,
+     6.17
+    ],
+    "follower_speed_on_median": [
+     10.4,
+     11.1
+    ],
+    "closing_on_median": [
+     -0.46,
+     -0.06
+    ],
+    "duration_median": [
+     2.63,
+     2.7
+    ]
+   },
+   "one": {
+    "n_sdc": 212,
+    "n_hdv": 2017,
+    "dv_f_mean": [
+     0.901,
+     0.318
+    ],
+    "dv_f_median": [
+     0.622,
+     0.099
+    ],
+    "diff_mean_dv_f": 0.584,
+    "diff_ci": [
+     0.292,
+     0.879
+    ],
+    "yield_gain_median": [
+     -0.869,
+     -0.103
+    ],
+    "share_follower_speeds_up_0.5": [
+     0.524,
+     0.403
+    ],
+    "share_follower_slows_0.5": [
+     0.189,
+     0.25
+    ],
+    "gap_on_median": [
+     15.96,
+     17.64
+    ],
+    "follower_speed_on_median": [
+     11.08,
+     8.93
+    ],
+    "closing_on_median": [
+     -1.22,
+     -1.2
+    ],
+    "duration_median": [
+     2.64,
+     2.37
+    ]
+   },
+   "neither": {
+    "n_sdc": 154,
+    "n_hdv": 4520,
+    "dv_f_mean": [
+     0.591,
+     0.487
+    ],
+    "dv_f_median": [
+     0.279,
+     0.191
+    ],
+    "diff_mean_dv_f": 0.104,
+    "diff_ci": [
+     -0.134,
+     0.375
+    ],
+    "yield_gain_median": [
+     -0.398,
+     -0.185
+    ],
+    "share_follower_speeds_up_0.5": [
+     0.455,
+     0.429
+    ],
+    "share_follower_slows_0.5": [
+     0.175,
+     0.222
+    ],
+    "gap_on_median": [
+     16.1,
+     14.02
+    ],
+    "follower_speed_on_median": [
+     9.33,
+     7.99
+    ],
+    "closing_on_median": [
+     -0.9,
+     -1.35
+    ],
+    "duration_median": [
+     2.61,
+     2.43
+    ]
+   }
+  },
+  "by_gap_on": {
+   "0-10 m": {
+    "n_sdc": 473,
+    "n_hdv": 4398,
+    "dv_f_mean": [
+     1.162,
+     0.621
+    ],
+    "dv_f_median": [
+     1.14,
+     0.509
+    ],
+    "diff_mean_dv_f": 0.54,
+    "diff_ci": [
+     0.357,
+     0.72
+    ],
+    "yield_gain_median": [
+     -1.473,
+     -0.594
+    ],
+    "share_follower_speeds_up_0.5": [
+     0.617,
+     0.502
+    ],
+    "share_follower_slows_0.5": [
+     0.18,
+     0.23
+    ],
+    "gap_on_median": [
+     6.66,
+     5.32
+    ],
+    "follower_speed_on_median": [
+     9.91,
+     8.35
+    ],
+    "closing_on_median": [
+     -0.73,
+     -0.84
+    ],
+    "duration_median": [
+     2.63,
+     2.62
+    ]
+   },
+   "10-20 m": {
+    "n_sdc": 181,
+    "n_hdv": 2614,
+    "dv_f_mean": [
+     0.667,
+     0.019
+    ],
+    "dv_f_median": [
+     0.56,
+     0.0
+    ],
+    "diff_mean_dv_f": 0.648,
+    "diff_ci": [
+     0.335,
+     0.957
+    ],
+    "yield_gain_median": [
+     -0.675,
+     -0.0
+    ],
+    "share_follower_speeds_up_0.5": [
+     0.514,
+     0.37
+    ],
+    "share_follower_slows_0.5": [
+     0.276,
+     0.336
+    ],
+    "gap_on_median": [
+     13.53,
+     14.04
+    ],
+    "follower_speed_on_median": [
+     10.24,
+     10.27
+    ],
+    "closing_on_median": [
+     -0.44,
+     -0.01
+    ],
+    "duration_median": [
+     2.63,
+     2.5
+    ]
+   },
+   "20-40 m": {
+    "n_sdc": 166,
+    "n_hdv": 2510,
+    "dv_f_mean": [
+     0.389,
+     -0.003
+    ],
+    "dv_f_median": [
+     0.0,
+     0.0
+    ],
+    "diff_mean_dv_f": 0.392,
+    "diff_ci": [
+     0.116,
+     0.673
+    ],
+    "yield_gain_median": [
+     -0.0,
+     -0.0
+    ],
+    "share_follower_speeds_up_0.5": [
+     0.367,
+     0.315
+    ],
+    "share_follower_slows_0.5": [
+     0.223,
+     0.278
+    ],
+    "gap_on_median": [
+     29.9,
+     28.51
+    ],
+    "follower_speed_on_median": [
+     11.88,
+     9.18
+    ],
+    "closing_on_median": [
+     -0.48,
+     -1.0
+    ],
+    "duration_median": [
+     2.63,
+     2.28
+    ]
+   }
+  },
+  "mining_share": {
+   "sdc": {
+    "pair": 0.554,
+    "one": 0.259,
+    "neither": 0.188
+   },
+   "hdv": {
+    "neither": 0.475,
+    "pair": 0.313,
+    "one": 0.212
+   }
+  }
+ },
+ "B4_sdc_response": {
+  "all": {
+   "n_sdc": 2517,
+   "n_hdv": 9522,
+   "dv_f_mean": [
+    0.026,
+    0.291
+   ],
+   "dv_f_median": [
+    -0.021,
+    0.151
+   ],
+   "diff_mean_dv_f": -0.265,
+   "diff_ci": [
+    -0.351,
+    -0.173
+   ],
+   "yield_gain_median": [
+    0.02,
+    -0.153
+   ],
+   "share_follower_speeds_up_0.5": [
+    0.33,
+    0.417
+   ],
+   "share_follower_slows_0.5": [
+    0.367,
+    0.272
+   ],
+   "gap_on_median": [
+    7.64,
+    10.91
+   ],
+   "follower_speed_on_median": [
+    12.47,
+    9.2
+   ],
+   "closing_on_median": [
+    -0.93,
+    -0.71
+   ],
+   "duration_median": [
+    2.56,
+    2.5
+   ]
+  },
+  "regression": {
+   "basic": {
+    "coef_dv_f": -0.277,
+    "ci": [
+     -0.36,
+     -0.194
+    ],
+    "n": 12039
+   },
+   "full": {
+    "coef_dv_f": -0.24,
+    "ci": [
+     -0.324,
+     -0.156
+    ],
+    "n": 12039
+   }
+  },
+  "by_mining": {
+   "pair": {
+    "n_sdc": 1247,
+    "n_hdv": 2985,
+    "dv_f_mean": [
+     -0.157,
+     -0.022
+    ],
+    "dv_f_median": [
+     -0.196,
+     0.135
+    ],
+    "diff_mean_dv_f": -0.135,
+    "diff_ci": [
+     -0.265,
+     -0.002
+    ],
+    "yield_gain_median": [
+     0.222,
+     -0.153
+    ],
+    "share_follower_speeds_up_0.5": [
+     0.32,
+     0.407
+    ],
+    "share_follower_slows_0.5": [
+     0.419,
+     0.362
+    ],
+    "gap_on_median": [
+     4.65,
+     6.17
+    ],
+    "follower_speed_on_median": [
+     13.19,
+     11.1
+    ],
+    "closing_on_median": [
+     -0.56,
+     -0.06
+    ],
+    "duration_median": [
+     2.58,
+     2.7
+    ]
+   },
+   "one": {
+    "n_sdc": 656,
+    "n_hdv": 2017,
+    "dv_f_mean": [
+     0.138,
+     0.318
+    ],
+    "dv_f_median": [
+     -0.0,
+     0.099
+    ],
+    "diff_mean_dv_f": -0.18,
+    "diff_ci": [
+     -0.342,
+     0.004
+    ],
+    "yield_gain_median": [
+     0.0,
+     -0.103
+    ],
+    "share_follower_speeds_up_0.5": [
+     0.332,
+     0.403
+    ],
+    "share_follower_slows_0.5": [
+     0.322,
+     0.25
+    ],
+    "gap_on_median": [
+     14.86,
+     17.64
+    ],
+    "follower_speed_on_median": [
+     12.35,
+     8.93
+    ],
+    "closing_on_median": [
+     -1.71,
+     -1.2
+    ],
+    "duration_median": [
+     2.52,
+     2.37
+    ]
+   },
+   "neither": {
+    "n_sdc": 614,
+    "n_hdv": 4520,
+    "dv_f_mean": [
+     0.28,
+     0.487
+    ],
+    "dv_f_median": [
+     0.0,
+     0.191
+    ],
+    "diff_mean_dv_f": -0.206,
+    "diff_ci": [
+     -0.38,
+     -0.031
+    ],
+    "yield_gain_median": [
+     -0.0,
+     -0.185
+    ],
+    "share_follower_speeds_up_0.5": [
+     0.347,
+     0.429
+    ],
+    "share_follower_slows_0.5": [
+     0.309,
+     0.222
+    ],
+    "gap_on_median": [
+     15.44,
+     14.02
+    ],
+    "follower_speed_on_median": [
+     11.09,
+     7.99
+    ],
+    "closing_on_median": [
+     -1.63,
+     -1.35
+    ],
+    "duration_median": [
+     2.58,
+     2.43
+    ]
+   }
+  },
+  "by_gap_on": {
+   "0-10 m": {
+    "n_sdc": 1499,
+    "n_hdv": 4398,
+    "dv_f_mean": [
+     0.167,
+     0.621
+    ],
+    "dv_f_median": [
+     -0.0,
+     0.509
+    ],
+    "diff_mean_dv_f": -0.454,
+    "diff_ci": [
+     -0.567,
+     -0.337
+    ],
+    "yield_gain_median": [
+     0.0,
+     -0.594
+    ],
+    "share_follower_speeds_up_0.5": [
+     0.362,
+     0.502
+    ],
+    "share_follower_slows_0.5": [
+     0.344,
+     0.23
+    ],
+    "gap_on_median": [
+     4.36,
+     5.32
+    ],
+    "follower_speed_on_median": [
+     12.64,
+     8.35
+    ],
+    "closing_on_median": [
+     -1.05,
+     -0.84
+    ],
+    "duration_median": [
+     2.57,
+     2.62
+    ]
+   },
+   "10-20 m": {
+    "n_sdc": 538,
+    "n_hdv": 2614,
+    "dv_f_mean": [
+     -0.342,
+     0.019
+    ],
+    "dv_f_median": [
+     -0.204,
+     0.0
+    ],
+    "diff_mean_dv_f": -0.361,
+    "diff_ci": [
+     -0.555,
+     -0.179
+    ],
+    "yield_gain_median": [
+     0.21,
+     -0.0
+    ],
+    "share_follower_speeds_up_0.5": [
+     0.264,
+     0.37
+    ],
+    "share_follower_slows_0.5": [
+     0.433,
+     0.336
+    ],
+    "gap_on_median": [
+     13.7,
+     14.04
+    ],
+    "follower_speed_on_median": [
+     11.74,
+     10.27
+    ],
+    "closing_on_median": [
+     -0.58,
+     -0.01
+    ],
+    "duration_median": [
+     2.63,
+     2.5
+    ]
+   },
+   "20-40 m": {
+    "n_sdc": 480,
+    "n_hdv": 2510,
+    "dv_f_mean": [
+     0.001,
+     -0.003
+    ],
+    "dv_f_median": [
+     -0.018,
+     0.0
+    ],
+    "diff_mean_dv_f": 0.004,
+    "diff_ci": [
+     -0.2,
+     0.217
+    ],
+    "yield_gain_median": [
+     0.018,
+     -0.0
+    ],
+    "share_follower_speeds_up_0.5": [
+     0.302,
+     0.315
+    ],
+    "share_follower_slows_0.5": [
+     0.365,
+     0.278
+    ],
+    "gap_on_median": [
+     26.71,
+     28.51
+    ],
+    "follower_speed_on_median": [
+     12.62,
+     9.18
+    ],
+    "closing_on_median": [
+     -0.6,
+     -1.0
+    ],
+    "duration_median": [
+     2.45,
+     2.28
+    ]
+   }
+  },
+  "mining_share": {
+   "sdc": {
+    "pair": 0.495,
+    "one": 0.261,
+    "neither": 0.244
+   },
+   "hdv": {
+    "neither": 0.475,
+    "pair": 0.313,
+    "one": 0.212
+   }
+  }
+ },
+ "provenance": {
+  "sample": "confirm",
+  "commit": "f4ac520071c4b382b927b6637c07f742f9307ab2",
+  "code_modified_since_commit": false,
+  "argv": [],
+  "deviation": null,
+  "manifest_sha256": "ab35f524f45740fc4782f56b30652db51b55382167849753eb445df805fe07a0",
+  "software": {
+   "python": "3.12.4",
+   "numpy": "2.1.1",
+   "pandas": "2.2.2",
+   "scipy": "1.17.1",
+   "statsmodels": "0.15.0",
+   "patsy": "1.0.3",
+   "pyarrow": "23.0.1"
+  },
+  "software_changed_since_freeze": []
+ }
+}
