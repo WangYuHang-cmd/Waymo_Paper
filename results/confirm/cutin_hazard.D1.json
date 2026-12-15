@@ -1,0 +1,212 @@
+{
+ "note": "confirmatory, frozen plan prereg-v1",
+ "rows": 9906055,
+ "rows_sdc_follower": 712770,
+ "cut_ins": 19921,
+ "cut_ins_sdc_follower": 3055,
+ "rates_by_lag_gap": {
+  "0-5 m": {
+   "sdc": {
+    "cut_ins": 817,
+    "opportunity_s": 59745.0,
+    "per_1000_s": 13.67
+   },
+   "hdv": {
+    "cut_ins": 2284,
+    "opportunity_s": 987429.0,
+    "per_1000_s": 2.31
+   }
+  },
+  "5-10 m": {
+   "sdc": {
+    "cut_ins": 593,
+    "opportunity_s": 56394.0,
+    "per_1000_s": 10.52
+   },
+   "hdv": {
+    "cut_ins": 3418,
+    "opportunity_s": 895942.5,
+    "per_1000_s": 3.81
+   }
+  },
+  "10-20 m": {
+   "sdc": {
+    "cut_ins": 734,
+    "opportunity_s": 93431.5,
+    "per_1000_s": 7.86
+   },
+   "hdv": {
+    "cut_ins": 4865,
+    "opportunity_s": 1172878.0,
+    "per_1000_s": 4.15
+   }
+  },
+  "20-40 m": {
+   "sdc": {
+    "cut_ins": 718,
+    "opportunity_s": 104319.5,
+    "per_1000_s": 6.88
+   },
+   "hdv": {
+    "cut_ins": 5071,
+    "opportunity_s": 1111192.0,
+    "per_1000_s": 4.56
+   }
+  },
+  "40-60 m": {
+   "sdc": {
+    "cut_ins": 193,
+    "opportunity_s": 42495.0,
+    "per_1000_s": 4.54
+   },
+   "hdv": {
+    "cut_ins": 1228,
+    "opportunity_s": 429201.0,
+    "per_1000_s": 2.86
+   }
+  }
+ },
+ "rows_in_fits": 3024610,
+ "models": {
+  "all": {
+   "total": {
+    "odds_ratio": 2.223,
+    "ci": [
+     2.135,
+     2.315
+    ],
+    "events": 19921,
+    "events_sdc": 3055,
+    "rows": 3024610
+   },
+   "direct": {
+    "odds_ratio": 2.273,
+    "ci": [
+     2.182,
+     2.367
+    ],
+    "events": 19921,
+    "events_sdc": 3055,
+    "rows": 3024610
+   }
+  },
+  "without_mined_pair": {
+   "total": {
+    "odds_ratio": 1.699,
+    "ci": [
+     1.617,
+     1.786
+    ],
+    "events": 16126,
+    "events_sdc": 1929,
+    "rows": 2974846
+   },
+   "direct": {
+    "odds_ratio": 1.743,
+    "ci": [
+     1.659,
+     1.832
+    ],
+    "events": 16126,
+    "events_sdc": 1929,
+    "rows": 2974846
+   }
+  },
+  "neither_mined": {
+   "total": {
+    "odds_ratio": 1.655,
+    "ci": [
+     1.544,
+     1.774
+    ],
+    "events": 10899,
+    "events_sdc": 946,
+    "rows": 2354546
+   },
+   "direct": {
+    "odds_ratio": 1.692,
+    "ci": [
+     1.578,
+     1.815
+    ],
+    "events": 10899,
+    "events_sdc": 946,
+    "rows": 2354546
+   }
+  },
+  "without_segment_centre": {
+   "total": {
+    "odds_ratio": 2.372,
+    "ci": [
+     2.267,
+     2.482
+    ],
+    "events": 15142,
+    "events_sdc": 2444,
+    "rows": 2412565
+   },
+   "direct": {
+    "odds_ratio": 2.42,
+    "ci": [
+     2.313,
+     2.533
+    ],
+    "events": 15142,
+    "events_sdc": 2444,
+    "rows": 2412565
+   }
+  },
+  "all_outcome_f_still_behind_at_crossing": {
+   "total": {
+    "odds_ratio": 3.082,
+    "ci": [
+     2.945,
+     3.227
+    ],
+    "events": 11825,
+    "events_sdc": 2468,
+    "rows": 3024610
+   },
+   "direct": {
+    "odds_ratio": 3.15,
+    "ci": [
+     3.009,
+     3.298
+    ],
+    "events": 11825,
+    "events_sdc": 2468,
+    "rows": 3024610
+   }
+  }
+ },
+ "mining_share_of_cut_ins": {
+  "sdc": {
+   "pair": 0.369,
+   "one": 0.322,
+   "neither": 0.31
+  },
+  "hdv": {
+   "neither": 0.59,
+   "one": 0.252,
+   "pair": 0.158
+  }
+ },
+ "provenance": {
+  "sample": "confirm",
+  "commit": "b33d0388329fb13563c89052b5ab293ff10a1153",
+  "code_modified_since_commit": false,
+  "argv": [],
+  "deviation": "D1",
+  "manifest_sha256": "ab35f524f45740fc4782f56b30652db51b55382167849753eb445df805fe07a0",
+  "software": {
+   "python": "3.12.4",
+   "numpy": "2.1.1",
+   "pandas": "2.2.2",
+   "scipy": "1.17.1",
+   "statsmodels": "0.15.0",
+   "patsy": "1.0.3",
+   "pyarrow": "23.0.1"
+  },
+  "software_changed_since_freeze": []
+ }
+}

@@ -1,0 +1,266 @@
+{
+ "note": "confirmatory, frozen plan prereg-v1; post hoc",
+ "rows": 8701450,
+ "all": {
+  "0-5 m": {
+   "sdc": [
+    817,
+    13.67
+   ],
+   "hdv": [
+    2222,
+    2.54
+   ],
+   "within_segment": {
+    "odds_ratio": 3.526,
+    "log_odds_ratio": 1.2601054390597086,
+    "ci": [
+     3.18,
+     3.911
+    ],
+    "strata_with_both": 27770,
+    "segments_with_both": 19945,
+    "cut_ins_in_those_strata": {
+     "sdc": 761,
+     "hdv": 1165
+    }
+   }
+  },
+  "5-10 m": {
+   "sdc": [
+    593,
+    10.52
+   ],
+   "hdv": [
+    3322,
+    4.15
+   ],
+   "within_segment": {
+    "odds_ratio": 2.166,
+    "log_odds_ratio": 0.7727105644165595,
+    "ci": [
+     1.936,
+     2.415
+    ],
+    "strata_with_both": 26117,
+    "segments_with_both": 19033,
+    "cut_ins_in_those_strata": {
+     "sdc": 546,
+     "hdv": 1382
+    }
+   }
+  },
+  "10-20 m": {
+   "sdc": [
+    734,
+    7.86
+   ],
+   "hdv": [
+    4735,
+    4.58
+   ],
+   "within_segment": {
+    "odds_ratio": 1.557,
+    "log_odds_ratio": 0.4424531826692739,
+    "ci": [
+     1.413,
+     1.716
+    ],
+    "strata_with_both": 32606,
+    "segments_with_both": 22496,
+    "cut_ins_in_those_strata": {
+     "sdc": 674,
+     "hdv": 1948
+    }
+   }
+  },
+  "20-40 m": {
+   "sdc": [
+    718,
+    6.88
+   ],
+   "hdv": [
+    4909,
+    5.25
+   ],
+   "within_segment": {
+    "odds_ratio": 1.474,
+    "log_odds_ratio": 0.38774738638873213,
+    "ci": [
+     1.331,
+     1.631
+    ],
+    "strata_with_both": 33035,
+    "segments_with_both": 23457,
+    "cut_ins_in_those_strata": {
+     "sdc": 670,
+     "hdv": 1841
+    }
+   }
+  },
+  ">40 m": {
+   "sdc": [
+    191,
+    4.51
+   ],
+   "hdv": [
+    1192,
+    3.4
+   ],
+   "within_segment": {
+    "odds_ratio": 1.348,
+    "log_odds_ratio": 0.2987348002566605,
+    "ci": [
+     1.084,
+     1.661
+    ],
+    "strata_with_both": 16334,
+    "segments_with_both": 13221,
+    "cut_ins_in_those_strata": {
+     "sdc": 161,
+     "hdv": 298
+    }
+   }
+  }
+ },
+ "neither_mined": {
+  "0-5 m": {
+   "sdc": [
+    95,
+    2.78
+   ],
+   "hdv": [
+    898,
+    1.22
+   ],
+   "within_segment": {
+    "odds_ratio": 2.327,
+    "log_odds_ratio": 0.8446454106434363,
+    "ci": [
+     1.787,
+     3.058
+    ],
+    "strata_with_both": 16778,
+    "segments_with_both": 12550,
+    "cut_ins_in_those_strata": {
+     "sdc": 87,
+     "hdv": 250
+    }
+   }
+  },
+  "5-10 m": {
+   "sdc": [
+    123,
+    3.88
+   ],
+   "hdv": [
+    1608,
+    2.41
+   ],
+   "within_segment": {
+    "odds_ratio": 1.755,
+    "log_odds_ratio": 0.5624402525648728,
+    "ci": [
+     1.36,
+     2.214
+    ],
+    "strata_with_both": 15295,
+    "segments_with_both": 11510,
+    "cut_ins_in_those_strata": {
+     "sdc": 111,
+     "hdv": 348
+    }
+   }
+  },
+  "10-20 m": {
+   "sdc": [
+    262,
+    5.15
+   ],
+   "hdv": [
+    2951,
+    3.44
+   ],
+   "within_segment": {
+    "odds_ratio": 1.495,
+    "log_odds_ratio": 0.4021886162108075,
+    "ci": [
+     1.248,
+     1.766
+    ],
+    "strata_with_both": 19075,
+    "segments_with_both": 13600,
+    "cut_ins_in_those_strata": {
+     "sdc": 233,
+     "hdv": 688
+    }
+   }
+  },
+  "20-40 m": {
+   "sdc": [
+    356,
+    5.84
+   ],
+   "hdv": [
+    3304,
+    4.35
+   ],
+   "within_segment": {
+    "odds_ratio": 1.637,
+    "log_odds_ratio": 0.4929545401237333,
+    "ci": [
+     1.415,
+     1.915
+    ],
+    "strata_with_both": 20689,
+    "segments_with_both": 15234,
+    "cut_ins_in_those_strata": {
+     "sdc": 320,
+     "hdv": 810
+    }
+   }
+  },
+  ">40 m": {
+   "sdc": [
+    110,
+    3.82
+   ],
+   "hdv": [
+    780,
+    2.74
+   ],
+   "within_segment": {
+    "odds_ratio": 1.655,
+    "log_odds_ratio": 0.503932453508215,
+    "ci": [
+     1.196,
+     2.329
+    ],
+    "strata_with_both": 11029,
+    "segments_with_both": 8986,
+    "cut_ins_in_those_strata": {
+     "sdc": 90,
+     "hdv": 135
+    }
+   }
+  }
+ },
+ "provenance": {
+  "sample": "confirm",
+  "commit": "b33d0388329fb13563c89052b5ab293ff10a1153",
+  "code_modified_since_commit": false,
+  "argv": [],
+  "deviation": "D1",
+  "manifest_sha256": "ab35f524f45740fc4782f56b30652db51b55382167849753eb445df805fe07a0",
+  "software": {
+   "python": "3.12.4",
+   "numpy": "2.1.1",
+   "pandas": "2.2.2",
+   "scipy": "1.17.1",
+   "statsmodels": "0.15.0",
+   "patsy": "1.0.3",
+   "pyarrow": "23.0.1"
+  },
+  "software_changed_since_freeze": []
+ }
+}
