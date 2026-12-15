@@ -22,6 +22,8 @@ Selection. Segments were mined for interactions and differ in place and traffic.
                      both kinds of rows contribute; 95% interval from bootstrap draws of segments. All rows, near_60
                      rows, the neither-mined stratum, and near_60 neither-mined.
 The logistic fits (near, gradient) use s45.thin(); rates and Mantel-Haenszel use every row.
+Deviation D1 (prereg/DEVIATIONS.md, memory only): part by part, with per-segment Mantel-Haenszel sums combined
+(mh_segments, mh_combine) and the blockwise logistic fits of s45.logit_cluster.
 Writes results/dev/cutin_checks.json (aggregates only).
 """
 from __future__ import annotations
@@ -34,8 +36,6 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import statsmodels.api as sm
-import statsmodels.formula.api as smf
 
 from womdcut import sample
 
@@ -47,6 +47,10 @@ DIST_CUTS = (30.0, 60.0, 100.0)
 DIST_NAMES = ("0-30 m", "30-60 m", "60-100 m", ">100 m")
 GAP_CUTS = (5.0, 10.0, 20.0, 40.0)
 SPEED_CUTS = (8.0, 15.0)
+TERMS = ["lag_gap", "lead_gap_f", "has_lead", "v_c", "own_thw_f", "has_own", "lane_end_100", "left", "freeway", "junction"]
+GRADIENT_FIT = ["uid", "y", "weight", "band", *TERMS]
+NEAR_FIT = ["uid", "y", "sdc", "weight", "mining", "sdc_dist", "leader_b_is_sdc", *TERMS]
+IDENTITY = ["y", "sdc", "sdc_dist", "ev_lag_is_f"]
 
 
 def near(d: pd.DataFrame) -> dict:
@@ -59,22 +63,34 @@ def near(d: pd.DataFrame) -> dict:
     return out
 
 
-def gradient(d: pd.DataFrame) -> dict:
+def gradient_sums(acc: dict, d: pd.DataFrame) -> pd.DataFrame:
+    """Add the distance-band sums of the human-follower rows of d to acc; return their thinned rows for the fit."""
     x = d[(d["sdc"] == 0) & np.isfinite(d["sdc_dist"])].copy()
     x["band"] = np.digitize(x["sdc_dist"], DIST_CUTS)
-    out: dict = {"rows": len(x)}
-    for b, name in enumerate(DIST_NAMES):
+    acc["rows"] = acc.get("rows", 0) + len(x)
+    for b in range(len(DIST_NAMES)):
         g = x[x["band"] == b]
-        secs = 0.5 * g["weight"].sum()
-        out[name] = {"cut_ins": int(g["y"].sum()), "opportunity_s": round(float(secs), 1),
-                     "per_1000_s": round(float(1000 * (g["y"] * g["weight"]).sum() / secs), 2) if secs else None}
-    xt = s45.thin(x)
-    m = smf.glm(s45.TOTAL.replace("y ~ sdc +", "y ~ C(band) +"), data=xt, family=sm.families.Binomial(),
-                freq_weights=xt["weight"]).fit(cov_type="cluster", cov_kwds={"groups": pd.factorize(xt["uid"])[0]})
+        a = acc.setdefault(b, [0, 0.0, 0.0])
+        a[0] += int(g["y"].sum())
+        a[1] += float(g["weight"].sum())
+        a[2] += float((g["y"] * g["weight"]).sum())
+    return s45.thin(x)[GRADIENT_FIT]
+
+
+def gradient_from(acc: dict, xt: pd.DataFrame) -> dict:
+    """Human-follower rows only: weighted rates by distance band, and the odds ratios of the bands 30-60, 60-100
+    and >100 m against 0-30 m (TOTAL model with distance bands in place of the SDC indicator)."""
+    out: dict = {"rows": acc.get("rows", 0)}
+    for b, name in enumerate(DIST_NAMES):
+        cut, w, yw = acc.get(b, [0, 0.0, 0.0])
+        secs = 0.5 * w
+        out[name] = {"cut_ins": cut, "opportunity_s": round(float(secs), 1),
+                     "per_1000_s": round(float(1000 * yw / secs), 2) if secs else None}
+    params, bse = s45.glm_cluster(s45.TOTAL.replace("y ~ sdc +", "y ~ C(band) +"), xt)
     for b, name in enumerate(DIST_NAMES[1:], start=1):
-        if f"C(band)[T.{b}]" not in m.params:          # empty band (no cutter is beyond about 83 m of the SDC)
+        if f"C(band)[T.{b}]" not in params:            # empty band (no cutter is beyond about 83 m of the SDC)
             continue
-        coef, se = float(m.params[f"C(band)[T.{b}]"]), float(m.bse[f"C(band)[T.{b}]"])
+        coef, se = float(params[f"C(band)[T.{b}]"]), float(bse[f"C(band)[T.{b}]"])
         out[name]["odds_ratio_vs_0_30"] = round(math.exp(coef), 3)
         out[name]["ci"] = [round(math.exp(coef - 1.96 * se), 3), round(math.exp(coef + 1.96 * se), 3)]
     return out
@@ -92,12 +108,16 @@ def identity(d: pd.DataFrame) -> dict:
     return out
 
 
-def mantel_haenszel(d: pd.DataFrame, n_boot: int, seed: int = 20261213, draws_out: list | None = None,
-                    keys: tuple[str, ...] = ()) -> dict:
-    """Mantel-Haenszel odds ratio (F = SDC vs human) within segment x lag-gap band x cutter-speed band (x `keys`),
-    on rows of the full risk set; segment bootstrap (multinomial draws in chunks of 200)."""
+def mh_segments(d: pd.DataFrame, keys: tuple[str, ...] = ()) -> dict:
+    """Per-segment Mantel-Haenszel sums (F = SDC vs human) within segment x lag-gap band x cutter-speed band
+    (x `keys`) over rows of the full risk set, segments in order of first appearance, and the counts of the strata
+    holding both kinds of rows. A segment never crosses a stored part, so the sums of consecutive parts, joined by
+    mh_combine, are exactly those of all their rows at once (deviation D1: memory)."""
     if not (d["weight"] == 1.0).all():
         raise ValueError("Mantel-Haenszel needs the full risk set: sampled rows with weights bias it in sparse strata")
+    if len(d) == 0:
+        return {"num": np.zeros(0), "den": np.zeros(0), "strata_with_both": 0, "segments_with_both": 0,
+                "e1_both": 0.0, "e0_both": 0.0}
     x = d.assign(gb=np.digitize(d["lag_gap"], GAP_CUTS), vb=np.digitize(d["v_c"], SPEED_CUTS))
     st = x.groupby(["uid", "gb", "vb", *keys], sort=False).ngroup().to_numpy()
     k = int(st.max()) + 1
@@ -111,21 +131,40 @@ def mantel_haenszel(d: pd.DataFrame, n_boot: int, seed: int = 20261213, draws_ou
     seg_of_stratum = np.zeros(k, dtype=np.int64)
     seg_of_stratum[st] = pd.factorize(x["uid"])[0]
     n_seg = int(seg_of_stratum.max()) + 1
-    seg_num = np.bincount(seg_of_stratum, weights=num, minlength=n_seg)
-    seg_den = np.bincount(seg_of_stratum, weights=den, minlength=n_seg)
-    rng, p, parts = np.random.default_rng(seed), np.full(n_seg, 1.0 / n_seg), []
+    both = (e1 + n1 > 0) & (e0 + n0 > 0)
+    return {"num": np.bincount(seg_of_stratum, weights=num, minlength=n_seg),
+            "den": np.bincount(seg_of_stratum, weights=den, minlength=n_seg),
+            "strata_with_both": int(both.sum()), "segments_with_both": int(np.unique(seg_of_stratum[both]).size),
+            "e1_both": float(e1[both].sum()), "e0_both": float(e0[both].sum())}
+
+
+def mh_combine(parts: list[dict], n_boot: int, seed: int = 20261213, draws_out: list | None = None) -> dict:
+    """Mantel-Haenszel odds ratio from the per-segment sums of mh_segments, in part order; segment bootstrap
+    (multinomial draws in chunks of 200)."""
+    seg_num = np.concatenate([p["num"] for p in parts])
+    seg_den = np.concatenate([p["den"] for p in parts])
+    n_seg = seg_num.size
+    rng, prob, chunks = np.random.default_rng(seed), np.full(n_seg, 1.0 / n_seg), []
     for done in range(0, n_boot, 200):
-        draws = rng.multinomial(n_seg, p, size=min(200, n_boot - done))
-        parts.append((draws @ seg_num) / (draws @ seg_den))
-    boot = np.concatenate(parts) if parts else np.array([])
+        draws = rng.multinomial(n_seg, prob, size=min(200, n_boot - done))
+        chunks.append((draws @ seg_num) / (draws @ seg_den))
+    boot = np.concatenate(chunks) if chunks else np.array([])
     if draws_out is not None:
         draws_out.extend(boot.tolist())
-    both = (e1 + n1 > 0) & (e0 + n0 > 0)
     return {"odds_ratio": round(float(seg_num.sum() / seg_den.sum()), 3),
             "log_odds_ratio": float(np.log(seg_num.sum() / seg_den.sum())),
             "ci": [round(float(np.percentile(boot, 2.5)), 3), round(float(np.percentile(boot, 97.5)), 3)],
-            "strata_with_both": int(both.sum()), "segments_with_both": int(np.unique(seg_of_stratum[both]).size),
-            "cut_ins_in_those_strata": {"sdc": int(e1[both].sum()), "hdv": int(e0[both].sum())}}
+            "strata_with_both": sum(p["strata_with_both"] for p in parts),
+            "segments_with_both": sum(p["segments_with_both"] for p in parts),
+            "cut_ins_in_those_strata": {"sdc": int(sum(p["e1_both"] for p in parts)),
+                                        "hdv": int(sum(p["e0_both"] for p in parts))}}
+
+
+def mantel_haenszel(d: pd.DataFrame, n_boot: int, seed: int = 20261213, draws_out: list | None = None,
+                    keys: tuple[str, ...] = ()) -> dict:
+    """Mantel-Haenszel odds ratio (F = SDC vs human) within segment x lag-gap band x cutter-speed band (x `keys`),
+    on rows of the full risk set; segment bootstrap (multinomial draws in chunks of 200)."""
+    return mh_combine([mh_segments(d, keys)], n_boot, seed, draws_out)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -133,14 +172,23 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--boot", type=int, default=1000)
     a = ap.parse_args(argv)
     out_file = sample.output_file("cutin_checks.json")      # refuses before any work if a confirmation result exists
-    d = s45.load()
-    n60 = d[d["sdc_dist"] <= 60]
-    res = {"note": sample.describe() + "; post hoc checks of s45",
-           "sdc_rows_beyond_60_m": int(((d["sdc"] == 1) & ~(d["sdc_dist"] <= 60)).sum()),
-           "identity": identity(d), "gradient": gradient(d), "near": near(s45.thin(d)),
-           "within_segment": {"all": mantel_haenszel(d, a.boot), "near_60": mantel_haenszel(n60, a.boot),
-                              "neither_mined": mantel_haenszel(d[d["mining"] == "neither"], a.boot),
-                              "near_60_neither_mined": mantel_haenszel(n60[n60["mining"] == "neither"], a.boot)}}
+    beyond, grad, cut, thinned, grad_thin = 0, {}, [], [], []
+    mh: dict = {"all": [], "near_60": [], "neither_mined": [], "near_60_neither_mined": []}
+    for d in s45.parts():                                     # part by part (deviation D1: memory)
+        n60 = d[d["sdc_dist"] <= 60]
+        beyond += int(((d["sdc"] == 1) & ~(d["sdc_dist"] <= 60)).sum())
+        cut.append(d.loc[d["y"] == 1, IDENTITY])
+        thinned.append(s45.thin(d)[NEAR_FIT])
+        grad_thin.append(gradient_sums(grad, d))
+        mh["all"].append(mh_segments(d))
+        mh["near_60"].append(mh_segments(n60))
+        mh["neither_mined"].append(mh_segments(d[d["mining"] == "neither"]))
+        mh["near_60_neither_mined"].append(mh_segments(n60[n60["mining"] == "neither"]))
+    res = {"note": sample.describe() + "; post hoc checks of s45", "sdc_rows_beyond_60_m": beyond,
+           "identity": identity(pd.concat(cut, ignore_index=True)),
+           "gradient": gradient_from(grad, pd.concat(grad_thin, ignore_index=True)),
+           "near": near(pd.concat(thinned, ignore_index=True)),
+           "within_segment": {k: mh_combine(v, a.boot) for k, v in mh.items()}}
     with open(out_file, "w") as fh:
         json.dump(sample.stamp(res), fh, indent=1)
     print(json.dumps(res, indent=1))

@@ -4,4 +4,31 @@ Each change to `scripts/` or `womdcut/` after the tag `prereg-v1` gets an entry 
 changed, why, and which results it affects. Runs of the confirmation part with the changed code set
 `WOMD_ALLOW_DEVIATION=<id>`; the frozen result is reported next to the changed one.
 
-(none)
+## D1
+
+2026-12-14. Memory only: no estimand, sample, statistic or setting changed.
+
+**What changed** (`scripts/s45_dev_cutin_hazard.py`, `scripts/s46_dev_cutin_checks.py`, `scripts/s47_dev_cutin_by_gap.py`):
+- The opportunity rows are processed one stored part at a time (`s45.parts()`: the same rows in the same order as
+  `s45.load()`). Counts and rates are accumulated as sums. The Mantel-Haenszel odds ratios are combined from
+  per-segment sums (`s46.mh_segments`, `s46.mh_combine`); a segment never crosses a part, so the per-segment arrays,
+  and therefore the estimates and the bootstrap draws, are those of all rows at once. Only the thinned rows the
+  logistic fits need are kept, and one stratum is formed at a time.
+- The weighted logistic fits with cluster-robust standard errors are computed by `s45.logit_cluster`: statsmodels'
+  own IRLS (same start, step, convergence rule and elementwise functions) and its cluster sandwich (same Hessian,
+  score sums and small-sample factor), with the least squares, the Hessian and the score sums computed in blocks of
+  200,000 rows. The frozen code called `statsmodels.formula.api.glm(...).fit(cov_type="cluster")`, which needs about
+  ten times the design matrix.
+
+**Why.** On the confirmation part the frozen `s45` grew to about 22 GB and was stopped by the kernel's
+out-of-memory killer at 20:04 on 2026-12-14, before it wrote any result; `s46` and `s47` would need about 25 and
+13 GB. The machine is shared with a higher-priority project, whose session agreed to a hard cap of 10 GB per job
+(`MemoryMax`) and a stop when the available memory falls below 6 GB.
+
+**Results affected.** None in value. On the development subset the changed scripts give results identical to the
+frozen ones (`cutin_hazard.json`, `cutin_checks.json` and `cutin_by_gap.json` equal apart from their provenance), at
+peak memory 1.16, 1.17 and 0.44 GB instead of 4.9, 4.6 and 2.5 GB. On synthetic data `logit_cluster` matches
+statsmodels to 1e-14 relative (`tests/test_d1_equivalence.py`). On the confirmation part these three scripts are run
+with `WOMD_ALLOW_DEVIATION=D1` and write `results/confirm/cutin_hazard.D1.json`, `cutin_checks.D1.json` and
+`cutin_by_gap.D1.json`. The confirmatory family (`s50`) and `s43`, `s44`, `s48` ran with the frozen code.
+

@@ -18,6 +18,9 @@ approximates the ratio of cut-in hazards, the event being rare per 0.5 s.
 Strata: all rows; without the mined pair (cutter and F both objects of interest); neither mined; without the
 segment centre (8.5-12.5 s), where mined interactions sit. Sensitivity: the outcome counted only when F is still
 the follower at the crossing. Descriptive: weighted cut-ins per 1,000 opportunity-seconds by lag-gap band.
+Deviation D1 (prereg/DEVIATIONS.md, memory only): rows are read one stored part at a time (parts()), the sums are
+accumulated per part, only the thinned rows of the fits are kept, and the logistic fits run statsmodels' algorithm
+in row blocks (logit_cluster; identical estimates and standard errors at a fraction of the memory).
 Writes results/dev/cutin_hazard.json (aggregates only).
 """
 from __future__ import annotations
@@ -29,14 +32,15 @@ import math
 
 import numpy as np
 import pandas as pd
+import patsy
 import pyarrow.parquet as pq
 import statsmodels.api as sm
-import statsmodels.formula.api as smf
 
 from womdcut import events, opportunity, sample
 
 GAP_BANDS = ((0, 5), (5, 10), (10, 20), (20, 40), (40, 60))
 THIN = 4                  # thin(): one in THIN of the human-follower rows without a cut-in, weight THIN
+CHUNK = 200_000           # rows per block of the least-squares and Hessian computations (deviation D1)
 LEAN = ["uid", "dev", "t", "cutter_id", "side", "follower_id", "lane_b", "cutter_is_sdc", "follower_is_sdc", "lag_gap",
         "lag_dist", "v_c", "v_f", "y_on", "ev_lag_is_f", "weight", "sdc_dist", "cutter_in_ooi", "follower_in_ooi"]
 FULL = LEAN + ["lane_a", "lead_gap", "own_lead_gap", "lane_end_ahead", "lane_type_a", "junction", "a_f", "a_c",
@@ -57,12 +61,28 @@ def _part(path: str, cols: list[str], dev: bool) -> pd.DataFrame:
     return d[sample.keep(d["dev"]) & ~d["cutter_is_sdc"] & (d["lag_gap"] > 0) & np.isfinite(d["v_c"]) & np.isfinite(d["v_f"])]
 
 
-def load(lean: bool = False) -> pd.DataFrame:
-    """Opportunity rows of human cutters with F fully behind; `lean` reads only the columns of the odds ratios."""
+def _paths() -> tuple[list[str], bool]:
     dev = sample.name() == "dev"
     root = events.default_root() / ("opportunity_dev" if dev else "opportunity") / "training_20s"
-    d = pd.concat([_part(p, LEAN if lean else FULL, dev) for p in sorted(glob.glob(str(root / "part-*.parquet")))
-                   if pq.read_metadata(p).num_columns > 1], ignore_index=True)
+    return [p for p in sorted(glob.glob(str(root / "part-*.parquet"))) if pq.read_metadata(p).num_columns > 1], dev
+
+
+def load(lean: bool = False) -> pd.DataFrame:
+    """Opportunity rows of human cutters with F fully behind; `lean` reads only the columns of the odds ratios."""
+    paths_, dev = _paths()
+    d = pd.concat([_part(p, LEAN if lean else FULL, dev) for p in paths_], ignore_index=True)
+    return _derive(d, lean)
+
+
+def parts(lean: bool = False):
+    """The rows of load(), one stored part at a time: the same rows in the same order (deviation D1: memory)."""
+    paths_, dev = _paths()
+    for p in paths_:
+        yield _derive(_part(p, LEAN if lean else FULL, dev).copy(), lean)
+
+
+def _derive(d: pd.DataFrame, lean: bool) -> pd.DataFrame:
+    """Row-wise analysis columns of load()."""
     d["v_c"] = d["v_c"].clip(3.0, 35.0)        # a few tracks jump (up to 83 m/s): keep the speed spline finite
     d["y"] = d["y_on"].astype(int)
     d["sdc"] = d["follower_is_sdc"].astype(int)
@@ -101,15 +121,76 @@ def fit(d: pd.DataFrame, formula: str, outcome: str = "y") -> dict:
         return {"error": f"{type(exc).__name__}: {exc}"}
 
 
+def _wls(X: np.ndarray, z: np.ndarray, wt: np.ndarray) -> np.ndarray:
+    """Weighted least squares by a blockwise QR of the weighted [X | z] (as stable as one QR of all rows)."""
+    k, r = X.shape[1], None
+    for s in range(0, X.shape[0], CHUNK):
+        sw = np.sqrt(wt[s:s + CHUNK])
+        a = np.empty((sw.size, k + 1))
+        np.multiply(X[s:s + CHUNK], sw[:, None], out=a[:, :k])
+        a[:, k] = z[s:s + CHUNK] * sw
+        r = np.linalg.qr(a if r is None else np.vstack([r, a]), mode="r")
+    return np.linalg.lstsq(r[:k, :k], r[:k, k], rcond=None)[0]
+
+
+def logit_cluster(y: np.ndarray, X: np.ndarray, w: np.ndarray, groups: np.ndarray, tol: float = 1e-8,
+                  maxiter: int = 100) -> tuple[np.ndarray, np.ndarray]:
+    """Logistic regression with frequency weights w and its cluster-robust covariance, computed as statsmodels'
+    GLM(Binomial, freq_weights=w).fit(cov_type="cluster") does (deviation D1: the same algorithm in row blocks, a
+    fraction of the memory): IRLS from mu = (y + 0.5) / 2 until the deviance changes by at most tol; covariance
+    H^-1 S H^-1' G/(G-1) (n-1)/(n-k), H the observed Hessian at the estimate, S the outer product of the cluster
+    sums of the scores. The elementwise functions are statsmodels' own."""
+    fam = sm.families.Binomial()
+    n, k = X.shape
+    mu = fam.starting_mu(y)
+    eta = fam.predict(mu)
+    dev = [np.inf, fam.deviance(y, mu, 1.0, w, 1.0)]
+    for _ in range(maxiter):
+        wt = w * fam.weights(mu)
+        z = eta + fam.link.deriv(mu) * (y - mu)
+        b = _wls(X, z, wt)
+        eta = X @ b
+        mu = fam.fitted(eta)
+        dev.append(fam.deviance(y, mu, 1.0, w, 1.0))
+        if np.allclose(dev[-2], dev[-1], atol=tol, rtol=0.0):
+            break
+    mu = fam.fitted(X @ b)
+    score = (y - mu) / fam.link.deriv(mu)
+    score /= fam.variance(mu)
+    score *= w
+    eim = 1 / (fam.link.deriv(mu) ** 2 * fam.variance(mu)) * w
+    tmp = fam.variance(mu) * fam.link.deriv2(mu)
+    tmp += fam.variance.deriv(mu) * fam.link.deriv(mu)
+    tmp = score * tmp / w
+    oim = eim * (1 + tmp)
+    hess = np.zeros((k, k))
+    for s in range(0, n, CHUNK):
+        xs = X[s:s + CHUNK]
+        hess -= (xs.T * oim[s:s + CHUNK]).dot(xs)
+    h_inv = np.linalg.inv(hess)
+    n_groups = int(np.unique(groups).size)
+    sums = np.column_stack([np.bincount(groups, weights=score * X[:, j]) for j in range(k)])
+    cov = h_inv.dot(sums.T.dot(sums)).dot(h_inv.T) * (n_groups / (n_groups - 1.0) * ((n - 1.0) / float(n - k)))
+    return b, cov
+
+
+def glm_cluster(formula: str, x: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
+    """Coefficients and cluster-robust standard errors (clusters: segments) of a weighted logistic model."""
+    y, X = patsy.dmatrices(formula, x, return_type="matrix")
+    names = X.design_info.column_names
+    b, cov = logit_cluster(np.asarray(y, dtype=float).ravel(), np.asarray(X, dtype=float),
+                           x["weight"].to_numpy(float), pd.factorize(x["uid"])[0])
+    return pd.Series(b, index=names), pd.Series(np.sqrt(np.diag(cov)), index=names)
+
+
 def _fit(d: pd.DataFrame, formula: str, outcome: str = "y") -> dict:
     x = d.assign(y=d[outcome])
     n_ev = int(x["y"].sum())
     n_ev_sdc = int(x.loc[x["sdc"] == 1, "y"].sum())
     if n_ev_sdc < 5 or n_ev < 30:
         return {"events": n_ev, "events_sdc": n_ev_sdc}
-    m = smf.glm(formula, data=x, family=sm.families.Binomial(), freq_weights=x["weight"]).fit(
-        cov_type="cluster", cov_kwds={"groups": pd.factorize(x["uid"])[0]})
-    b, se = float(m.params["sdc"]), float(m.bse["sdc"])
+    params, bse = glm_cluster(formula, x)
+    b, se = float(params["sdc"]), float(bse["sdc"])
     return {"odds_ratio": round(math.exp(b), 3), "ci": [round(math.exp(b - 1.96 * se), 3), round(math.exp(b + 1.96 * se), 3)],
             "events": n_ev, "events_sdc": n_ev_sdc, "rows": len(x)}
 
@@ -127,24 +208,65 @@ def rates(d: pd.DataFrame) -> dict:
     return out
 
 
+FIT = ["uid", "t", "y", "y_on", "ev_lag_is_f", "sdc", "weight", "mining", "lag_gap", "lead_gap_f", "has_lead", "v_c",
+       "own_thw_f", "has_own", "lane_end_100", "left", "freeway", "junction", "closing_lag", "a_f", "a_c_f"]
+
+
+def rate_sums(acc: dict, d: pd.DataFrame) -> None:
+    """Add the sums behind rates() of the rows d to acc (exact: counts and weights are whole numbers)."""
+    for lo, hi in GAP_BANDS:
+        b = d[(d["lag_gap"] > lo) & (d["lag_gap"] <= hi)]
+        for name, g in (("sdc", b[b["sdc"] == 1]), ("hdv", b[b["sdc"] == 0])):
+            a = acc.setdefault((lo, hi, name), [0, 0.0, 0.0])
+            a[0] += int(g["y"].sum())
+            a[1] += float(g["weight"].sum())
+            a[2] += float((g["y"] * g["weight"]).sum())
+
+
+def rates_from(acc: dict) -> dict:
+    out = {}
+    for lo, hi in GAP_BANDS:
+        r = {}
+        for name in ("sdc", "hdv"):
+            cut, w, yw = acc.get((lo, hi, name), [0, 0.0, 0.0])
+            secs = 0.5 * w
+            r[name] = {"cut_ins": cut, "opportunity_s": round(float(secs), 1),
+                       "per_1000_s": round(float(1000 * yw / secs), 2) if secs else None}
+        out[f"{lo}-{hi} m"] = r
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.parse_args(argv)
     out_file = sample.output_file("cutin_hazard.json")      # refuses before any work if a confirmation result exists
-    d = load()
-    res: dict = {"note": sample.describe(), "rows": len(d), "rows_sdc_follower": int(d["sdc"].sum()),
-                 "cut_ins": int(d["y"].sum()), "cut_ins_sdc_follower": int(d.loc[d["sdc"] == 1, "y"].sum()),
-                 "rates_by_lag_gap": rates(d)}
-    dt = thin(d)
-    res["rows_in_fits"] = len(dt)
-    strata = {"all": dt, "without_mined_pair": dt[dt["mining"] != "pair"], "neither_mined": dt[dt["mining"] == "neither"],
-              "without_segment_centre": dt[(dt["t"] < 8.5) | (dt["t"] > 12.5)]}
-    res["models"] = {name: {"total": fit(x, TOTAL), "direct": fit(x, DIRECT)} for name, x in strata.items()}
-    d2 = dt.assign(y2=(dt["y_on"] & (dt["ev_lag_is_f"] == True)).astype(int))  # noqa: E712  (nullable column)
-    res["models"]["all_outcome_f_still_behind_at_crossing"] = {"total": fit(d2, TOTAL, "y2"), "direct": fit(d2, DIRECT, "y2")}
+    n = {"rows": 0, "rows_sdc_follower": 0, "cut_ins": 0, "cut_ins_sdc_follower": 0}
+    acc: dict = {}
+    cut, thinned = [], []
+    for d in parts():                                         # part by part (deviation D1: memory)
+        n["rows"] += len(d)
+        n["rows_sdc_follower"] += int(d["sdc"].sum())
+        n["cut_ins"] += int(d["y"].sum())
+        n["cut_ins_sdc_follower"] += int(d.loc[d["sdc"] == 1, "y"].sum())
+        rate_sums(acc, d)
+        cut.append(d.loc[d["y"] == 1, ["sdc", "mining"]])
+        thinned.append(thin(d)[FIT])
+    cut = pd.concat(cut, ignore_index=True)
+    dt = pd.concat(thinned, ignore_index=True)
+    del thinned
+    res: dict = {"note": sample.describe(), **n, "rates_by_lag_gap": rates_from(acc), "rows_in_fits": len(dt)}
+    masks = {"all": None, "without_mined_pair": dt["mining"] != "pair", "neither_mined": dt["mining"] == "neither",
+             "without_segment_centre": (dt["t"] < 8.5) | (dt["t"] > 12.5)}
+    res["models"] = {}
+    for name, m in masks.items():                              # one stratum in memory at a time
+        x = dt if m is None else dt[m]
+        res["models"][name] = {"total": fit(x, TOTAL), "direct": fit(x, DIRECT)}
+        del x
+    dt["y2"] = (dt["y_on"] & (dt["ev_lag_is_f"] == True)).astype(int)  # noqa: E712  (nullable column)
+    res["models"]["all_outcome_f_still_behind_at_crossing"] = {"total": fit(dt, TOTAL, "y2"), "direct": fit(dt, DIRECT, "y2")}
     res["mining_share_of_cut_ins"] = {
-        "sdc": d.loc[(d["sdc"] == 1) & (d["y"] == 1), "mining"].value_counts(normalize=True).round(3).to_dict(),
-        "hdv": d.loc[(d["sdc"] == 0) & (d["y"] == 1), "mining"].value_counts(normalize=True).round(3).to_dict()}
+        "sdc": cut.loc[cut["sdc"] == 1, "mining"].value_counts(normalize=True).round(3).to_dict(),
+        "hdv": cut.loc[cut["sdc"] == 0, "mining"].value_counts(normalize=True).round(3).to_dict()}
     with open(out_file, "w") as fh:
         json.dump(sample.stamp(res), fh, indent=1)
     print(json.dumps(res, indent=1))
