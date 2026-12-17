@@ -18,6 +18,9 @@ confirmation part is the 85% of the `training_20s` shards that no exploration us
 | `s46` | 00:01-00:06 | deviation D1 | 10 GB / 4.5 GB | `cutin_checks.D1.json` |
 | `s45` | 00:06-00:15 | deviation D1 | 10 GB / 4.5 GB | `cutin_hazard.D1.json` |
 | input check (`s49`) | 00:16 | | | passed |
+| input check (`s49`) | 2026-12-17 08:36 | | | passed |
+| `s50` with the post hoc block | 08:36-09:18 | deviation D2 | 10 GB / 8.2 GB | `confirmatory.D2.json` |
+| input check (`s49`) | 09:18 | | | passed |
 
 Every result file records its commit, arguments, deviation, manifest hash and library versions. The `s50`
 results were first read after D1 had been validated and committed (e77c250). The other results were read after all
@@ -90,6 +93,35 @@ effects. WOMD does not label whether the SDC drove itself, so statements concern
 met it. Remaining threats: unmeasured differences in where and when the SDC drives (partly removed by
 within-segment comparison), selection by Waymo's mining (removed for H1-H5 by using neither-mined units), and
 asymmetric measurement around the SDC (addressed by the 60 m restriction and the box-offset check).
+
+## Segments that share instants (deviation D2, post hoc)
+
+Found on 2026-12-17 while preparing the validation replication. WOMD's 20 s segments are cut from longer drives,
+and some segments of one drive overlap in time. At the shared steps the SDC's pose is bit-identical, but the object
+ids, boxes and maps differ. In `training_20s`, 4,992 of 70,541 segments share at least 2 s with another segment
+(2,620 pairs; median overlap 158 steps). 672 of the pairs join a development segment to a confirmation segment. A
+lane change in the shared time is measured twice, overlapping segments are not independent clusters, and a little
+of what the development subset showed reappears in the confirmation part. The plan did not foresee this.
+
+`s50` was run once more on the confirmation part with deviation D2 (`prereg/DEVIATIONS.md`) from a clean checkout
+of commit 50cf1fa. Its family H1-H5 and its secondary results equal the frozen ones exactly. The post hoc block
+repeats the family two ways:
+- with every interval clustered by drive instead of by segment (57,955 drives for 59,795 segments);
+- on the 57,315 independent segments only. These segments share no instant with a development segment or with
+  each other.
+
+| | Frozen | Clustered by drive | Independent segments |
+|---|---|---|---|
+| H1 odds ratio | 1.67 [1.52, 1.83] | 1.67 [1.52, 1.83] | 1.68 [1.53, 1.85] (789 / 2,092 cut-ins) |
+| H2 m/s² | -0.106 [-0.162, -0.050] | -0.106 [-0.163, -0.049] | -0.090 [-0.148, -0.032] |
+| H3 m/s² | -0.090 [-0.149, -0.032] | -0.090 [-0.150, -0.031] | -0.089 [-0.150, -0.029] |
+| H4 s | +0.137 [0.073, 0.201] | +0.137 [0.073, 0.201] | +0.128 [0.061, 0.195] |
+| H5 m/s² | +0.149 [0.036, 0.262] | +0.149 [0.036, 0.263] | +0.135 [0.019, 0.251] |
+
+All 15 decisions are "difference" after Holm, in the bullying direction (largest Holm p: 0.022, H5 on the
+independent segments). Overlapping segments therefore do not explain the confirmed results. On the development
+subset the block moves the estimates the same way, with wider intervals (H1 1.37 clustered by drive, 1.31 on
+independent segments).
 
 Not yet done: the replication on the `validation` split (plan section 9). It needs event and opportunity tables
 for the 9.1 s windows and its own frozen tag.
