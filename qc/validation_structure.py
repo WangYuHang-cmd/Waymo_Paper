@@ -9,9 +9,9 @@ training_20s_overlap segments of training_20s that share at least 20 steps of SD
                      (womdcut.segments.link_by_fingerprint on fp_sdc, min_match 20, as womdcut.drives): pairs of
                      segments of one group that overlap in time, the segments in such pairs, the pairs by subset
                      (development / confirmation), quantiles of the overlap in steps, and womdcut.drives.summary;
-objects_of_interest  the number of listed ids per training_20s segment, per validation window by its role in the
-                     pinned link table (womdcut.stitch.links_path(); role 0 = not in a kept layout), and per stored
-                     validation_seg pseudo-segment.
+objects_of_interest  scenarios by the number of listed ids, and those that list one id more than once: training_20s
+                     segments, validation windows by their role in the pinned link table (womdcut.stitch.links_path();
+                     1-3 by layout, 0 for a single window that lists none), stored validation_seg pseudo-segments.
 Writes the counts with the provenance of the code (scripts/s23_stitch_validation.provenance). Outside the guarded code
 paths: not an analysis script.
 """
@@ -78,22 +78,30 @@ def training_20s_overlap() -> dict:
             "drives_confirm": drives.summary(comp, ~comp["dev"].to_numpy())}
 
 
-def ooi_lengths(split: str) -> dict[int, int]:
-    out: dict[int, int] = {}
+def ooi_lists(split: str) -> dict[int, list[int]]:
+    """uid -> the listed object ids of every scenario of `split` in the store."""
+    out: dict[int, list[int]] = {}
     for p in store.list_parts(split):
         t = pq.read_table(store.part_path(split, p, "tracks"), columns=["uid", "objects_of_interest"]).to_pandas()
-        out.update({int(u): len(x) if x is not None else 0 for u, x in zip(t["uid"], t["objects_of_interest"], strict=True)})
+        out.update({int(u): [int(i) for i in x] if x is not None else [] for u, x in
+                    zip(t["uid"], t["objects_of_interest"], strict=True)})
     return out
+
+
+def counts(lists) -> dict:
+    """Scenarios by the number of listed ids, and how many list one id more than once."""
+    lists = list(lists)
+    return {"by_n_listed": {int(k): v for k, v in sorted(Counter(len(x) for x in lists).items())},
+            "repeating_an_id": sum(len(set(x)) < len(x) for x in lists)}
 
 
 def objects_of_interest() -> dict:
     links = pd.read_parquet(stitch.links_path())
-    win = ooi_lengths("validation")
-    links["n_ooi"] = links["window_uid"].map(win)
-    by_role = {int(r): {int(k): v for k, v in Counter(g["n_ooi"].astype(int)).items()} for r, g in links.groupby("role")}
-    return {"training_20s_segments_by_n_listed": dict(Counter(ooi_lengths("training_20s").values())),
-            "validation_windows_by_role_and_n_listed": by_role,
-            "validation_seg_by_n_listed": dict(Counter(ooi_lengths("validation_seg").values()))}
+    win = ooi_lists("validation")
+    by_role = {int(r): counts(win[int(u)] for u in g["window_uid"]) for r, g in links.groupby("role")}
+    return {"training_20s_segments": counts(ooi_lists("training_20s").values()),
+            "validation_windows_by_role": by_role,
+            "validation_seg": counts(ooi_lists("validation_seg").values())}
 
 
 def main(argv: list[str] | None = None) -> int:
