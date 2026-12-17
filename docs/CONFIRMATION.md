@@ -124,5 +124,6 @@ independent segments). Overlapping segments therefore do not explain the confirm
 subset the block moves the estimates the same way, with wider intervals (H1 1.37 clustered by drive, 1.31 on
 independent segments).
 
-Not yet done: the replication on the `validation` split (plan section 9). It needs event and opportunity tables
-for the 9.1 s windows and its own frozen tag.
+The replication on the `validation` split (plan section 9, `prereg/VALIDATION_PLAN.md`, tag
+`prereg-v1-validation`) is recorded in `docs/VALIDATION.md`: each of H1-H5 met its criterion (same direction, and
+the confirmation estimate inside the validation 95% interval).

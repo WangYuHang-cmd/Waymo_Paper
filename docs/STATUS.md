@@ -13,7 +13,7 @@ Updated: 2026-12-17
 | 4 | Freeze the analysis plan on a development subset | done: `prereg/ANALYSIS_PLAN.md`, tag `prereg-v1` (2026-12-14) |
 | 5 | Core analyses: accepted gaps, opportunity-level hazard, follower response | confirmation run done (`docs/CONFIRMATION.md`): H1-H5 all differences in the bullying direction; deviations D1 (memory) and D2 (overlapping segments, post hoc) |
 | 6 | Learning-based models: transfer test, causal ML, structural and leader-follower models | not started |
-| 7 | Robustness, held-out replication, second dataset | validation replication being prepared (`prereg/VALIDATION_PLAN.md`, tag `prereg-v1-validation` before the run); second dataset not started |
+| 7 | Robustness, held-out replication, second dataset | validation replication done (`docs/VALIDATION.md`, tag `prereg-v1-validation`): H1-H5 each met the criterion of plan section 9; second dataset not started |
 | 8 | Manuscript | not started |
 
 ## Environment (verified)
@@ -39,7 +39,9 @@ Updated: 2026-12-17
 - 2026-12-14: analysis plan frozen (`prereg-v1`) after three independent reviews; confirmation run of H1-H5 (`docs/CONFIRMATION.md`).
 - 2026-12-17: WOMD segments of one drive can overlap in time (7.1% of `training_20s` segments share >= 2 s with another); post hoc deviation D2 shows the confirmed results unchanged. Validation windows linked and stitched into pseudo-segments (`womdcut/stitch.py`), validation guard and criterion script added.
 
+- 2026-12-17: validation plan frozen (`prereg-v1-validation`, after three review rounds) and run once: H1-H5 each met the criterion (H1 1.74 [1.44, 2.11]; Holm on the validation split alone: H1 difference, H2-H5 inconclusive at its precision) (`docs/VALIDATION.md`).
+
 ## Next steps
 
-1. Freeze and run the replication on the validation split (`prereg/VALIDATION_PLAN.md`).
-2. The manuscript (T-ITS), from the confirmed results and the replication.
+1. The manuscript (T-ITS), from the confirmed results and the replication; the paper direction and title with the authors.
+2. Optional: a second dataset (nuPlan or TGSIM), decided with the authors.
