@@ -66,7 +66,8 @@ def long_acc(k: km.Kinematics, j: int) -> np.ndarray:
 
 
 def measure(ev: pd.DataFrame) -> pd.DataFrame:
-    idx = store.read_index("training_20s")
+    sample.check_split(ev["uid"])
+    idx = store.read_index(sample.split())
     rows = []
     for uid, grp in ev.groupby("uid"):
         s = store.load_scenario(int(uid), index=idx, with_map=False)

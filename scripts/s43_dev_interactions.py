@@ -41,9 +41,10 @@ GAP_BINS = ((0, 10), (10, 20), (20, 40))
 
 
 def load() -> pd.DataFrame:
-    root = events.default_root() / "events" / "training_20s"
+    root = events.default_root() / "events" / sample.split()
     ev = pd.concat([pq.read_table(p, columns=COLS).to_pandas() for p in sorted(glob.glob(str(root / "part-*.parquet")))],
                    ignore_index=True)
+    sample.check_split(ev["uid"])
     ev = ev[sample.keep(ev["dev"]) & ev["valid"] & ~ev["junction"] & ~ev["t_on_censored"] & (ev["lag_track"] >= 0)
             & (ev["lag_id_on"] == ev["lag_id"]) & (ev["lag_gap_path_on"] > 0) & (ev["lag_gap_path_on"] <= 40)].copy()
     ev = ev[np.isfinite(ev[["lag_v_rear_on", "lag_v_rear_x", "lag_closing_on", "t_x", "t_on"]]).all(axis=1)]

@@ -224,7 +224,7 @@ def main() -> int:
     secondary = {"H1": h1_secondary,
                  "H4_sdc_front_back_0_3_m": ols(hc, "follower_is_sdc", "open_3_front", thw0="thw_0_front")}
     hypotheses = decide(res)
-    post_hoc = {"overlap_D2": overlap("training_20s", {"human_cutter": human_cutter, "hc": hc,
+    post_hoc = {"overlap_D2": overlap(sample.split(), {"human_cutter": human_cutter, "hc": hc,
                                                        "human_follower": human_follower})}
     provenance["at_end"] = sample.provenance()
     out = {"note": sample.describe(), "provenance": provenance, "alpha": ALPHA, "boot": BOOT, "h1_sample": H1_SAMPLE,

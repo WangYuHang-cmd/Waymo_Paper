@@ -26,7 +26,7 @@ def _run(task: tuple) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--split", required=True, choices=list(paths.SPLITS))
+    ap.add_argument("--split", required=True, choices=[*paths.SPLITS, *paths.DERIVED_SPLITS])
     ap.add_argument("--parts", type=ingest.parse_shard_spec, default=None, metavar="LIST", help="e.g. 0-9 or 0,3")
     ap.add_argument("--workers", type=int, default=ingest.DEFAULT_WORKERS)
     ap.add_argument("--force", action="store_true")

@@ -4,6 +4,11 @@ Each change to `scripts/` or `womdcut/` after the tag `prereg-v1` gets an entry 
 changed, why, and which results it affects. Runs of the confirmation part with the changed code set
 `WOMD_ALLOW_DEVIATION=<id>`; the frozen result is reported next to the changed one.
 
+Deviations of the confirmation part have ids `D<k>`. The changes made after the confirmation run to prepare the
+replication on the validation split (plan section 9) are listed in `prereg/VALIDATION_PLAN.md`, section 3, and
+frozen by the tag `prereg-v1-validation`; they are not deviations of the confirmation part, which cannot be read
+from a checkout holding them. Changes after that tag get entries `## V<k>`.
+
 ## D1
 
 2026-12-14. Memory only: no estimand, sample, statistic or setting changed.

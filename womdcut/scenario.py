@@ -30,7 +30,7 @@ LANE_UNDEFINED, LANE_FREEWAY, LANE_SURFACE_STREET, LANE_BIKE = 0, 1, 2, 3
 
 SIDE_LEFT, SIDE_RIGHT = 0, 1
 
-SPLIT_CODES = {"training_20s": 1, "training": 2, "validation": 3, "synthetic": 9}
+SPLIT_CODES = {"training_20s": 1, "training": 2, "validation": 3, "validation_seg": 4, "synthetic": 9}
 SPLIT_NAMES = {v: k for k, v in SPLIT_CODES.items()}
 
 # ---- flag bits ---------------------------------------------------------------------------------

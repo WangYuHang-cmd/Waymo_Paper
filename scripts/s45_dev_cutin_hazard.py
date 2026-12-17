@@ -50,10 +50,12 @@ TOTAL = ("y ~ sdc + bs(lag_gap, df=5) + bs(lead_gap_f, df=4) + has_lead + bs(v_c
 DIRECT = TOTAL + " + closing_lag + a_f + a_c_f"
 
 
-def _part(path: str, cols: list[str], dev: bool) -> pd.DataFrame:
-    """One stored part: one row per opportunity (duplicates never cross a scenario, hence a part), then the
-    analysis rows. Part by part keeps the memory of the confirmation part within a few GB."""
-    d = pq.read_table(path, columns=cols, filters=[("dev", "==", dev)]).to_pandas()
+def _part(path: str, cols: list[str], filters: list | None) -> pd.DataFrame:
+    """One stored part (its rows that pass `filters`, see _paths): one row per opportunity (duplicates never cross a
+    scenario, hence a part), then the analysis rows. Part by part keeps the memory of the confirmation part within a
+    few GB."""
+    d = pq.read_table(path, columns=cols, filters=filters).to_pandas()
+    sample.check_split(d["uid"])
     if not (d["weight"] == 1.0).all():
         raise ValueError("expected the full risk set (scripts/s22_opportunity.py --keep-other 1.0): every weight 1")
     ok = (d["lag_gap"] > 0) & np.isfinite(d["v_c"]) & np.isfinite(d["v_f"])
@@ -61,24 +63,28 @@ def _part(path: str, cols: list[str], dev: bool) -> pd.DataFrame:
     return d[sample.keep(d["dev"]) & ~d["cutter_is_sdc"] & (d["lag_gap"] > 0) & np.isfinite(d["v_c"]) & np.isfinite(d["v_f"])]
 
 
-def _paths() -> tuple[list[str], bool]:
-    dev = sample.name() == "dev"
-    root = events.default_root() / ("opportunity_dev" if dev else "opportunity") / "training_20s"
-    return [p for p in sorted(glob.glob(str(root / "part-*.parquet"))) if pq.read_metadata(p).num_columns > 1], dev
+def _paths() -> tuple[list[str], list | None]:
+    """The stored parts of the sample's opportunity table that hold rows, and the row filter on their `dev` flag:
+    opportunity_dev/training_20s and its development rows (dev), opportunity/training_20s and its other rows
+    (confirm), opportunity/validation_seg and every row (validation: no development subset, no development table)."""
+    s = sample.name()
+    root = events.default_root() / ("opportunity_dev" if s == "dev" else "opportunity") / sample.split()
+    filters = None if s == "validation" else [("dev", "==", s == "dev")]
+    return [p for p in sorted(glob.glob(str(root / "part-*.parquet"))) if pq.read_metadata(p).num_columns > 1], filters
 
 
 def load(lean: bool = False) -> pd.DataFrame:
     """Opportunity rows of human cutters with F fully behind; `lean` reads only the columns of the odds ratios."""
-    paths_, dev = _paths()
-    d = pd.concat([_part(p, LEAN if lean else FULL, dev) for p in paths_], ignore_index=True)
+    paths_, filters = _paths()
+    d = pd.concat([_part(p, LEAN if lean else FULL, filters) for p in paths_], ignore_index=True)
     return _derive(d, lean)
 
 
 def parts(lean: bool = False):
     """The rows of load(), one stored part at a time: the same rows in the same order (deviation D1: memory)."""
-    paths_, dev = _paths()
+    paths_, filters = _paths()
     for p in paths_:
-        yield _derive(_part(p, LEAN if lean else FULL, dev).copy(), lean)
+        yield _derive(_part(p, LEAN if lean else FULL, filters).copy(), lean)
 
 
 def _derive(d: pd.DataFrame, lean: bool) -> pd.DataFrame:

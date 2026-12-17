@@ -42,6 +42,10 @@ SPLITS = {
     "training": ("training.tfrecord-{i:05d}-of-01000", 1000),
     "validation": ("validation.tfrecord-{i:05d}-of-00150", 150),
 }
+# Store splits built from another split rather than downloaded (derived split -> source split): `validation_seg`
+# holds the validation windows stitched into pseudo-segments (womdcut/stitch.py). Not in SPLITS, which lists raw
+# splits only, so download and parse code never sees it and womdcut.splits gives it no development subset.
+DERIVED_SPLITS = {"validation_seg": "validation"}
 
 FAST_CAP_GB = float(os.environ.get("WOMD_FAST_CAP_GB", 10.0))
 SSD_MIN_FREE_GB = float(os.environ.get("WOMD_SSD_MIN_FREE_GB", 8.0))
