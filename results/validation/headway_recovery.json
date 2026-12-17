@@ -1,0 +1,694 @@
+{
+ "note": "secondary replication on the validation split, frozen plan prereg-v1-validation",
+ "events": 2914,
+ "defined": {
+  "thw_before": {
+   "sdc": 332,
+   "hdv": 1220
+  },
+  "thw_0": {
+   "sdc": 282,
+   "hdv": 823
+  },
+  "thw_1": {
+   "sdc": 504,
+   "hdv": 1542
+  },
+  "thw_3": {
+   "sdc": 461,
+   "hdv": 1110
+  },
+  "thw_5": {
+   "sdc": 385,
+   "hdv": 796
+  },
+  "recovery_3": {
+   "sdc": 137,
+   "hdv": 376
+  },
+  "recovery_5": {
+   "sdc": 114,
+   "hdv": 279
+  }
+ },
+ "thw_before": {
+  "all": {
+   "n_sdc": 332,
+   "n_hdv": 1220,
+   "mean": [
+    2.446,
+    2.472
+   ],
+   "median": [
+    1.977,
+    2.116
+   ],
+   "diff_mean": -0.025,
+   "diff_ci": [
+    -0.194,
+    0.133
+   ]
+  },
+  "regression": {
+   "coef": 0.158,
+   "ci": [
+    0.017,
+    0.3
+   ],
+   "n": 1552
+  },
+  "by_mining": {
+   "pair": {
+    "n_sdc": 200,
+    "n_hdv": 546,
+    "mean": [
+     2.283,
+     2.012
+    ],
+    "median": [
+     1.947,
+     1.745
+    ],
+    "diff_mean": 0.271,
+    "diff_ci": [
+     0.096,
+     0.451
+    ]
+   },
+   "one": {
+    "n_sdc": 76,
+    "n_hdv": 213,
+    "mean": [
+     2.633,
+     2.665
+    ],
+    "median": [
+     1.944,
+     2.35
+    ],
+    "diff_mean": -0.031,
+    "diff_ci": [
+     -0.412,
+     0.379
+    ]
+   },
+   "neither": {
+    "n_sdc": 56,
+    "n_hdv": 461,
+    "mean": [
+     2.775,
+     2.926
+    ],
+    "median": [
+     2.32,
+     2.573
+    ],
+    "diff_mean": -0.151,
+    "diff_ci": [
+     -0.54,
+     0.307
+    ]
+   }
+  }
+ },
+ "thw_0": {
+  "all": {
+   "n_sdc": 282,
+   "n_hdv": 823,
+   "mean": [
+    1.103,
+    1.253
+   ],
+   "median": [
+    0.742,
+    0.954
+   ],
+   "diff_mean": -0.151,
+   "diff_ci": [
+    -0.282,
+    -0.007
+   ]
+  },
+  "regression": {
+   "coef": 0.153,
+   "ci": [
+    0.085,
+    0.222
+   ],
+   "n": 1105
+  },
+  "by_mining": {
+   "pair": {
+    "n_sdc": 167,
+    "n_hdv": 325,
+    "mean": [
+     0.639,
+     0.704
+    ],
+    "median": [
+     0.525,
+     0.594
+    ],
+    "diff_mean": -0.066,
+    "diff_ci": [
+     -0.161,
+     0.065
+    ]
+   },
+   "one": {
+    "n_sdc": 52,
+    "n_hdv": 152,
+    "mean": [
+     1.681,
+     1.616
+    ],
+    "median": [
+     1.539,
+     1.318
+    ],
+    "diff_mean": 0.065,
+    "diff_ci": [
+     -0.245,
+     0.39
+    ]
+   },
+   "neither": {
+    "n_sdc": 63,
+    "n_hdv": 346,
+    "mean": [
+     1.855,
+     1.609
+    ],
+    "median": [
+     1.345,
+     1.452
+    ],
+    "diff_mean": 0.246,
+    "diff_ci": [
+     -0.081,
+     0.606
+    ]
+   }
+  }
+ },
+ "thw_1": {
+  "all": {
+   "n_sdc": 504,
+   "n_hdv": 1542,
+   "mean": [
+    1.234,
+    1.261
+   ],
+   "median": [
+    0.943,
+    0.957
+   ],
+   "diff_mean": -0.027,
+   "diff_ci": [
+    -0.127,
+    0.078
+   ]
+  },
+  "regression": {
+   "coef": 0.211,
+   "ci": [
+    0.15,
+    0.271
+   ],
+   "n": 2046
+  },
+  "by_mining": {
+   "pair": {
+    "n_sdc": 305,
+    "n_hdv": 648,
+    "mean": [
+     0.815,
+     0.751
+    ],
+    "median": [
+     0.74,
+     0.654
+    ],
+    "diff_mean": 0.064,
+    "diff_ci": [
+     0.015,
+     0.114
+    ]
+   },
+   "one": {
+    "n_sdc": 100,
+    "n_hdv": 281,
+    "mean": [
+     1.875,
+     1.644
+    ],
+    "median": [
+     1.539,
+     1.319
+    ],
+    "diff_mean": 0.231,
+    "diff_ci": [
+     -0.027,
+     0.504
+    ]
+   },
+   "neither": {
+    "n_sdc": 99,
+    "n_hdv": 613,
+    "mean": [
+     1.878,
+     1.625
+    ],
+    "median": [
+     1.467,
+     1.369
+    ],
+    "diff_mean": 0.253,
+    "diff_ci": [
+     -0.004,
+     0.571
+    ]
+   }
+  }
+ },
+ "thw_3": {
+  "all": {
+   "n_sdc": 461,
+   "n_hdv": 1110,
+   "mean": [
+    1.592,
+    1.333
+   ],
+   "median": [
+    1.341,
+    1.076
+   ],
+   "diff_mean": 0.26,
+   "diff_ci": [
+    0.162,
+    0.376
+   ]
+  },
+  "regression": {
+   "coef": 0.413,
+   "ci": [
+    0.338,
+    0.487
+   ],
+   "n": 1571
+  },
+  "by_mining": {
+   "pair": {
+    "n_sdc": 300,
+    "n_hdv": 594,
+    "mean": [
+     1.32,
+     0.981
+    ],
+    "median": [
+     1.192,
+     0.876
+    ],
+    "diff_mean": 0.338,
+    "diff_ci": [
+     0.265,
+     0.406
+    ]
+   },
+   "one": {
+    "n_sdc": 78,
+    "n_hdv": 193,
+    "mean": [
+     2.076,
+     1.793
+    ],
+    "median": [
+     1.742,
+     1.542
+    ],
+    "diff_mean": 0.283,
+    "diff_ci": [
+     0.014,
+     0.574
+    ]
+   },
+   "neither": {
+    "n_sdc": 83,
+    "n_hdv": 323,
+    "mean": [
+     2.123,
+     1.704
+    ],
+    "median": [
+     1.77,
+     1.561
+    ],
+    "diff_mean": 0.419,
+    "diff_ci": [
+     0.058,
+     0.81
+    ]
+   }
+  }
+ },
+ "thw_5": {
+  "all": {
+   "n_sdc": 385,
+   "n_hdv": 796,
+   "mean": [
+    1.875,
+    1.458
+   ],
+   "median": [
+    1.663,
+    1.203
+   ],
+   "diff_mean": 0.418,
+   "diff_ci": [
+    0.319,
+    0.522
+   ]
+  },
+  "regression": {
+   "coef": 0.515,
+   "ci": [
+    0.434,
+    0.596
+   ],
+   "n": 1181
+  },
+  "by_mining": {
+   "pair": {
+    "n_sdc": 262,
+    "n_hdv": 500,
+    "mean": [
+     1.699,
+     1.195
+    ],
+    "median": [
+     1.532,
+     1.048
+    ],
+    "diff_mean": 0.504,
+    "diff_ci": [
+     0.412,
+     0.599
+    ]
+   },
+   "one": {
+    "n_sdc": 57,
+    "n_hdv": 121,
+    "mean": [
+     2.366,
+     2.01
+    ],
+    "median": [
+     1.971,
+     1.566
+    ],
+    "diff_mean": 0.356,
+    "diff_ci": [
+     0.001,
+     0.717
+    ]
+   },
+   "neither": {
+    "n_sdc": 66,
+    "n_hdv": 175,
+    "mean": [
+     2.15,
+     1.826
+    ],
+    "median": [
+     2.071,
+     1.638
+    ],
+    "diff_mean": 0.325,
+    "diff_ci": [
+     0.097,
+     0.575
+    ]
+   }
+  }
+ },
+ "open_3": {
+  "all": {
+   "n_sdc": 227,
+   "n_hdv": 507,
+   "mean": [
+    0.648,
+    0.267
+   ],
+   "median": [
+    0.594,
+    0.223
+   ],
+   "diff_mean": 0.381,
+   "diff_ci": [
+    0.32,
+    0.448
+   ]
+  },
+  "regression": {
+   "coef": 0.303,
+   "ci": [
+    0.24,
+    0.367
+   ],
+   "n": 734
+  },
+  "by_mining": {
+   "pair": {
+    "n_sdc": 151,
+    "n_hdv": 272,
+    "mean": [
+     0.757,
+     0.318
+    ],
+    "median": [
+     0.66,
+     0.268
+    ],
+    "diff_mean": 0.44,
+    "diff_ci": [
+     0.37,
+     0.513
+    ]
+   },
+   "one": {
+    "n_sdc": 33,
+    "n_hdv": 88,
+    "mean": [
+     0.511,
+     0.163
+    ],
+    "median": [
+     0.456,
+     0.093
+    ],
+    "diff_mean": 0.348,
+    "diff_ci": [
+     0.143,
+     0.547
+    ]
+   },
+   "neither": {
+    "n_sdc": 43,
+    "n_hdv": 147,
+    "mean": [
+     0.369,
+     0.233
+    ],
+    "median": [
+     0.361,
+     0.155
+    ],
+    "diff_mean": 0.135,
+    "diff_ci": [
+     0.024,
+     0.245
+    ]
+   }
+  }
+ },
+ "recovery_3": {
+  "all": {
+   "n_sdc": 137,
+   "n_hdv": 376,
+   "mean": [
+    0.5,
+    0.202
+   ],
+   "median": [
+    0.422,
+    0.171
+   ],
+   "diff_mean": 0.298,
+   "diff_ci": [
+    0.234,
+    0.366
+   ]
+  },
+  "regression": {
+   "coef": 0.247,
+   "ci": [
+    0.181,
+    0.314
+   ],
+   "n": 513
+  },
+  "by_mining": {
+   "pair": {
+    "n_sdc": 92,
+    "n_hdv": 217,
+    "mean": [
+     0.542,
+     0.26
+    ],
+    "median": [
+     0.456,
+     0.21
+    ],
+    "diff_mean": 0.282,
+    "diff_ci": [
+     0.203,
+     0.365
+    ]
+   },
+   "one": {
+    "n_sdc": 22,
+    "n_hdv": 62,
+    "mean": [
+     0.511,
+     0.142
+    ],
+    "median": [
+     0.307,
+     0.091
+    ],
+    "diff_mean": 0.369,
+    "diff_ci": [
+     0.109,
+     0.655
+    ]
+   },
+   "neither": {
+    "n_sdc": 23,
+    "n_hdv": 97,
+    "mean": [
+     0.32,
+     0.112
+    ],
+    "median": [
+     0.264,
+     0.109
+    ],
+    "diff_mean": 0.209,
+    "diff_ci": [
+     0.097,
+     0.321
+    ]
+   }
+  }
+ },
+ "recovery_5": {
+  "all": {
+   "n_sdc": 114,
+   "n_hdv": 279,
+   "mean": [
+    0.741,
+    0.393
+   ],
+   "median": [
+    0.631,
+    0.343
+   ],
+   "diff_mean": 0.348,
+   "diff_ci": [
+    0.239,
+    0.461
+   ]
+  },
+  "regression": {
+   "coef": 0.304,
+   "ci": [
+    0.196,
+    0.411
+   ],
+   "n": 393
+  },
+  "by_mining": {
+   "pair": {
+    "n_sdc": 77,
+    "n_hdv": 185,
+    "mean": [
+     0.725,
+     0.471
+    ],
+    "median": [
+     0.656,
+     0.372
+    ],
+    "diff_mean": 0.254,
+    "diff_ci": [
+     0.154,
+     0.355
+    ]
+   },
+   "one": {
+    "n_sdc": 18,
+    "n_hdv": 39,
+    "mean": [
+     1.016,
+     0.281
+    ],
+    "median": [
+     0.631,
+     0.215
+    ],
+    "diff_mean": 0.735,
+    "diff_ci": [
+     0.271,
+     1.309
+    ]
+   },
+   "neither": {
+    "n_sdc": 19,
+    "n_hdv": 55,
+    "mean": [
+     0.544,
+     0.211
+    ],
+    "median": [
+     0.485,
+     0.223
+    ],
+    "diff_mean": 0.333,
+    "diff_ci": [
+     0.142,
+     0.554
+    ]
+   }
+  }
+ },
+ "provenance": {
+  "sample": "validation",
+  "commit": "97bf355ad1fc56c39ae474a3183e84fee61a2aa0",
+  "code_modified_since_commit": false,
+  "argv": [],
+  "deviation": null,
+  "manifest_sha256": "ab35f524f45740fc4782f56b30652db51b55382167849753eb445df805fe07a0",
+  "software": {
+   "python": "3.12.4",
+   "numpy": "2.1.1",
+   "pandas": "2.2.2",
+   "scipy": "1.17.1",
+   "statsmodels": "0.15.0",
+   "patsy": "1.0.3",
+   "pyarrow": "23.0.1"
+  },
+  "software_changed_since_freeze": [],
+  "tag": "prereg-v1-validation",
+  "sample_manifest_sha256": "7af99743f2d0a264abfb465514acf050cc60408c8fc3f94f4dcc067fe8cb52bd"
+ }
+}

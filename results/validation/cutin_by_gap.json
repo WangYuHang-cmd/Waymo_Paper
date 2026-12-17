@@ -1,0 +1,268 @@
+{
+ "note": "secondary replication on the validation split, frozen plan prereg-v1-validation; post hoc",
+ "rows": 1976527,
+ "all": {
+  "0-5 m": {
+   "sdc": [
+    233,
+    17.39
+   ],
+   "hdv": [
+    564,
+    2.85
+   ],
+   "within_segment": {
+    "odds_ratio": 3.915,
+    "log_odds_ratio": 1.364800160677359,
+    "ci": [
+     3.131,
+     4.704
+    ],
+    "strata_with_both": 6485,
+    "segments_with_both": 4766,
+    "cut_ins_in_those_strata": {
+     "sdc": 215,
+     "hdv": 302
+    }
+   }
+  },
+  "5-10 m": {
+   "sdc": [
+    157,
+    12.04
+   ],
+   "hdv": [
+    766,
+    4.22
+   ],
+   "within_segment": {
+    "odds_ratio": 2.455,
+    "log_odds_ratio": 0.8982279715949018,
+    "ci": [
+     1.995,
+     3.009
+    ],
+    "strata_with_both": 6123,
+    "segments_with_both": 4516,
+    "cut_ins_in_those_strata": {
+     "sdc": 150,
+     "hdv": 329
+    }
+   }
+  },
+  "10-20 m": {
+   "sdc": [
+    185,
+    8.65
+   ],
+   "hdv": [
+    1064,
+    4.5
+   ],
+   "within_segment": {
+    "odds_ratio": 1.818,
+    "log_odds_ratio": 0.597938135243684,
+    "ci": [
+     1.492,
+     2.192
+    ],
+    "strata_with_both": 7533,
+    "segments_with_both": 5292,
+    "cut_ins_in_those_strata": {
+     "sdc": 171,
+     "hdv": 450
+    }
+   }
+  },
+  "20-40 m": {
+   "sdc": [
+    148,
+    6.35
+   ],
+   "hdv": [
+    1133,
+    5.31
+   ],
+   "within_segment": {
+    "odds_ratio": 1.358,
+    "log_odds_ratio": 0.3057334143159174,
+    "ci": [
+     1.085,
+     1.661
+    ],
+    "strata_with_both": 7482,
+    "segments_with_both": 5346,
+    "cut_ins_in_those_strata": {
+     "sdc": 140,
+     "hdv": 393
+    }
+   }
+  },
+  ">40 m": {
+   "sdc": [
+    33,
+    3.58
+   ],
+   "hdv": [
+    250,
+    3.19
+   ],
+   "within_segment": {
+    "odds_ratio": 1.03,
+    "log_odds_ratio": 0.02939053585921903,
+    "ci": [
+     0.605,
+     1.791
+    ],
+    "strata_with_both": 3571,
+    "segments_with_both": 2941,
+    "cut_ins_in_those_strata": {
+     "sdc": 24,
+     "hdv": 54
+    }
+   }
+  }
+ },
+ "neither_mined": {
+  "0-5 m": {
+   "sdc": [
+    25,
+    3.33
+   ],
+   "hdv": [
+    204,
+    1.23
+   ],
+   "within_segment": {
+    "odds_ratio": 1.882,
+    "log_odds_ratio": 0.6322368421233305,
+    "ci": [
+     1.068,
+     3.054
+    ],
+    "strata_with_both": 3874,
+    "segments_with_both": 2965,
+    "cut_ins_in_those_strata": {
+     "sdc": 22,
+     "hdv": 66
+    }
+   }
+  },
+  "5-10 m": {
+   "sdc": [
+    36,
+    5.1
+   ],
+   "hdv": [
+    354,
+    2.36
+   ],
+   "within_segment": {
+    "odds_ratio": 2.571,
+    "log_odds_ratio": 0.9443835296164733,
+    "ci": [
+     1.526,
+     4.163
+    ],
+    "strata_with_both": 3462,
+    "segments_with_both": 2661,
+    "cut_ins_in_those_strata": {
+     "sdc": 32,
+     "hdv": 68
+    }
+   }
+  },
+  "10-20 m": {
+   "sdc": [
+    67,
+    5.97
+   ],
+   "hdv": [
+    668,
+    3.44
+   ],
+   "within_segment": {
+    "odds_ratio": 1.701,
+    "log_odds_ratio": 0.5314423363786785,
+    "ci": [
+     1.174,
+     2.357
+    ],
+    "strata_with_both": 4241,
+    "segments_with_both": 3087,
+    "cut_ins_in_those_strata": {
+     "sdc": 57,
+     "hdv": 154
+    }
+   }
+  },
+  "20-40 m": {
+   "sdc": [
+    79,
+    6.02
+   ],
+   "hdv": [
+    757,
+    4.42
+   ],
+   "within_segment": {
+    "odds_ratio": 1.64,
+    "log_odds_ratio": 0.494508682048549,
+    "ci": [
+     1.19,
+     2.23
+    ],
+    "strata_with_both": 4540,
+    "segments_with_both": 3378,
+    "cut_ins_in_those_strata": {
+     "sdc": 71,
+     "hdv": 180
+    }
+   }
+  },
+  ">40 m": {
+   "sdc": [
+    19,
+    3.07
+   ],
+   "hdv": [
+    157,
+    2.5
+   ],
+   "within_segment": {
+    "odds_ratio": 1.081,
+    "log_odds_ratio": 0.07748960845994206,
+    "ci": [
+     0.459,
+     2.39
+    ],
+    "strata_with_both": 2389,
+    "segments_with_both": 1986,
+    "cut_ins_in_those_strata": {
+     "sdc": 14,
+     "hdv": 26
+    }
+   }
+  }
+ },
+ "provenance": {
+  "sample": "validation",
+  "commit": "97bf355ad1fc56c39ae474a3183e84fee61a2aa0",
+  "code_modified_since_commit": false,
+  "argv": [],
+  "deviation": null,
+  "manifest_sha256": "ab35f524f45740fc4782f56b30652db51b55382167849753eb445df805fe07a0",
+  "software": {
+   "python": "3.12.4",
+   "numpy": "2.1.1",
+   "pandas": "2.2.2",
+   "scipy": "1.17.1",
+   "statsmodels": "0.15.0",
+   "patsy": "1.0.3",
+   "pyarrow": "23.0.1"
+  },
+  "software_changed_since_freeze": [],
+  "tag": "prereg-v1-validation",
+  "sample_manifest_sha256": "7af99743f2d0a264abfb465514acf050cc60408c8fc3f94f4dcc067fe8cb52bd"
+ }
+}

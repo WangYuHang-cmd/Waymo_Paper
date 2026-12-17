@@ -1,0 +1,539 @@
+{
+ "note": "secondary replication on the validation split, frozen plan prereg-v1-validation",
+ "provenance": {
+  "at_start": {
+   "sample": "validation",
+   "commit": "97bf355ad1fc56c39ae474a3183e84fee61a2aa0",
+   "code_modified_since_commit": false,
+   "argv": [],
+   "deviation": null,
+   "manifest_sha256": "ab35f524f45740fc4782f56b30652db51b55382167849753eb445df805fe07a0",
+   "software": {
+    "python": "3.12.4",
+    "numpy": "2.1.1",
+    "pandas": "2.2.2",
+    "scipy": "1.17.1",
+    "statsmodels": "0.15.0",
+    "patsy": "1.0.3",
+    "pyarrow": "23.0.1"
+   },
+   "software_changed_since_freeze": [],
+   "tag": "prereg-v1-validation",
+   "sample_manifest_sha256": "7af99743f2d0a264abfb465514acf050cc60408c8fc3f94f4dcc067fe8cb52bd"
+  },
+  "at_end": {
+   "sample": "validation",
+   "commit": "97bf355ad1fc56c39ae474a3183e84fee61a2aa0",
+   "code_modified_since_commit": false,
+   "argv": [],
+   "deviation": null,
+   "manifest_sha256": "ab35f524f45740fc4782f56b30652db51b55382167849753eb445df805fe07a0",
+   "software": {
+    "python": "3.12.4",
+    "numpy": "2.1.1",
+    "pandas": "2.2.2",
+    "scipy": "1.17.1",
+    "statsmodels": "0.15.0",
+    "patsy": "1.0.3",
+    "pyarrow": "23.0.1"
+   },
+   "software_changed_since_freeze": [],
+   "tag": "prereg-v1-validation",
+   "sample_manifest_sha256": "7af99743f2d0a264abfb465514acf050cc60408c8fc3f94f4dcc067fe8cb52bd"
+  }
+ },
+ "alpha": 0.05,
+ "boot": 2000,
+ "h1_sample": "neither_mined",
+ "hypotheses": {
+  "H1": {
+   "estimate": 0.5563166424587057,
+   "se": 0.09785586271893942,
+   "n_sdc": 196,
+   "n_hdv": 494,
+   "segments": 5921,
+   "percentile_ci_or": [
+    1.421,
+    2.11
+   ],
+   "p": 1.3076524355450856e-08,
+   "what": "B1 cut-in readiness, odds ratio",
+   "value": 1.7442,
+   "ci95": [
+    1.4398,
+    2.113
+   ],
+   "ci90": [
+    1.4849,
+    2.0489
+   ],
+   "bounds": [
+    0.8,
+    1.25
+   ],
+   "p_holm": 6.538262177725428e-08,
+   "decision": "difference",
+   "bullying_direction": true
+  },
+  "H2": {
+   "estimate": -0.16061738994295705,
+   "se": 0.06816119266637344,
+   "n_sdc": 121,
+   "n_hdv": 648,
+   "p": 0.018451318434296635,
+   "what": "B4 SDC gives way during the cut-in, m/s^2",
+   "value": -0.1606,
+   "ci95": [
+    -0.2942,
+    -0.027
+   ],
+   "ci90": [
+    -0.2727,
+    -0.0485
+   ],
+   "bounds": [
+    -0.1,
+    0.1
+   ],
+   "p_holm": 0.0614563618689212,
+   "decision": "inconclusive",
+   "bullying_direction": true
+  },
+  "H3": {
+   "estimate": -0.09492378235826426,
+   "se": 0.05676970797931624,
+   "n_sdc": 133,
+   "n_hdv": 740,
+   "p": 0.09450754401301688,
+   "what": "B4 SDC's hardest braking after the crossing, m/s^2",
+   "value": -0.0949,
+   "ci95": [
+    -0.2062,
+    0.0163
+   ],
+   "ci90": [
+    -0.1883,
+    -0.0015
+   ],
+   "bounds": [
+    -0.1,
+    0.1
+   ],
+   "p_holm": 0.18901508802603376,
+   "decision": "inconclusive",
+   "bullying_direction": true
+  },
+  "H4": {
+   "estimate": 0.12538372569394723,
+   "se": 0.05173276532069162,
+   "n_sdc": 43,
+   "n_hdv": 147,
+   "p": 0.0153640904672303,
+   "what": "B4 SDC drops back in the 3 s after the crossing, s",
+   "value": 0.1254,
+   "ci95": [
+    0.024,
+    0.2268
+   ],
+   "ci90": [
+    0.0403,
+    0.2105
+   ],
+   "bounds": [
+    -0.1,
+    0.1
+   ],
+   "p_holm": 0.0614563618689212,
+   "decision": "inconclusive",
+   "bullying_direction": true
+  },
+  "H5": {
+   "estimate": 0.14001934811049147,
+   "se": 0.11616304722800877,
+   "n_sdc": 36,
+   "n_hdv": 648,
+   "p": 0.2280608433357597,
+   "what": "B2 followers resist the SDC's lane change, m/s^2",
+   "value": 0.14,
+   "ci95": [
+    -0.0877,
+    0.3677
+   ],
+   "ci90": [
+    -0.0511,
+    0.3311
+   ],
+   "bounds": [
+    -0.1,
+    0.1
+   ],
+   "p_holm": 0.2280608433357597,
+   "decision": "inconclusive",
+   "bullying_direction": true
+  }
+ },
+ "secondary": {
+  "H1": {
+   "at_most_one_mined_like_with_like": {
+    "estimate": 0.5061488307996768,
+    "se": 0.08587541305980852,
+    "n_sdc": 280,
+    "n_hdv": 567,
+    "segments": 7369,
+    "percentile_ci_or": [
+     1.408,
+     1.965
+    ],
+    "value": 1.6589,
+    "ci95": [
+     1.4019,
+     1.963
+    ],
+    "p_uncorrected": 3.769798611713106e-09
+   },
+   "at_most_one_mined_pooled": {
+    "estimate": 0.5237934373659381,
+    "se": 0.0667991075390629,
+    "n_sdc": 405,
+    "n_hdv": 1066,
+    "segments": 8608,
+    "percentile_ci_or": [
+     1.474,
+     1.923
+    ],
+    "value": 1.6884,
+    "ci95": [
+     1.4812,
+     1.9246
+    ],
+    "p_uncorrected": 4.4582087900894455e-15
+   },
+   "cutter_within_30_m": {
+    "estimate": 0.6581193078729863,
+    "se": 0.13626659740048344,
+    "n_sdc": 117,
+    "n_hdv": 183,
+    "segments": 4459,
+    "percentile_ci_or": [
+     1.486,
+     2.509
+    ],
+    "value": 1.9312,
+    "ci95": [
+     1.4785,
+     2.5224
+    ],
+    "p_uncorrected": 1.3677659657105824e-06
+   },
+   "one_mined_only": {
+    "estimate": 0.3629349448224907,
+    "se": 0.18005428056757353,
+    "n_sdc": 84,
+    "n_hdv": 73,
+    "segments": 3012,
+    "percentile_ci_or": [
+     1.009,
+     2.048
+    ],
+    "value": 1.4375,
+    "ci95": [
+     1.0101,
+     2.0459
+    ],
+    "p_uncorrected": 0.04383162788651301
+   },
+   "all_rows_with_mined_pairs": {
+    "estimate": 0.7498932308426115,
+    "se": 0.0526835738620843,
+    "n_sdc": 700,
+    "n_hdv": 1528,
+    "segments": 8784,
+    "percentile_ci_or": [
+     1.915,
+     2.347
+    ],
+    "value": 2.1168,
+    "ci95": [
+     1.9091,
+     2.347
+    ],
+    "p_uncorrected": 5.64362989964261e-46
+   }
+  },
+  "H4_sdc_front_back_0_3_m": {
+   "estimate": 0.12122072429700284,
+   "se": 0.05374774328930596,
+   "n_sdc": 43,
+   "n_hdv": 147
+  }
+ },
+ "post_hoc": {
+  "overlap_D2": {
+   "note": "post hoc, deviation D2: segments of one drive that share instants (womdcut.drives)",
+   "split": "validation_seg",
+   "min_match_steps": 20,
+   "segments": {
+    "segments": 14600,
+    "sharing_instants": 943,
+    "sharing_with_other_subset": 0,
+    "independent": 14113,
+    "drives": 14113
+   },
+   "cluster_by_drive": {
+    "H1": {
+     "estimate": 0.5563166424587057,
+     "se": 0.09921003330960497,
+     "n_sdc": 196,
+     "n_hdv": 494,
+     "segments": 5921,
+     "clusters": 12055,
+     "percentile_ci_or": [
+      1.427,
+      2.123
+     ],
+     "p": 2.0531327106150624e-08,
+     "what": "B1 cut-in readiness, odds ratio",
+     "value": 1.7442,
+     "ci95": [
+      1.436,
+      2.1186
+     ],
+     "ci90": [
+      1.4816,
+      2.0534
+     ],
+     "bounds": [
+      0.8,
+      1.25
+     ],
+     "p_holm": 1.0265663553075312e-07,
+     "decision": "difference",
+     "bullying_direction": true
+    },
+    "H2": {
+     "estimate": -0.16061738994295705,
+     "se": 0.0725436376581567,
+     "n_sdc": 121,
+     "n_hdv": 648,
+     "p": 0.026823302085034063,
+     "what": "B4 SDC gives way during the cut-in, m/s^2",
+     "value": -0.1606,
+     "ci95": [
+      -0.3028,
+      -0.0184
+     ],
+     "ci90": [
+      -0.28,
+      -0.0413
+     ],
+     "bounds": [
+      -0.1,
+      0.1
+     ],
+     "p_holm": 0.0804699062551022,
+     "decision": "inconclusive",
+     "bullying_direction": true
+    },
+    "H3": {
+     "estimate": -0.09492378235826426,
+     "se": 0.058336631356713305,
+     "n_sdc": 133,
+     "n_hdv": 740,
+     "p": 0.10370039350915826,
+     "what": "B4 SDC's hardest braking after the crossing, m/s^2",
+     "value": -0.0949,
+     "ci95": [
+      -0.2093,
+      0.0194
+     ],
+     "ci90": [
+      -0.1909,
+      0.001
+     ],
+     "bounds": [
+      -0.1,
+      0.1
+     ],
+     "p_holm": 0.20740078701831652,
+     "decision": "inconclusive",
+     "bullying_direction": true
+    },
+    "H4": {
+     "estimate": 0.12538372569394723,
+     "se": 0.052234793965413556,
+     "n_sdc": 43,
+     "n_hdv": 147,
+     "p": 0.016377741979986524,
+     "what": "B4 SDC drops back in the 3 s after the crossing, s",
+     "value": 0.1254,
+     "ci95": [
+      0.023,
+      0.2278
+     ],
+     "ci90": [
+      0.0395,
+      0.2113
+     ],
+     "bounds": [
+      -0.1,
+      0.1
+     ],
+     "p_holm": 0.0655109679199461,
+     "decision": "inconclusive",
+     "bullying_direction": true
+    },
+    "H5": {
+     "estimate": 0.14001934811049147,
+     "se": 0.11630927134379257,
+     "n_sdc": 36,
+     "n_hdv": 648,
+     "p": 0.22864612498680925,
+     "what": "B2 followers resist the SDC's lane change, m/s^2",
+     "value": 0.14,
+     "ci95": [
+      -0.0879,
+      0.368
+     ],
+     "ci90": [
+      -0.0513,
+      0.3313
+     ],
+     "bounds": [
+      -0.1,
+      0.1
+     ],
+     "p_holm": 0.22864612498680925,
+     "decision": "inconclusive",
+     "bullying_direction": true
+    }
+   },
+   "independent_segments": {
+    "H1": {
+     "estimate": 0.5357617924349202,
+     "se": 0.10084419424582644,
+     "n_sdc": 182,
+     "n_hdv": 462,
+     "segments": 5664,
+     "percentile_ci_or": [
+      1.393,
+      2.093
+     ],
+     "p": 1.079725570393744e-07,
+     "what": "B1 cut-in readiness, odds ratio",
+     "value": 1.7087,
+     "ci95": [
+      1.4023,
+      2.0822
+     ],
+     "ci90": [
+      1.4476,
+      2.0171
+     ],
+     "bounds": [
+      0.8,
+      1.25
+     ],
+     "p_holm": 5.39862785196872e-07,
+     "decision": "difference",
+     "bullying_direction": true
+    },
+    "H2": {
+     "estimate": -0.1327156876654962,
+     "se": 0.06922577618872751,
+     "n_sdc": 114,
+     "n_hdv": 611,
+     "p": 0.05521981218854105,
+     "what": "B4 SDC gives way during the cut-in, m/s^2",
+     "value": -0.1327,
+     "ci95": [
+      -0.2684,
+      0.003
+     ],
+     "ci90": [
+      -0.2466,
+      -0.0188
+     ],
+     "bounds": [
+      -0.1,
+      0.1
+     ],
+     "p_holm": 0.1795867869787798,
+     "decision": "inconclusive",
+     "bullying_direction": true
+    },
+    "H3": {
+     "estimate": -0.0807685334802294,
+     "se": 0.05964972668274928,
+     "n_sdc": 124,
+     "n_hdv": 694,
+     "p": 0.17572138339352605,
+     "what": "B4 SDC's hardest braking after the crossing, m/s^2",
+     "value": -0.0808,
+     "ci95": [
+      -0.1977,
+      0.0361
+     ],
+     "ci90": [
+      -0.1789,
+      0.0174
+     ],
+     "bounds": [
+      -0.1,
+      0.1
+     ],
+     "p_holm": 0.3514427667870521,
+     "decision": "inconclusive",
+     "bullying_direction": true
+    },
+    "H4": {
+     "estimate": 0.1015331452229698,
+     "se": 0.050624292353945784,
+     "n_sdc": 41,
+     "n_hdv": 136,
+     "p": 0.04489669674469495,
+     "what": "B4 SDC drops back in the 3 s after the crossing, s",
+     "value": 0.1015,
+     "ci95": [
+      0.0023,
+      0.2008
+     ],
+     "ci90": [
+      0.0183,
+      0.1848
+     ],
+     "bounds": [
+      -0.1,
+      0.1
+     ],
+     "p_holm": 0.1795867869787798,
+     "decision": "inconclusive",
+     "bullying_direction": true
+    },
+    "H5": {
+     "estimate": 0.1377232812256954,
+     "se": 0.11997673656404399,
+     "n_sdc": 35,
+     "n_hdv": 611,
+     "p": 0.25100301632277966,
+     "what": "B2 followers resist the SDC's lane change, m/s^2",
+     "value": 0.1377,
+     "ci95": [
+      -0.0974,
+      0.3729
+     ],
+     "ci90": [
+      -0.0596,
+      0.3351
+     ],
+     "bounds": [
+      -0.1,
+      0.1
+     ],
+     "p_holm": 0.3514427667870521,
+     "decision": "inconclusive",
+     "bullying_direction": true
+    }
+   }
+  }
+ }
+}
