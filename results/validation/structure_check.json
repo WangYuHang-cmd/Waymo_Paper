@@ -1,0 +1,127 @@
+{
+ "shared_instants": {
+  "validation_distinct_fp_sdc": 2662979,
+  "training_20s_distinct_fp_sdc": 13632365,
+  "validation_values_found_in_training_20s": 0,
+  "training_distinct_fp_sdc": 4930235,
+  "validation_values_found_in_training": 0
+ },
+ "training_20s_overlap": {
+  "segments": 70541,
+  "pairs": 2620,
+  "segments_in_a_pair": 4992,
+  "pairs_by_subset": {
+   "confirm-confirm": 1884,
+   "confirm-dev": 672,
+   "dev-dev": 64
+  },
+  "overlap_steps_quantiles_0_25_50_75_100": [
+   8.0,
+   108.0,
+   158.0,
+   179.0,
+   190.0
+  ],
+  "drives_dev": {
+   "segments": 10746,
+   "sharing_instants": 760,
+   "sharing_with_other_subset": 648,
+   "independent": 10042,
+   "drives": 10682
+  },
+  "drives_confirm": {
+   "segments": 59795,
+   "sharing_instants": 4232,
+   "sharing_with_other_subset": 673,
+   "independent": 57315,
+   "drives": 57955
+  }
+ },
+ "objects_of_interest": {
+  "training_20s_segments": {
+   "by_n_listed": {
+    "0": 7,
+    "2": 70534
+   },
+   "repeating_an_id": 69
+  },
+  "validation_windows_by_role": {
+   "0": {
+    "by_n_listed": {
+     "0": 1
+    },
+    "repeating_an_id": 0
+   },
+   "1": {
+    "by_n_listed": {
+     "0": 14221
+    },
+    "repeating_an_id": 0
+   },
+   "2": {
+    "by_n_listed": {
+     "0": 412,
+     "2": 14600
+    },
+    "repeating_an_id": 27
+   },
+   "3": {
+    "by_n_listed": {
+     "0": 14863
+    },
+    "repeating_an_id": 0
+   }
+  },
+  "validation_seg": {
+   "by_n_listed": {
+    "1": 27,
+    "2": 14573
+   },
+   "repeating_an_id": 0
+  }
+ },
+ "provenance": {
+  "git_head": "9ca2f9d0c032027c0e288db4340cd820269283df",
+  "changed": [],
+  "sha256": {
+   "womdcut/__init__.py": "f58b986806236cc376d180487a8ef25341e844c803eb69b7335fb5fb326ba115",
+   "womdcut/download.py": "0a91e575cf764045cc70f6c5ee2e1fa4f8196cc15eecbd39b7a9f3467806baf4",
+   "womdcut/drives.py": "d3cbceabb52a6c2eae9ea6fe1f23ef98f6cc760805b42eeb66a14baaea407ae0",
+   "womdcut/events.py": "9f18c82108e02d20d63297a9feb85baff64dc20e1b4237a64568a5330a520b63",
+   "womdcut/following.py": "81a8e04ac0f1d58e64f3dc2ab27f3dda2dd9fb17d4fbc2ba049355dcbc40634c",
+   "womdcut/fphash.py": "6d5102119f4d0a22bf2eaeac0e1807a06793e5f101f3e0d06a8f1ed6dff0701a",
+   "womdcut/gaps.py": "c66f416d34d84fc255bc2311aa0ff21676579a5854d733b71bbead5a7d21c284",
+   "womdcut/ingest.py": "2de9f9bcff4958a9256fd095c2092990e24e461ba1a34acbfbec3dc501cc2ecc",
+   "womdcut/kinematics.py": "8886e199cd19670a26d10fcc1f69fce57bec6342503215c483b72d8f9ed3b538",
+   "womdcut/laneassoc.py": "71ac964428ca0c9d03811e43f95f847db65fc6e2fcf2ee05023801ae8091a20d",
+   "womdcut/lanechange.py": "15f046d57c8c73ef81e68c4930c20a4c658cae4d5708c735b8b1137e294ecb77",
+   "womdcut/lanegraph.py": "ccb462a4fcf76bd086b681103e7c3792dd37562db2fb6146c713492e9887f941",
+   "womdcut/manifest.py": "b3b6389ef546df74f101fa033f3ba52d91547be40728d9700e71004769596f3a",
+   "womdcut/opportunity.py": "e46571aab6a4371270195ef680cb0463541a23503460b7735274899f30a7c75d",
+   "womdcut/paths.py": "8c1449497b71befd302e3eaae36688c7e1fb9755177c0899bcd2628f8dfa62a7",
+   "womdcut/pilot.py": "88def827c5cbc9416c3ba675729b03f3537a282556657ae29f8deeaeff1098fe",
+   "womdcut/proto_io.py": "526590b5debdf628b1bb142656d641c0deff982b966d3a82ca8bae609eb79c74",
+   "womdcut/replica.py": "6da841f7ca97261834f6c10a07bc33a4c774b1b68dd6559e1255c3fcc03b0af6",
+   "womdcut/sample.py": "ab782561a458ed2ba68da5334a78c6692fe50be586e1e348c80e2b8d7db41c6a",
+   "womdcut/scenario.py": "cb6ac9f547b65c4a9f27b030fea6bd3bef4c1c0dc7ddeb58b5f6d7cad562bda7",
+   "womdcut/segments.py": "15e263da27e653acbb3c4cd60f2bd0c0fdca755bf50418095f9dab59314758ea",
+   "womdcut/splits.py": "71b1f4614df57ff50e6eba2708d653e0fe1f2d31fde0f4d98950cbb6e09fb46c",
+   "womdcut/stitch.py": "14e7e51d243b45eb771c7a0d3e252ac158bb178565b2c2c2b4df14402731ce45",
+   "womdcut/store.py": "6f0bd8aa69ae3634999701ef47fa4342b02a6910f51feb269b3bb2d27800e9bb",
+   "womdcut/synth.py": "6e8827b353526b1197fe9c2a6351627cf2de0186ac5c96c359ac5fd5ee22b33a",
+   "womdcut/tfrecord.py": "02f58f12bdfa31f17a5b86f75b5a6c753db8cb454dcaa621326c89280326b421",
+   "scripts/s20_events.py": "9ab57fbaaad355e70b58331c507c3325fe39f1e8d62fbc5e70d6ae201b8c33bc",
+   "scripts/s22_opportunity.py": "12255b7cfecfbb336731e43cb961dfad72b4c6406342fefb6cbed12195494330",
+   "scripts/s23_stitch_validation.py": "21fdd643b709a98556b04e9c3ef10cd517ce7d7f14513714225114dfe30029ac"
+  },
+  "software": {
+   "python": "3.12.4",
+   "numpy": "2.1.1",
+   "pandas": "2.2.2",
+   "scipy": "1.17.1",
+   "statsmodels": "0.15.0",
+   "patsy": "1.0.3",
+   "pyarrow": "23.0.1"
+  }
+ }
+}

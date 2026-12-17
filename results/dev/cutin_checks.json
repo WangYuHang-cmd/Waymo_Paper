@@ -196,7 +196,7 @@
  },
  "provenance": {
   "sample": "dev",
-  "commit": "e02135cce04cba55fed1e5677923200b612c76ee",
+  "commit": "9ca2f9d0c032027c0e288db4340cd820269283df",
   "code_modified_since_commit": false,
   "argv": [],
   "deviation": null,
@@ -210,6 +210,8 @@
    "patsy": "1.0.3",
    "pyarrow": "23.0.1"
   },
-  "software_changed_since_freeze": []
+  "software_changed_since_freeze": [],
+  "tag": null,
+  "sample_manifest_sha256": null
  }
 }

@@ -55,7 +55,7 @@ functions it calls are unchanged.
 from longer drives and that some segments of one drive overlap in time: the SDC's pose is bit-identical at the
 shared steps, while object ids, boxes and maps differ. In `training_20s`, 4,992 of 70,541 segments share at least
 2 s with another segment (2,620 pairs, median overlap 158 steps); 672 of the pairs join a development segment to a
-confirmation segment. A lane change in the shared time is measured twice, the two segments are not independent
+confirmation segment (`qc/validation_structure.py`, `results/validation/structure_check.json`). A lane change in the shared time is measured twice, the two segments are not independent
 clusters, and part of what the development subset showed reappears in the confirmation part. None of this was known
 when the plan was frozen.
 

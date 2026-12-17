@@ -3,8 +3,8 @@
  "provenance": {
   "at_start": {
    "sample": "dev",
-   "commit": "0bc5bf87bc21d0dee64e5372faadaaae96a7c74a",
-   "code_modified_since_commit": true,
+   "commit": "9ca2f9d0c032027c0e288db4340cd820269283df",
+   "code_modified_since_commit": false,
    "argv": [],
    "deviation": null,
    "manifest_sha256": "ab35f524f45740fc4782f56b30652db51b55382167849753eb445df805fe07a0",
@@ -17,12 +17,14 @@
     "patsy": "1.0.3",
     "pyarrow": "23.0.1"
    },
-   "software_changed_since_freeze": []
+   "software_changed_since_freeze": [],
+   "tag": null,
+   "sample_manifest_sha256": null
   },
   "at_end": {
    "sample": "dev",
-   "commit": "0bc5bf87bc21d0dee64e5372faadaaae96a7c74a",
-   "code_modified_since_commit": true,
+   "commit": "9ca2f9d0c032027c0e288db4340cd820269283df",
+   "code_modified_since_commit": false,
    "argv": [],
    "deviation": null,
    "manifest_sha256": "ab35f524f45740fc4782f56b30652db51b55382167849753eb445df805fe07a0",
@@ -35,7 +37,9 @@
     "patsy": "1.0.3",
     "pyarrow": "23.0.1"
    },
-   "software_changed_since_freeze": []
+   "software_changed_since_freeze": [],
+   "tag": null,
+   "sample_manifest_sha256": null
   }
  },
  "alpha": 0.05,

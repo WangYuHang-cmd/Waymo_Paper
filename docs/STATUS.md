@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-12-13
+Updated: 2026-12-17
 
 ## Stages
 
@@ -8,12 +8,12 @@ Updated: 2026-12-13
 |---|---|---|
 | 0 | Repository, environment, download tooling | done |
 | 1 | Pilot shards, TFRecord/proto parser, compact store, format checks | done: 182,967 scenarios in the store (`docs/PARSE_LAYER.md`, `docs/PILOT_REPORT.md`) |
-| 2 | Lane association, lane-change events, followers and gaps, event table | event table done for the 20 s segments (`docs/EVENTS.md`); opportunity table and review tool not started |
+| 2 | Lane association, lane-change events, followers and gaps, event table | event table and opportunity rows (full risk set) for the 20 s segments (`docs/EVENTS.md`); review tool not started |
 | 3 | Reproduction of the conference results (replica detector, reconciliation table) | done (`docs/REPLICATION.md`): not reproduced under the protocol; the readings that reproduce it do so through detector artefacts and scenario mining |
-| 4 | Freeze the analysis plan on a development subset | not started |
-| 5 | Core analyses: accepted gaps, opportunity-level hazard, follower response | not started |
+| 4 | Freeze the analysis plan on a development subset | done: `prereg/ANALYSIS_PLAN.md`, tag `prereg-v1` (2026-12-14) |
+| 5 | Core analyses: accepted gaps, opportunity-level hazard, follower response | confirmation run done (`docs/CONFIRMATION.md`): H1-H5 all differences in the bullying direction; deviations D1 (memory) and D2 (overlapping segments, post hoc) |
 | 6 | Learning-based models: transfer test, causal ML, structural and leader-follower models | not started |
-| 7 | Robustness, held-out replication, second dataset | not started |
+| 7 | Robustness, held-out replication, second dataset | validation replication being prepared (`prereg/VALIDATION_PLAN.md`, tag `prereg-v1-validation` before the run); second dataset not started |
 | 8 | Manuscript | not started |
 
 ## Environment (verified)
@@ -36,9 +36,10 @@ Updated: 2026-12-13
 - 2026-12-08: replication under the protocol committed beforehand (`docs/REPLICATION.md`). The pre-specified reading of the paper's detector gives +1.1 m instead of −1.99 m (6 of 7 criteria fail); 88% of 392 readings give a negative difference. Reconciled with the map-based lane changes, the readings that reproduce the published difference report mostly non-cut-ins in front of other vehicles and find real cut-ins in front of the SDC 2.5 times as often; among real cut-ins the difference is about −0.5 m.
 - 2026-12-13: readings of the paper's detector that keep ordinary lane changes (`docs/REPLICATION.md` 3.6): 91 of 288 reproduce the published pattern on the windows, with 2-4 times the published counts. On development segments most of the difference is made by the event sample (non-cut-ins in front of other vehicles, unequal detection, mined pairs with equal gaps); among cut-ins the selection did not touch the subset cannot exclude about -1.5 m, and cut-ins with exactly one mined participant show about -2 m. Numbers checked by an independent recomputation and an adversarial review.
 - 2026-12-13: journal direction set with the authors: human drivers and the SDC ("is the AV bullied?"), adding a tailgating analysis, without a correction framing for the conference version. Car-following episodes extracted for all 20 s segments with the standard criteria (`womdcut/following.py`). Development subset (`docs/TAILGATING.md`): drivers keep about 10-16% longer headways behind the SDC than behind other vehicles, in every stratum and variant; the overtake-and-cut-back pattern behind the SDC is concentrated in mined interactions.
+- 2026-12-14: analysis plan frozen (`prereg-v1`) after three independent reviews; confirmation run of H1-H5 (`docs/CONFIRMATION.md`).
+- 2026-12-17: WOMD segments of one drive can overlap in time (7.1% of `training_20s` segments share >= 2 s with another); post hoc deviation D2 shows the confirmed results unchanged. Validation windows linked and stitched into pseudo-segments (`womdcut/stitch.py`), validation guard and criterion script added.
 
 ## Next steps
 
-1. Opportunity-level cut-in analysis (given the same gap, do drivers cut in front of the SDC more often?) and the SDC's response as follower.
-2. Freeze `prereg/ANALYSIS_PLAN.md` (cut-ins by mining status, tailgating, opportunity hazard, follower response) with the authors.
-3. Run the frozen plan once on the confirmation subset (85%) and on the validation split.
+1. Freeze and run the replication on the validation split (`prereg/VALIDATION_PLAN.md`).
+2. The manuscript (T-ITS), from the confirmed results and the replication.
