@@ -32,3 +32,30 @@ statsmodels to 1e-14 relative (`tests/test_d1_equivalence.py`). On the confirmat
 with `WOMD_ALLOW_DEVIATION=D1` and write `results/confirm/cutin_hazard.D1.json`, `cutin_checks.D1.json` and
 `cutin_by_gap.D1.json`. The confirmatory family (`s50`) and `s43`, `s44`, `s48` ran with the frozen code.
 
+
+## D2
+
+2026-12-17. Post hoc analysis added; the frozen family is computed unchanged and stays the primary result.
+
+**What changed** (`womdcut/drives.py` new, `scripts/s50_confirmatory.py`): `s50` writes a block
+`post_hoc.overlap_D2` next to the frozen output. It repeats H1-H5 (a) with every interval clustered by drive
+instead of by segment (H1: the segment bootstrap draws drives, the strata stay within segment, so the estimate is
+unchanged; H2-H5: the cluster sandwich groups by drive) and (b) on the independent segments only: segments whose
+drive holds no segment of the other subset, one segment (the smallest uid) per drive. A drive is a connected
+component of segments that share at least 2 s of instants, found by the SDC-position fingerprint
+(`womdcut.segments.link_by_fingerprint`, 20 steps). The computation of the frozen family is not touched; the
+functions it calls are unchanged.
+
+**Why.** While preparing the validation replication (plan section 9) we found that WOMD's 20 s segments are cut
+from longer drives and that some segments of one drive overlap in time: the SDC's pose is bit-identical at the
+shared steps, while object ids, boxes and maps differ. In `training_20s`, 4,992 of 70,541 segments share at least
+2 s with another segment (2,620 pairs, median overlap 158 steps); 672 of the pairs join a development segment to a
+confirmation segment. A lane change in the shared time is measured twice, the two segments are not independent
+clusters, and part of what the development subset showed reappears in the confirmation part. None of this was known
+when the plan was frozen.
+
+**Results affected.** None of the frozen results. The block is written to `results/dev/confirmatory.json` (the
+development dry run) and, by the run with `WOMD_ALLOW_DEVIATION=D2`, to `results/confirm/confirmatory.D2.json`,
+whose family H1-H5 must equal `results/confirm/confirmatory.json` apart from the provenance. The code of D1
+(`s45`-`s47`) is part of the checkout of this run; `s50` reaches it only through `s46.mantel_haenszel` and
+`s45.load`, which give the frozen values (D1).

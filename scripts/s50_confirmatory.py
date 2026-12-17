@@ -25,6 +25,10 @@ Secondary, outside the family and uncorrected: the other H1 options of plan sect
 mined, compared within the same mining role; the same rows pooled across roles, a diagnostic of mining selection),
 H1 with the cutter within 30 m of the SDC, rows with exactly one participant mined, all rows including mined pairs;
 H4 with the SDC's front moved back by 0.3 m. Writes results/<sample>/confirmatory.json once (womdcut.sample).
+Post hoc (deviation D2, prereg/DEVIATIONS.md): some segments of one drive share instants (womdcut.drives); H1-H5
+again (a) with every interval clustered by drive instead of by segment and (b) on the independent segments only
+(none shares an instant with another kept segment or with a segment of the other subset). The family above is
+computed exactly as frozen.
 """
 from __future__ import annotations
 
@@ -38,7 +42,7 @@ import pandas as pd
 import statsmodels.formula.api as smf
 from scipy.stats import norm
 
-from womdcut import sample
+from womdcut import drives, sample
 
 _here = Path(__file__).resolve().parent
 
@@ -119,6 +123,63 @@ def ols(d: pd.DataFrame, group: str, col: str, thw0: str | None = None) -> dict:
             "n_hdv": int(len(x) - x["g"].sum())}
 
 
+def h1_rows() -> tuple[pd.DataFrame, tuple[str, ...]]:
+    """The rows and extra strata keys of H1 (H1_SAMPLE, cutter within NEAR of the SDC), as h1() selects them."""
+    d = s46.s45.load(lean=True)
+    d["mining_role"] = d["cutter_in_ooi"].astype(int) + 2 * d["follower_in_ooi"].astype(int)
+    return _rows(d[d["sdc_dist"] <= NEAR], H1_SAMPLE)
+
+
+def mh_clustered(rows: pd.DataFrame, keys: tuple[str, ...], cluster_of_uid: pd.Series) -> dict:
+    """_mh with the bootstrap drawing clusters of segments (cluster_of_uid: uid -> cluster id) instead of segments;
+    the strata stay within segment, so the estimate is unchanged (deviation D2). With one cluster per segment this
+    equals _mh draw for draw."""
+    seg = s46.mh_segments(rows, keys)
+    uids = pd.unique(rows["uid"]).astype(np.int64)      # the segment order of mh_segments: first appearance
+    code = pd.factorize(cluster_of_uid.reindex(uids).to_numpy())[0]
+    if (code < 0).any():
+        raise ValueError("a segment of the rows has no cluster")
+    n = int(code.max()) + 1 if code.size else 0
+    part = {**seg, "num": np.bincount(code, weights=seg["num"], minlength=n),
+            "den": np.bincount(code, weights=seg["den"], minlength=n)}
+    draws: list[float] = []
+    r = s46.mh_combine([part], BOOT, draws_out=draws)
+    lb = np.log(np.asarray(draws))
+    return {"estimate": r["log_odds_ratio"], "se": float(np.std(lb[np.isfinite(lb)], ddof=1)),
+            "n_sdc": r["cut_ins_in_those_strata"]["sdc"], "n_hdv": r["cut_ins_in_those_strata"]["hdv"],
+            "segments": r["segments_with_both"], "clusters": n, "percentile_ci_or": r["ci"]}
+
+
+def overlap(split: str, events_sets: dict[str, pd.DataFrame]) -> dict:
+    """Deviation D2 (post hoc): H1-H5 with intervals clustered by drive, and on the independent segments only."""
+    drv = drives.components(split)
+    in_sample = sample.keep(drv["dev"].to_numpy())
+    drive = drv.set_index("uid")["drive"]
+    independent = set(drv.loc[in_sample & drv["independent"].to_numpy(), "uid"].tolist())
+    hc_ev, hc_hw, hf_ev = events_sets["human_cutter"], events_sets["hc"], events_sets["human_follower"]
+    rows, keys = h1_rows()
+
+    def by_drive(d: pd.DataFrame) -> pd.DataFrame:     # ols clusters on the column uid only
+        return d.assign(uid=d["uid"].astype(np.int64).map(drive))
+
+    def indep(d: pd.DataFrame) -> pd.DataFrame:
+        return d[d["uid"].astype(np.int64).isin(independent)]
+
+    clustered = {"H1": mh_clustered(rows, keys, drive),
+                 "H2": ols(by_drive(hc_ev), "follower_is_sdc", "response"),
+                 "H3": ols(by_drive(hc_ev), "follower_is_sdc", "f_min_after"),
+                 "H4": ols(by_drive(hc_hw), "follower_is_sdc", "open_3", thw0="thw_0"),
+                 "H5": ols(by_drive(hf_ev), "cutter_is_sdc", "response")}
+    independent_res = {"H1": _mh(indep(rows), keys),
+                       "H2": ols(indep(hc_ev), "follower_is_sdc", "response"),
+                       "H3": ols(indep(hc_ev), "follower_is_sdc", "f_min_after"),
+                       "H4": ols(indep(hc_hw), "follower_is_sdc", "open_3", thw0="thw_0"),
+                       "H5": ols(indep(hf_ev), "cutter_is_sdc", "response")}
+    return {"note": "post hoc, deviation D2: segments of one drive that share instants (womdcut.drives)",
+            "split": split, "min_match_steps": drives.MIN_MATCH, "segments": drives.summary(drv, in_sample),
+            "cluster_by_drive": decide(clustered), "independent_segments": decide(independent_res)}
+
+
 def holm(p: list[float]) -> list[float]:
     order, out, running = np.argsort(p), [0.0] * len(p), 0.0
     for rank, i in enumerate(order):
@@ -162,9 +223,12 @@ def main() -> int:
            "H5": ols(human_follower, "cutter_is_sdc", "response")}
     secondary = {"H1": h1_secondary,
                  "H4_sdc_front_back_0_3_m": ols(hc, "follower_is_sdc", "open_3_front", thw0="thw_0_front")}
+    hypotheses = decide(res)
+    post_hoc = {"overlap_D2": overlap("training_20s", {"human_cutter": human_cutter, "hc": hc,
+                                                       "human_follower": human_follower})}
     provenance["at_end"] = sample.provenance()
     out = {"note": sample.describe(), "provenance": provenance, "alpha": ALPHA, "boot": BOOT, "h1_sample": H1_SAMPLE,
-           "hypotheses": decide(res), "secondary": secondary}
+           "hypotheses": hypotheses, "secondary": secondary, "post_hoc": post_hoc}
     with open(out_file, "w") as fh:
         json.dump(out, fh, indent=1)
     print(json.dumps(out, indent=1))
