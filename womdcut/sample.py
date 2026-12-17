@@ -14,7 +14,8 @@ A frozen sample (confirm, validation) is read only from code and inputs identica
 confirm, prereg/data_manifest_validation.json for validation):
   - the tag exists and contains the sample's manifest;
   - the running script is a file under `scripts/` of this checkout that is in the tag, run as the main program
-    without arguments (the scripts' defaults), not interactively (no `python -c`, stdin, `-i` or IPython);
+    without arguments (the scripts' defaults), not interactively and not through another program (no `python -c`,
+    `-m`, stdin, a wrapper that runs the script with runpy, `-i`, PYTHONINSPECT or IPython);
   - the sample's guard files (its manifest, womdcut/sample.py and womdcut/manifest.py) equal the tag's, and the
     input files match the manifest, always;
   - `scripts/`, `womdcut/` and the top-level *.py files equal the tag and hold no untracked files, unless the run
@@ -99,13 +100,24 @@ def deviation(s: str) -> str | None:
     return dev_id
 
 
+def _program() -> str:
+    """The file of the outermost frame of this thread: the program the interpreter was started with (`<string>` for
+    python -c, `<stdin>`, runpy for -m, or the file of a wrapper that runs a script through runpy)."""
+    top = sys._getframe()
+    while top.f_back is not None:
+        top = top.f_back
+    return top.f_code.co_filename
+
+
 def _script_problem(tag: str) -> str | None:
     script = sys.argv[0] if sys.argv else ""
-    if sys.flags.interactive or hasattr(builtins, "__IPYTHON__") or "IPython" in sys.modules:
-        return "an interactive session"
+    if sys.flags.interactive or sys.flags.inspect or hasattr(builtins, "__IPYTHON__") or "IPython" in sys.modules:
+        return "an interactive session (-i, PYTHONINSPECT or IPython)"
     if not script.endswith(".py"):
         return f"{script!r} is not a script file"
     path = Path(script).resolve()
+    if Path(_program()).resolve() != path:
+        return f"{script} was started from {_program()!r} (python -c, -m, stdin or a wrapper), not as the program"
     main = getattr(sys.modules.get("__main__"), "__file__", None)
     if main is None or Path(main).resolve() != path:
         return f"{script} is not the main program"

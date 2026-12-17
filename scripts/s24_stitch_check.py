@@ -31,7 +31,8 @@ objects_of_interest in r's object ids, so that the builders see the same mined p
                indices replaced by those of the paired tracks and the event number dropped (it follows the track order);
                rows paired by KEYS: rows on one side only, paired rows that differ, and by column the rows that differ
                and the largest absolute difference (numbers equal within FLOAT_TOL, NaN equal to NaN, the rest exactly)
-Writes --out (JSON: counts and largest differences, summed over the pseudo-segments of each variant). Reads development
+Writes --out (JSON: counts and largest differences, summed over the pseudo-segments of each variant, and the
+provenance of the code that ran, as in the report of s23). Reads development
 segments only; the linking of (b) reads the fingerprints of every segment and window (structure, no outcome). Lowest
 CPU and I/O priority.
 """
@@ -56,6 +57,9 @@ from womdcut.segments import link_by_fingerprint, window_from_segment
 _spec = importlib.util.spec_from_file_location("s22", Path(__file__).resolve().parent / "s22_opportunity.py")
 s22 = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(s22)
+_spec23 = importlib.util.spec_from_file_location("s23", Path(__file__).resolve().parent / "s23_stitch_validation.py")
+s23 = importlib.util.module_from_spec(_spec23)
+_spec23.loader.exec_module(s23)
 
 SPLIT = "training_20s"          # the segments
 WINDOWS = "training"            # the real windows of (b)
@@ -478,8 +482,10 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     ingest.lower_priority()
     t0 = time.perf_counter()
+    prov = s23.provenance()                      # the code that ran the check (as in s23's report)
     real = real_windows()                        # first: the linking needs the most memory
-    res = {"emulation": emulation(a.segments), "real_windows": real, "seconds": round(time.perf_counter() - t0)}
+    res = {"emulation": emulation(a.segments), "real_windows": real, "seconds": round(time.perf_counter() - t0),
+           "provenance": prov}
     paths.assert_not_in_repo(a.out)
     a.out.parent.mkdir(parents=True, exist_ok=True)
     with open(a.out, "w") as fh:

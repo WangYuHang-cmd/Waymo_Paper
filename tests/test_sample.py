@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import builtins
 import hashlib
+import os
 import subprocess
 import sys
+import types
 from pathlib import Path
 
 import numpy as np
@@ -60,6 +62,7 @@ def _repo(tmp: Path, untagged: tuple[str, ...] = (), tags: tuple[str, ...] = tup
 def _run_as(monkeypatch, script: Path, *args: str) -> None:
     monkeypatch.setattr(sys, "argv", [str(script), *args])
     monkeypatch.setattr(sys.modules["__main__"], "__file__", str(script), raising=False)
+    monkeypatch.setattr(sample, "_program", lambda: str(script))
 
 
 def _point_at(monkeypatch, repo: Path, s: str) -> None:
@@ -140,6 +143,8 @@ def test_guard_passes_frozen_code_and_inputs(frozen, s) -> None:
     ("python_c", "not a script file"),
     ("not_main", "not the main program"),
     ("interactive", "interactive"),
+    ("inspect", "interactive"),
+    ("wrapper", "was started from"),
     ("tagged_file_outside_scripts", "not a script of"),
     ("arguments", "arguments"),
     ("needless_deviation", "unset it"),
@@ -163,6 +168,11 @@ def test_guard_refuses(frozen, s, monkeypatch, change, match) -> None:
         monkeypatch.setattr(sys.modules["__main__"], "__file__", str(frozen / "scripts" / "other.py"), raising=False)
     elif change == "interactive":
         monkeypatch.setattr(builtins, "__IPYTHON__", True, raising=False)
+    elif change == "inspect":                                 # PYTHONINSPECT=1: a prompt after the script
+        real = {k: getattr(sys.flags, k) for k in dir(sys.flags) if not k.startswith("_") and not callable(getattr(sys.flags, k))}
+        monkeypatch.setattr(sys, "flags", types.SimpleNamespace(**{**real, "interactive": 0, "inspect": 1}))
+    elif change == "wrapper":                                 # python -c / -m / a wrapper running it with runpy
+        monkeypatch.setattr(sample, "_program", lambda: "<string>")
     elif change == "tagged_file_outside_scripts":
         _run_as(monkeypatch, frozen / "womdcut" / "b.py")
     elif change == "arguments":
@@ -284,3 +294,20 @@ def test_development_results_may_be_rewritten(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(paths, "RESULTS", tmp_path / "results")
     sample.output_file("x.json").write_text("{}")
     assert sample.output_file("x.json").exists()
+
+
+def test_program_is_the_file_the_interpreter_was_started_with(tmp_path) -> None:
+    """The outermost frame names the program: the script itself, never a wrapper that runs it with runpy."""
+    root = Path(sample.__file__).resolve().parents[1]
+    env = {**os.environ, "PYTHONPATH": str(root)}
+    script = tmp_path / "s.py"
+    script.write_text("from womdcut import sample\nprint(sample._program())\n")
+    wrapper = tmp_path / "w.py"
+    wrapper.write_text(f"import runpy\nrunpy.run_path({str(script)!r}, run_name='__main__')\n")
+
+    def run(*args: str) -> str:
+        return subprocess.run([sys.executable, *args], capture_output=True, text=True, env=env, check=True).stdout.strip()
+
+    assert Path(run(str(script))).resolve() == script.resolve()
+    assert Path(run(str(wrapper))).resolve() == wrapper.resolve()
+    assert run("-c", f"import runpy; runpy.run_path({str(script)!r}, run_name='__main__')") == "<string>"
