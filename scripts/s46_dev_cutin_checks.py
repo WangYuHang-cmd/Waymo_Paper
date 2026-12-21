@@ -24,6 +24,13 @@ Selection. Segments were mined for interactions and differ in place and traffic.
 The logistic fits (near, gradient) use s45.thin(); rates and Mantel-Haenszel use every row.
 Deviation D1 (prereg/DEVIATIONS.md, memory only): part by part, with per-segment Mantel-Haenszel sums combined
 (mh_segments, mh_combine) and the blockwise logistic fits of s45.logit_cluster.
+Post hoc (deviation D3 on the confirmation part, V1 on the validation split), on the rows of H1 (cutter within 60 m of
+the SDC, neither participant mined):
+  post_hoc_h1_extra_strata   H1's odds ratio with extra strata inside its own: bands of the cutter's distance from the
+                             SDC, of the room ahead of it in the target lane, of its headway to its own leader, and
+                             their combinations (EXTRA_STRATA; as_H1 repeats H1 with the procedure of s50);
+  post_hoc_h1_balance        exposure, crude onset rate, and the covariates of the rows by follower kind with
+                             standardized differences.
 Writes results/dev/cutin_checks.json (aggregates only).
 """
 from __future__ import annotations
@@ -51,6 +58,18 @@ TERMS = ["lag_gap", "lead_gap_f", "has_lead", "v_c", "own_thw_f", "has_own", "la
 GRADIENT_FIT = ["uid", "y", "weight", "band", *TERMS]
 NEAR_FIT = ["uid", "y", "sdc", "weight", "mining", "sdc_dist", "leader_b_is_sdc", *TERMS]
 IDENTITY = ["y", "sdc", "sdc_dist", "ev_lag_is_f"]
+
+# Post hoc (deviations D3 on the confirmation part, V1 on the validation split): H1 also within bands of three
+# quantities its strata leave out. Band 0 of the last two: no such leader within 100 m.
+DIST_BANDS = (15.0, 30.0, 45.0)      # m, the cutter's distance from the SDC (rows within NEAR of it)
+LEAD_BANDS = (10.0, 20.0, 40.0)      # m, bumper gap from the cutter to the leader L in the target lane (room ahead)
+OWN_BANDS = (1.0, 2.0, 4.0)          # s, the cutter's time headway to the leader in its own lane
+NEAR = 60.0                          # m, as H1
+EXTRA_STRATA = {"as_H1": (), "sdc_distance": ("db",), "room_ahead": ("lb",), "own_headway": ("hb",),
+                "sdc_distance_and_room_ahead": ("db", "lb"), "all_three": ("db", "lb", "hb")}
+EXTRA_BOOT = 2000                    # draws, as H1 in s50
+BALANCE = ("lag_gap", "lead_gap", "has_lead", "v_c", "v_f", "closing_lag", "own_thw_f", "has_own", "sdc_dist", "freeway",
+           "junction", "left")       # lead_gap over rows with a leader, own_thw_f over rows with an own leader
 
 
 def near(d: pd.DataFrame) -> dict:
@@ -167,6 +186,78 @@ def mantel_haenszel(d: pd.DataFrame, n_boot: int, seed: int = 20261213, draws_ou
     return mh_combine([mh_segments(d, keys)], n_boot, seed, draws_out)
 
 
+def bands(d: pd.DataFrame) -> pd.DataFrame:
+    """d with the band columns of EXTRA_STRATA: db (distance to the SDC), lb (room ahead in the target lane, 0 without a
+    leader), hb (headway to the leader in the own lane, 0 without one)."""
+    lead = np.where(d["has_lead"] == 1, 1 + np.digitize(d["lead_gap"].fillna(0.0), LEAD_BANDS), 0)
+    own = np.where(d["has_own"] == 1, 1 + np.digitize(d["own_thw_f"], OWN_BANDS), 0)
+    return d.assign(db=np.digitize(d["sdc_dist"], DIST_BANDS), lb=lead, hb=own)
+
+
+def extra_strata(parts: dict[str, list[dict]]) -> dict:
+    """H1's odds ratio within its strata and the extra bands (Mantel-Haenszel, segment bootstrap with EXTRA_BOOT draws):
+    log odds ratio, its bootstrap standard error, the odds ratio with a normal 95% interval (as ci95 of s50) and the
+    percentile interval, and the cut-ins in the strata that hold both kinds of rows."""
+    out = {}
+    for name, ps in parts.items():
+        draws: list[float] = []
+        r = mh_combine(ps, EXTRA_BOOT, draws_out=draws)
+        lb = np.log(np.asarray(draws))
+        est, se = r["log_odds_ratio"], float(np.std(lb[np.isfinite(lb)], ddof=1))
+        out[name] = {"extra_keys": list(EXTRA_STRATA[name]), "log_odds_ratio": est, "se": se,
+                     "odds_ratio": round(math.exp(est), 4),
+                     "ci95": [round(math.exp(est - 1.96 * se), 4), round(math.exp(est + 1.96 * se), 4)],
+                     "percentile_ci": r["ci"], "strata_with_both": r["strata_with_both"],
+                     "segments_with_both": r["segments_with_both"], "cut_ins_in_those_strata": r["cut_ins_in_those_strata"]}
+    return out
+
+
+def balance_sums(acc: dict, d: pd.DataFrame) -> None:
+    """Add the rows of d (H1 rows) to the running count, sum and sum of squares of each BALANCE column by follower kind."""
+    for g, name in ((1, "sdc"), (0, "hdv")):
+        x = d[d["sdc"] == g]
+        a = acc.setdefault(name, {"rows": 0, "cut_ins": 0, "n": np.zeros(len(BALANCE)), "s": np.zeros(len(BALANCE)),
+                                  "ss": np.zeros(len(BALANCE))})
+        a["rows"] += len(x)
+        a["cut_ins"] += int(x["y"].sum())
+        m = x[list(BALANCE)].to_numpy(float).copy()
+        m[x["has_lead"].to_numpy() == 0, BALANCE.index("lead_gap")] = np.nan
+        m[x["has_own"].to_numpy() == 0, BALANCE.index("own_thw_f")] = np.nan
+        ok = np.isfinite(m)
+        m = np.where(ok, m, 0.0)
+        a["n"] += ok.sum(axis=0)
+        a["s"] += m.sum(axis=0)
+        a["ss"] += (m * m).sum(axis=0)
+
+
+def _finite(v: float, digits: int = 3) -> float | None:
+    """v rounded, or None where it is not finite (an empty or constant column)."""
+    return round(float(v), digits) if np.isfinite(v) else None
+
+
+def balance_from(acc: dict) -> dict:
+    """The covariates of H1's rows by follower kind: means, standard deviations and the standardized difference
+    (SDC - human over the root mean variance), with the exposure (0.5 s per row) and the crude onset rate."""
+    out: dict = {}
+    stats = {}
+    for name, a in acc.items():
+        with np.errstate(invalid="ignore", divide="ignore"):
+            mean = a["s"] / a["n"]
+            var = a["ss"] / a["n"] - mean ** 2
+        stats[name] = (mean, var)
+        hours = a["rows"] * 0.5 / 3600
+        out[name] = {"rows": a["rows"], "opportunity_hours": round(hours, 2), "cut_ins": a["cut_ins"],
+                     "per_1000_s": round(1000 * a["cut_ins"] / (0.5 * a["rows"]), 3) if a["rows"] else None,
+                     "mean": {c: _finite(v) for c, v in zip(BALANCE, mean, strict=True)},
+                     "sd": {c: _finite(np.sqrt(np.maximum(v, 0.0))) for c, v in zip(BALANCE, var, strict=True)}}
+    if {"sdc", "hdv"} <= set(stats):
+        (m1, v1), (m0, v0) = stats["sdc"], stats["hdv"]
+        with np.errstate(invalid="ignore", divide="ignore"):
+            smd = (m1 - m0) / np.sqrt((v1 + v0) / 2)
+        out["standardized_difference"] = {c: _finite(v) for c, v in zip(BALANCE, smd, strict=True)}
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--boot", type=int, default=1000)
@@ -174,6 +265,8 @@ def main(argv: list[str] | None = None) -> int:
     out_file = sample.output_file("cutin_checks.json")      # refuses before any work if a confirmation result exists
     beyond, grad, cut, thinned, grad_thin = 0, {}, [], [], []
     mh: dict = {"all": [], "near_60": [], "neither_mined": [], "near_60_neither_mined": []}
+    extra: dict = {name: [] for name in EXTRA_STRATA}
+    balance: dict = {}
     for d in s45.parts():                                     # part by part (deviation D1: memory)
         n60 = d[d["sdc_dist"] <= 60]
         beyond += int(((d["sdc"] == 1) & ~(d["sdc_dist"] <= 60)).sum())
@@ -184,11 +277,17 @@ def main(argv: list[str] | None = None) -> int:
         mh["near_60"].append(mh_segments(n60))
         mh["neither_mined"].append(mh_segments(d[d["mining"] == "neither"]))
         mh["near_60_neither_mined"].append(mh_segments(n60[n60["mining"] == "neither"]))
+        h1 = n60[n60["mining"] == "neither"]                      # the rows of H1; post hoc blocks below
+        balance_sums(balance, h1)
+        h1 = bands(h1)
+        for name, keys in EXTRA_STRATA.items():
+            extra[name].append(mh_segments(h1, keys))
     res = {"note": sample.describe() + "; post hoc checks of s45", "sdc_rows_beyond_60_m": beyond,
            "identity": identity(pd.concat(cut, ignore_index=True)),
            "gradient": gradient_from(grad, pd.concat(grad_thin, ignore_index=True)),
            "near": near(pd.concat(thinned, ignore_index=True)),
-           "within_segment": {k: mh_combine(v, a.boot) for k, v in mh.items()}}
+           "within_segment": {k: mh_combine(v, a.boot) for k, v in mh.items()},
+           "post_hoc_h1_extra_strata": extra_strata(extra), "post_hoc_h1_balance": balance_from(balance)}
     with open(out_file, "w") as fh:
         json.dump(sample.stamp(res), fh, indent=1)
     print(json.dumps(res, indent=1))

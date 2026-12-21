@@ -15,6 +15,13 @@ crossing t_x:
 Group contrasts (segment-clustered bootstrap) for all events and by mining status, and a regression with gap and
 speed at onset (splines), closing speed, duration and mining; for open_3 and the recovery shares also thw_0
 (spline). Writes results/dev/headway_recovery.json (aggregates only).
+Post hoc (deviation D3 on the confirmation part, V1 on the validation split), `post_hoc_curves`: event-time curves
+around the crossing t_x for the events with neither participant mined, by group, on balanced sets (events with every
+point of the curve), with segment-bootstrap intervals of the group means and of their difference:
+  B4_follower_acceleration   F's longitudinal acceleration (rate of change of its smoothed speed, so defined at a
+                             standstill) at t_x + h, h = -4 ... 5 s; F = SDC vs human, C human;
+  B4_headway                 F's time headway to C at t_x + h, h = 0 ... 3 s (C F's leader throughout);
+  B2_follower_acceleration   as the first, F human, C = SDC vs human.
 """
 from __future__ import annotations
 
@@ -41,6 +48,24 @@ H = (0, 1, 3, 5)          # s after the crossing
 MIN_V = 5.0               # m/s, follower speed for a time headway
 MIN_LOSS = 0.3            # s, headway lost to the cut-in for a recovery share
 SDC_FRONT = 0.3           # m, sensitivity: the SDC's box may reach up to 0.3 m beyond its real front
+ACC_H = tuple(round(-4.0 + 0.5 * i, 1) for i in range(19))      # s after the crossing, acceleration curves (post hoc)
+THW_H = tuple(round(0.5 * i, 1) for i in range(7))              # s after the crossing, headway curve (post hoc)
+CURVE_BOOT = 2000
+
+
+def rate_of_change(t: np.ndarray, v: np.ndarray, u: int) -> np.ndarray:
+    """dv/dt over the contiguous run of finite values that holds step u (one-sided at its ends), NaN elsewhere."""
+    ok, out = np.isfinite(v), np.full(v.shape, np.nan)
+    if not ok[u]:
+        return out
+    lo, hi = u, u
+    while lo > 0 and ok[lo - 1]:
+        lo -= 1
+    while hi + 1 < v.size and ok[hi + 1]:
+        hi += 1
+    if hi > lo:
+        out[lo:hi + 1] = np.gradient(v[lo:hi + 1], t[lo:hi + 1])
+    return out
 
 
 def _step(t: np.ndarray, time: float) -> int:
@@ -78,6 +103,12 @@ def measure(ev: pd.DataFrame) -> pd.DataFrame:
             off = SDC_FRONT if bool(r.lag_is_sdc) else 0.0
             for h in (0, 3):
                 out[f"thw_{h}_front"] = _thw(fol, f, u_x + int(round(10 * h)), leader=c, not_leader=-2, offset=off)
+            for h in THW_H:
+                out[f"thwc_{h}"] = _thw(fol, f, u_x + int(round(10 * h)), leader=c, not_leader=-2)
+            if s44.covered(t, k.speed[f], r.t_x + ACC_H[0], r.t_x + ACC_H[-1]):
+                rate = rate_of_change(t, k.speed[f], u_x)
+                for h in ACC_H:
+                    out[f"acc_{h}"] = float(np.interp(r.t_x + h, t, rate))
             rows.append(out)
     d = ev.join(pd.DataFrame(rows).set_index("row"))
     d["open_3"] = d["thw_3"] - d["thw_0"]
@@ -86,6 +117,42 @@ def measure(ev: pd.DataFrame) -> pd.DataFrame:
     for h in (3, 5):
         d[f"recovery_{h}"] = np.where(loss >= MIN_LOSS, (d[f"thw_{h}"] - d["thw_0"]) / loss, np.nan)
     return d
+
+
+def curve(d: pd.DataFrame, group: str, cols: list[str], n_boot: int = CURVE_BOOT, seed: int = 20261221) -> dict:
+    """Means of the columns `cols` (the points of an event-time curve) by group over the events with every point, and
+    the difference (True - False), each with a 95% percentile interval from a segment bootstrap (multinomial draws)."""
+    x = d[np.isfinite(d[cols].to_numpy(float)).all(axis=1)]
+    g, y = x[group].to_numpy(bool), x[cols].to_numpy(float)
+    out: dict = {"n_sdc": int(g.sum()), "n_hdv": int((~g).sum()), "segments": int(x["uid"].nunique())}
+    if min(out["n_sdc"], out["n_hdv"]) < 15:
+        return out
+    code, uids = pd.factorize(x["uid"])
+    w = np.random.default_rng(seed).multinomial(len(uids), np.full(len(uids), 1.0 / len(uids)), size=n_boot)
+    draws, means = {}, {}
+    for name, m in (("sdc", g), ("hdv", ~g)):
+        sums = np.zeros((len(uids), len(cols)))
+        np.add.at(sums, code[m], y[m])
+        with np.errstate(invalid="ignore", divide="ignore"):
+            draws[name] = (w @ sums) / (w @ np.bincount(code[m], minlength=len(uids)))[:, None]
+        means[name] = y[m].mean(axis=0)
+    draws["difference"], means["difference"] = draws["sdc"] - draws["hdv"], means["sdc"] - means["hdv"]
+    for name in ("sdc", "hdv", "difference"):
+        lo, hi = np.nanpercentile(draws[name], [2.5, 97.5], axis=0)
+        out[name] = {"mean": [round(float(v), 4) for v in means[name]],
+                     "ci": [[round(float(a), 4), round(float(b), 4)] for a, b in zip(lo, hi, strict=True)]}
+    return out
+
+
+def curves(ev: pd.DataFrame, human_cutter: pd.DataFrame) -> dict:
+    """The post hoc curves of the module docstring. `human_cutter`: the measured events of main() (C human)."""
+    acc, thw = [f"acc_{h}" for h in ACC_H], [f"thwc_{h}" for h in THW_H]
+    b4 = human_cutter[human_cutter["mining"] == "neither"]
+    b2 = measure(ev[~ev["lag_is_sdc"] & (ev["mining"] == "neither")])
+    return {"h_acceleration": list(ACC_H), "h_headway": list(THW_H),
+            "B4_follower_acceleration": curve(b4, "follower_is_sdc", acc),
+            "B4_headway": curve(b4, "follower_is_sdc", thw),
+            "B2_follower_acceleration": curve(b2, "is_sdc", acc)}
 
 
 def regression(d: pd.DataFrame, group: str, col: str, with_thw0: bool) -> dict:
@@ -117,6 +184,7 @@ def main(argv: list[str] | None = None) -> int:
                     "regression": regression(d, "follower_is_sdc", col, with_thw0),
                     "by_mining": {m: s44.contrast(d[d["mining"] == m], "follower_is_sdc", col, a.boot)
                                   for m in ("pair", "one", "neither")}}
+    res["post_hoc_curves"] = curves(ev, d)
     with open(out_file, "w") as fh:
         json.dump(sample.stamp(res), fh, indent=1)
     print(json.dumps(res, indent=1))

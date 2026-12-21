@@ -59,3 +59,32 @@ development dry run) and, by the run with `WOMD_ALLOW_DEVIATION=D2`, to `results
 whose family H1-H5 must equal `results/confirm/confirmatory.json` apart from the provenance. The code of D1
 (`s45`-`s47`) is part of the checkout of this run; `s50` reaches it only through `s46.mantel_haenszel` and
 `s45.load`, which give the frozen values (D1).
+
+## D3
+
+2026-12-21. Post hoc and descriptive; decided after the confirmation and validation results were known. The
+confirmatory family and every block written before are computed unchanged.
+
+**What changed** (`scripts/s46_dev_cutin_checks.py`, `scripts/s48_dev_headway_recovery.py`):
+- `s46` adds, on the rows of H1 (cutter within 60 m of the SDC, neither participant mined):
+  `post_hoc_h1_extra_strata`, H1's Mantel-Haenszel odds ratio with extra strata inside its own (bands of the
+  cutter's distance from the SDC: 0-15, 15-30, 30-45, 45-60 m; of the room ahead of the cutter in the target lane: no
+  leader within 100 m, under 10, 10-20, 20-40, 40 m or more; of the cutter's headway to the leader in its own lane:
+  none within 100 m, under 1, 1-2, 2-4, 4 s or more; distance with room ahead; all three), with the bootstrap of `s50`
+  (2,000 segment draws, normal interval; `as_H1` repeats H1); and `post_hoc_h1_balance`, the exposure, the crude onset
+  rate and the covariates of those rows by follower kind with standardized differences.
+- `s48` adds `post_hoc_curves`: event-time means with segment-bootstrap intervals for the events with neither
+  participant mined and every point of the curve: the follower's longitudinal acceleration (rate of change of its
+  smoothed speed) from 4 s before to 5 s after the crossing, SDC vs human follower of a human cutter and human
+  follower of an SDC vs a human cutter; and the follower's headway to the cutter from 0 to 3 s after the crossing.
+
+**Why.** Questions reviewers of the manuscript will ask. (1) H1 compares followers at the same lag gap and cutter
+speed, not at the same room ahead of the follower, and a published explanation of automated vehicles being cut in on
+more often is the larger space they leave (Chu et al., 2026). Within 30 m of the SDC the covariate-adjusted logistic
+model gives a smaller odds ratio (1.26) than the within-segment estimate (1.68); distance and room ahead are therefore
+checked inside H1's own design. (2) The figures of the response need its time course.
+
+**Results affected.** None of the earlier results. Confirmation part: run from the branch `confirm-deviations` (the D2
+commit plus these changes, so that the guard files equal `prereg-v1`) with `WOMD_ALLOW_DEVIATION=D3`, writing
+`results/confirm/cutin_checks.D3.json` and `headway_recovery.D3.json`. The blocks that existed before must equal the
+earlier files.
