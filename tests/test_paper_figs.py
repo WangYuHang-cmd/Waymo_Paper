@@ -1,0 +1,115 @@
+"""figs/: the numbers, tables and figures of the manuscript say what the committed results say."""
+from __future__ import annotations
+
+import csv
+import importlib
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "figs"))
+pn = importlib.import_module("paper_numbers")
+tables = importlib.import_module("make_tables")
+figures = importlib.import_module("make_figures")
+MACRO = re.compile(r"\\expandafter\\def\\csname nv@([A-Za-z0-9.]+)\\endcsname\{(.*)\}")
+
+
+@pytest.fixture(scope="module")
+def numbers() -> pn.Numbers:
+    return pn.build()
+
+
+def _resolve(source: str):
+    """The value a source points to: a JSON pointer, or row and column of a csv file."""
+    file, _, pointer = source.partition("#")
+    path = [p.replace("~1", "/").replace("~0", "~") for p in pointer.split("/")[1:]]
+    with open(ROOT / file, newline="") as fh:
+        value = list(csv.DictReader(fh)) if file.endswith(".csv") else json.load(fh)
+    for p in path:
+        value = value[int(p)] if isinstance(value, list) else value[p]
+    return value
+
+
+def test_check_passes_on_the_committed_results_and_fails_on_a_stale_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert pn.main(["--check"]) == 0
+    entries = json.loads(pn.NUMBERS.read_text())
+    entries["H1.conf.or"]["value"] = 1.5
+    (tmp_path / "numbers.json").write_text(json.dumps(entries))
+    monkeypatch.setattr(pn, "NUMBERS", tmp_path / "numbers.json")
+    assert pn.main(["--check"]) == 1
+
+
+def test_every_source_leads_to_its_value(numbers: pn.Numbers) -> None:
+    for key, e in numbers.entries.items():
+        if not e["source"].startswith("derived: "):
+            assert str(_resolve(e["source"])) == str(e["value"]), key
+
+
+def test_formats() -> None:
+    assert [pn.dec(1.755, 2), pn.dec(-0.1058, 3), pn.dec(-0.0004, 3), pn.dec(1276.83, 1)] == ["1.76", r"\ensuremath{-0.106}", "0.000", r"1\,276.8"]
+    assert [pn.pval(3.3e-26), pn.pval(0.00066), pn.pval(0.0095)] == [r"\ensuremath{3\times10^{-26}}", r"\ensuremath{7\times10^{-4}}", "0.010"]
+    assert pn.interval(3)([-0.1619, 0.0364]) == r"[\ensuremath{-0.162},~0.036]"
+    assert [pn.count(9906055), pn.percent()(0.369), pn.percent(1)(0.091)] == [r"9\,906\,055", r"37\%", r"9.1\%"]
+
+
+def test_a_missing_path_is_loud(numbers: pn.Numbers, tmp_path: Path) -> None:
+    with pytest.raises(pn.MissingPath, match="confirmatory.json#/hypotheses/H6"):
+        numbers.file("confirm/confirmatory.json")["hypotheses"]["H6"]
+    with pytest.raises(pn.MissingPath, match="missing result file"):
+        pn.build(tmp_path)
+
+
+def test_a_broken_post_hoc_file_is_listed_not_fatal(tmp_path: Path) -> None:
+    results = tmp_path / "results"
+    shutil.copytree(pn.RESULTS, results)
+    (results / "validation" / "cutin_checks.V1.json").write_text('{"note": "half written')
+    n = pn.build(results)
+    assert any("unreadable result file: results/validation/cutin_checks.V1.json" in p for p in n.pending)
+    assert "H1.val.or" in n.entries and "H1.val.room.or" not in n.entries
+
+
+def test_macro_file_parses(numbers: pn.Numbers, tmp_path: Path) -> None:
+    tex = pn.as_tex(numbers)
+    macros = dict(m.groups() for m in map(MACRO.fullmatch, tex.splitlines()) if m)
+    assert macros == {k: e["text"] for k, e in numbers.entries.items()}
+    for key, text in macros.items():
+        assert text.count("{") == text.count("}") and not re.search(r"(?<!\\)[%#&_]", text), key
+    if shutil.which("pdflatex"):
+        (tmp_path / "numbers.tex").write_text(tex)
+        (tmp_path / "t.tex").write_text("\\documentclass{article}\\input{numbers}\\begin{document}\\nv{H2.conf.ci} $\\nv{H1.conf.pholm}$ "
+                                        "\\nv{no.such.key}\\end{document}")
+        subprocess.run(["pdflatex", "-draftmode", "-halt-on-error", "-interaction=nonstopmode", "t.tex"], cwd=tmp_path, check=True, capture_output=True)
+        assert re.findall(r"Number `(.*)' undefined", (tmp_path / "t.log").read_text()) == ["no.such.key"]
+
+
+def test_every_key_of_the_tables_exists(numbers: pn.Numbers) -> None:
+    keys = tables.keys_in_code()
+    assert len(keys) > 100
+    if tables.TEXT.exists():                      # the wording is part of the manuscript, which is not in this repository
+        written = {k for t in tables.build().values() for k in tables.KEY.findall(t)}
+        assert keys - written <= {k for k in keys if ".dev." in k}
+        keys |= written
+    waiting, wrong = tables.unknown(keys, numbers)
+    assert not wrong
+    assert not waiting or numbers.pending
+
+
+def test_figures_have_their_size_and_real_fonts_also_without_the_post_hoc_results(tmp_path: Path) -> None:
+    results = tmp_path / "results"
+    shutil.copytree(pn.RESULTS, results, ignore=shutil.ignore_patterns("*.D3.json", "*.V1.json"))
+    n = pn.build(results)
+    assert not any(pn.is_post_hoc(k) and (".conf." in k or ".val." in k) for k in n.entries)
+    figures.style()
+    for values in (figures.Values(n), figures.Values(pn.build())):
+        for name, draw in figures.FIGURES.items():
+            figures.save(draw(values), tmp_path / f"{name}.pdf")
+            pdf = (tmp_path / f"{name}.pdf").read_bytes()
+            width = float(re.search(rb"/MediaBox \[ 0 0 ([\d.]+) ", pdf)[1])
+            assert width in (252.0, 515.52), name
+            assert b"/Type3" not in pdf and b"/FontFile2" in pdf, name

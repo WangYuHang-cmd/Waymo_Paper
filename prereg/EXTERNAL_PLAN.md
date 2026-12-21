@@ -34,8 +34,8 @@ Neither dataset tests hypotheses H1-H5 on an automated vehicle, and neither is p
 - **Data.** v1.1 maps, the mini split (development: format checks, adapter tests, counts of ego opportunities and
   cut-ins without the comparison with other followers), and the val and test splits (confirmatory; 274 drives,
   193.7 h). Optional development set: Boston train. Mini logs that also sit in val or test are left out of the
-  confirmatory sample. The dataset terms (CC BY-NC-SA 4.0 and Motional's terms) are accepted by the authors before any
-  download.
+  confirmatory sample. The dataset terms (CC BY-NC-SA 4.0 and Motional's Dataset Terms, non-commercial) were accepted by
+  an author on 2026-12-21, before any download.
 - **Adapter.** Logs become 20 s segments at 10 Hz in the format of the Waymo store (`ScenarioArrays`), so that the
   event and opportunity builders run unchanged: vehicle boxes with their track tokens; the ego as a track from its
   poses (rear axle shifted 1.461 m forward to the box centre; 5.176 x 2.297 m), kinematics recomputed with our filter;

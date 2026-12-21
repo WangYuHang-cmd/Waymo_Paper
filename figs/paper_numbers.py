@@ -1,0 +1,812 @@
+"""Every number of the manuscript: read once from the committed results, formatted once, with its source.
+
+    python figs/paper_numbers.py              # write figs/numbers.json and, where paper/ exists, paper/numbers.tex
+    python figs/paper_numbers.py --check      # recompute; exit 1 if one of the two files differs from the results
+    python figs/paper_numbers.py --list H1.c  # print the entries whose key starts with H1.c
+
+figs/numbers.json maps key -> {value, text, source}: `value` as stored in results/, `text` the LaTeX string, `source`
+the JSON pointer (results/file.json#/path/to/value; csv: results/file.csv#row/column) or, for arithmetic on stored
+values, "derived: ..." with its inputs. paper/numbers.tex defines \\nv{key}, which prints the text (usable in text and
+in math mode) or ??key?? for a key that does not exist.
+
+Keys are dotted, <subject>.<sample>.<detail>, sample = conf (confirmation part), val (validation split) or dev
+(development subset). sdc / hdv = the group with the SDC / with a human-driven vehicle in its place, diff = SDC - human.
+  H1.S.or  H2.S.b ... H5.S.b   the family: estimate, ci, lo, hi, ci90, p, pholm, decision, nsdc, nhdv (H1: nseg, others: abs);
+                               the same under H1.S.drive (intervals by drive) and H1.S.indep (independent segments)
+  H1.S.<option>                atmostone, pooled, onemined, within30, withpairs: or, ci, nsdc, nhdv
+  H1.S.<extra strata>          dist, room, ownthw, distroom, allthree (post hoc): or, ci, nsdc, nhdv
+  H1.S.onsets|informative|over20|upto10|rate|hours.sdc  size and composition of H1's rows
+  H4.S.front                   H4 with the SDC's front moved back by 0.3 m
+  crit.H1                      replication criterion: same, inside, met; null (chance to meet it without any effect),
+                               seratio (standard error, validation / confirmation)
+  logit.S.<rows>               covariate-adjusted logistic model: near60, near30, near60nolead (neither mined; ...all
+                               for every mining status); all, nopair, neither, nocentre, stillf (any distance; .direct)
+  ladder.S.all|near|neither|both  within-segment odds ratios of the restrictions
+  gap.S.neither|all.<band>     0to5, 5to10, 10to20, 20to40, over40: or, ci, nsdc, nhdv, cutsdc, cuthdv, ratesdc, ratehdv
+  det.S.<distance>             0to30, 30to60, 60to100 m from the SDC, human followers: rate, or, ci, n
+  mine.S, ident.S              mining shares of cut-ins and events; the follower at the crossing is still F
+  bal.S                        covariates of H1's rows by follower (post hoc): mean, sd, smd
+  resp.S.b2|b3|b4.<measure>.<mining>   response, before, during, fmin, cmin: sdc, hdv, diff, ci, nsdc, nhdv; reg.b, reg.ci
+  dv.S, onset.S                follower's speed change from onset to crossing; medians at the onset
+  thw.S.before|0|1|3|5, open.S, regain3.S, regain5.S   headway of F to the cutter, by mining status
+  curve.S.b4acc|b4thw|b2acc    event-time curves (post hoc): sdc, hdv, diff at tm4.0 ... t5.0, peak of the difference
+  n.S, seg.S, overlap, stitch, ooi, data, box    counts
+  b0, accgap                   headways behind the SDC and accepted gaps (development subset)
+  itsc                         the conference comparison: pub, centre, dedup, y05, v, closest, family, normal, pass, map
+The post hoc blocks of s46 and s48 (deviations D3 and V1) are read when they exist; until then their keys are left out
+and listed. Any other missing path stops the program.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import json
+import math
+import re
+import sys
+from decimal import ROUND_HALF_UP, Decimal
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+RESULTS = ROOT / "results"
+NUMBERS = ROOT / "figs" / "numbers.json"
+TEX = ROOT / "paper" / "numbers.tex"
+
+# Result files of each sample. s45-s47 of the confirmation part were written under deviation D1, the drive block of
+# s50 under D2; the post hoc blocks of s46 and s48 come from D3 (confirmation) and V1 (validation).
+FILES = {
+    "conf": {"family": "confirm/confirmatory.json", "drives": "confirm/confirmatory.D2.json",
+             "hazard": "confirm/cutin_hazard.D1.json", "checks": "confirm/cutin_checks.D1.json",
+             "gap": "confirm/cutin_by_gap.D1.json", "events": "confirm/interactions.json",
+             "response": "confirm/response_dynamics.json", "headway": "confirm/headway_recovery.json",
+             "post_checks": "confirm/cutin_checks.D3.json", "post_headway": "confirm/headway_recovery.D3.json"},
+    "val": {"family": "validation/confirmatory.json", "drives": "validation/confirmatory.json",
+            "hazard": "validation/cutin_hazard.json", "checks": "validation/cutin_checks.json",
+            "gap": "validation/cutin_by_gap.json", "events": "validation/interactions.json",
+            "response": "validation/response_dynamics.json", "headway": "validation/headway_recovery.json",
+            "post_checks": "validation/cutin_checks.V1.json", "post_headway": "validation/headway_recovery.V1.json"},
+    "dev": {"family": "dev/confirmatory.json", "drives": "dev/confirmatory.json",
+            "hazard": "dev/cutin_hazard.json", "checks": "dev/cutin_checks.json",
+            "gap": "dev/cutin_by_gap.json", "events": "dev/interactions.json",
+            "response": "dev/response_dynamics.json", "headway": "dev/headway_recovery.json",
+            "post_checks": "dev/cutin_checks.json", "post_headway": "dev/headway_recovery.json"},
+}
+HYPOTHESES = ("H1", "H2", "H3", "H4", "H5")
+MINING = ("all", "pair", "one", "neither")
+GROUPS = ("sdc", "hdv")
+BANDS = {"0-5 m": "0to5", "5-10 m": "5to10", "10-20 m": "10to20", "20-40 m": "20to40", ">40 m": "over40"}
+H1_OPTIONS = {"at_most_one_mined_like_with_like": "atmostone", "at_most_one_mined_pooled": "pooled",
+              "one_mined_only": "onemined", "cutter_within_30_m": "within30", "all_rows_with_mined_pairs": "withpairs"}
+EXTRA_STRATA = {"sdc_distance": "dist", "room_ahead": "room", "own_headway": "ownthw",
+                "sdc_distance_and_room_ahead": "distroom", "all_three": "allthree"}
+NEAR_FITS = {"near_60": "near60", "near_30": "near30", "near_60_no_sdc_leader": "near60nolead"}
+HAZARD_FITS = {"all": "all", "without_mined_pair": "nopair", "neither_mined": "neither",
+               "without_segment_centre": "nocentre", "all_outcome_f_still_behind_at_crossing": "stillf"}
+LADDER = {"all": "all", "near_60": "near", "neither_mined": "neither", "near_60_neither_mined": "both"}
+DISTANCES = {"0-30 m": "0to30", "30-60 m": "30to60", "60-100 m": "60to100"}
+RESPONSES = {"b4": ("B4_sdc_response", {"response": "response", "a_before": "before", "a_during": "during",
+                                        "f_min_after": "fmin"}),
+             "b2": ("B2_not_letting_the_sdc_in", {"response": "response", "a_before": "before", "a_during": "during"}),
+             "b3": ("B3_cutter_brakes_after_cutting_in", {"c_min_after": "cmin"})}
+# covariate of the balance block -> (key, decimals; None = a share, in percent)
+BALANCE = {"lag_gap": ("laggap", 1), "lead_gap": ("leadgap", 1), "has_lead": ("haslead", None), "v_c": ("vc", 1),
+           "v_f": ("vf", 1), "closing_lag": ("closing", 1), "own_thw_f": ("ownthw", 2), "has_own": ("hasown", None),
+           "sdc_dist": ("sdcdist", 1), "freeway": ("freeway", None), "junction": ("junction", None),
+           "left": ("left", None)}
+CURVES = {"b4acc": ("B4_follower_acceleration", "h_acceleration", 3), "b4thw": ("B4_headway", "h_headway", 2),
+          "b2acc": ("B2_follower_acceleration", "h_acceleration", 3)}
+# keys that come from the post hoc blocks: extra strata, exposure and balance of H1's rows, event-time curves
+POST_HOC = re.compile(rf"H1\.\w+\.({'|'.join(EXTRA_STRATA.values())}|rate|hours|rows)\.|bal\.|curve\.")
+Z95 = 1.96                  # as s50 and s51
+MIN_EVENTS = 15             # as the contrasts of s43, s44 and s48
+
+
+class MissingPath(KeyError):
+    """A path the manuscript needs is not in the committed results."""
+
+    def __str__(self) -> str:
+        return str(self.args[0])
+
+
+# ------------------------------------------------------------------------------------------------------ formatting
+def dec(v: float, nd: int, scale: int = 1) -> str:
+    """v * scale to nd decimals, halves away from zero on the stored decimal digits (1.755 -> 1.76, as in docs/)."""
+    q = (Decimal(repr(float(v))) * scale).quantize(Decimal(1).scaleb(-nd), ROUND_HALF_UP)
+    text = f"{abs(q):,f}".replace(",", r"\,")
+    return rf"\ensuremath{{-{text}}}" if q < 0 else text
+
+
+def fix(nd: int):
+    return lambda v: dec(v, nd)
+
+
+def interval(nd: int, scale: int = 1):
+    """[low, high], never broken across lines."""
+    return lambda v: f"[{dec(v[0], nd, scale)},~{dec(v[1], nd, scale)}]"
+
+
+def percent(nd: int = 0):
+    return lambda v: dec(v, nd, 100) + r"\%"
+
+
+def points(nd: int = 0):
+    """A difference of shares in percentage points (no sign, no unit)."""
+    return lambda v: dec(v, nd, 100)
+
+
+def count(v: float) -> str:
+    if v != int(v):
+        raise ValueError(f"not a count: {v}")
+    return dec(v, 0)
+
+
+def pval(p: float) -> str:
+    """Three decimals, below 0.001 one significant figure as a x 10^b."""
+    if p >= 0.001:
+        return dec(p, 3)
+    a, b = f"{p:.0e}".split("e")
+    return rf"\ensuremath{{{a}\times10^{{{int(b)}}}}}"
+
+
+def yes(v: bool) -> str:
+    return "yes" if v else "no"
+
+
+# ---------------------------------------------------------------------------------------------------------- sources
+class Node:
+    """A place in a result file. Indexing moves down and fails loudly where the path does not exist."""
+
+    def __init__(self, value: object, file: str, path: tuple = ()):
+        self.value, self.file, self.path = value, file, path
+
+    def __getitem__(self, key: str | int) -> Node:
+        try:
+            return Node(self.value[key], self.file, (*self.path, key))
+        except (KeyError, IndexError, TypeError):
+            raise MissingPath(f"missing result: {Node(None, self.file, (*self.path, key)).source}") from None
+
+    def __contains__(self, key: str) -> bool:
+        return isinstance(self.value, dict) and key in self.value
+
+    @property
+    def source(self) -> str:
+        return f"results/{self.file}#" + "".join("/" + str(p).replace("~", "~0").replace("/", "~1") for p in self.path)
+
+
+class Numbers:
+    """The entries, in the order they are added, and the post hoc blocks that do not exist yet."""
+
+    def __init__(self, results: Path = RESULTS):
+        self.results, self.entries, self.pending, self._files = results, {}, [], {}
+
+    def file(self, rel: str) -> Node:
+        if rel not in self._files:
+            p = self.results / rel
+            if not p.exists():
+                raise MissingPath(f"missing result file: results/{rel}")
+            with open(p, newline="") as fh:
+                try:
+                    self._files[rel] = list(csv.DictReader(fh)) if p.suffix == ".csv" else json.load(fh)
+                except json.JSONDecodeError as e:
+                    raise MissingPath(f"unreadable result file: results/{rel} ({e})") from None
+        return Node(self._files[rel], rel)
+
+    def block(self, sample: str, which: str, name: str) -> Node | None:
+        """A post hoc block (s46: post_checks, s48: post_headway), or None and a note if it does not exist yet."""
+        rel = FILES[sample][which]
+        if (self.results / rel).exists() and name in self.file(rel):
+            return self.file(rel)[name]
+        note = f"results/{rel}#/{name}"
+        if note not in self.pending:
+            self.pending.append(note)
+        return None
+
+    def add(self, key: str, value: object, text: str, source: str) -> None:
+        if key in self.entries:
+            raise ValueError(f"key defined twice: {key}")
+        self.entries[key] = {"value": value, "text": text, "source": source}
+
+    def put(self, key: str, node: Node, fmt) -> None:
+        self.add(key, node.value, fmt(node.value), node.source)
+
+    def derive(self, key: str, value: object, fmt, how: str) -> None:
+        self.add(key, value, fmt(value), f"derived: {how}")
+
+
+# ---------------------------------------------------------------------------------------------------------- entries
+def estimate(n: Numbers, key: str, r: Node, h: str) -> None:
+    """One hypothesis of s50: estimate (H1: odds ratio), intervals, p-values, decision and counts."""
+    nd = 2 if h == "H1" else 3
+    n.put(f"{key}.{'or' if h == 'H1' else 'b'}", r["value"], fix(nd))
+    n.put(f"{key}.ci", r["ci95"], interval(nd))
+    n.put(f"{key}.lo", r["ci95"][0], fix(nd))
+    n.put(f"{key}.hi", r["ci95"][1], fix(nd))
+    n.put(f"{key}.ci90", r["ci90"], interval(nd))
+    n.put(f"{key}.p", r["p"], pval)
+    n.put(f"{key}.pholm", r["p_holm"], pval)
+    n.put(f"{key}.decision", r["decision"], str)
+    n.put(f"{key}.nsdc", r["n_sdc"], count)
+    n.put(f"{key}.nhdv", r["n_hdv"], count)
+    if h == "H1":
+        n.put(f"{key}.nseg", r["segments"], count)
+    else:
+        n.derive(f"{key}.abs", abs(r["value"].value), fix(nd), f"|{r['value'].source}|")
+
+
+def odds(n: Numbers, key: str, r: Node, ci: str = "ci", value: str = "odds_ratio") -> None:
+    n.put(f"{key}.or", r[value], fix(2))
+    n.put(f"{key}.ci", r[ci], interval(2))
+
+
+def in_strata(n: Numbers, key: str, r: Node) -> None:
+    """Cut-ins in the strata that hold both kinds of follower."""
+    for g in GROUPS:
+        n.put(f"{key}.n{g}", r["cut_ins_in_those_strata"][g], count)
+
+
+def family(n: Numbers, s: str) -> None:
+    fam, drives = n.file(FILES[s]["family"]), n.file(FILES[s]["drives"])
+    if fam["hypotheses"].value != drives["hypotheses"].value:
+        raise ValueError(f"{fam.source} and {drives.source}: the family H1-H5 differs")
+    d2 = drives["post_hoc"]["overlap_D2"]
+    for h in HYPOTHESES:
+        estimate(n, f"{h}.{s}", fam["hypotheses"][h], h)
+        estimate(n, f"{h}.{s}.drive", d2["cluster_by_drive"][h], h)
+        estimate(n, f"{h}.{s}.indep", d2["independent_segments"][h], h)
+    for name, k in H1_OPTIONS.items():
+        r = fam["secondary"]["H1"][name]
+        odds(n, f"H1.{s}.{k}", r, "ci95", "value")
+        n.put(f"H1.{s}.{k}.nsdc", r["n_sdc"], count)
+        n.put(f"H1.{s}.{k}.nhdv", r["n_hdv"], count)
+    front = fam["secondary"]["H4_sdc_front_back_0_3_m"]
+    b, se = front["estimate"].value, front["se"].value
+    n.put(f"H4.{s}.front.b", front["estimate"], fix(3))
+    n.put(f"H4.{s}.front.se", front["se"], fix(3))
+    n.derive(f"H4.{s}.front.ci", [b - Z95 * se, b + Z95 * se], interval(3), f"estimate +- 1.96 se of {front.source}")
+    for name, k in {"segments": "n", "sharing_instants": "sharing", "sharing_with_other_subset": "sharingother",
+                    "independent": "indep", "drives": "drives"}.items():
+        n.put(f"seg.{s}.{k}", d2["segments"][name], count)
+
+
+def plan(n: Numbers) -> None:
+    fam = n.file(FILES["conf"]["family"])
+    n.put("plan.alpha", fam["alpha"], fix(2))
+    n.put("plan.boot", fam["boot"], count)
+    for h in HYPOTHESES:
+        n.put(f"{h}.bounds", fam["hypotheses"][h]["bounds"],
+              (lambda v: f"{dec(v[0], 2)} to {dec(v[1], 2)}") if h == "H1" else (lambda v: rf"\ensuremath{{\pm{dec(v[1], 2)}}}"))
+
+
+def criterion(n: Numbers) -> None:
+    """The replication criterion (s51), checked against the files it was computed from; how often it would be met by
+    chance if the true validation effect were zero; the ratio of the standard errors."""
+    c = n.file("validation/criterion.json")
+    for part, s in (("confirmation", "conf"), ("validation", "val")):
+        rel = FILES[s]["family"]
+        if hashlib.sha256((n.results / rel).read_bytes()).hexdigest() != c["inputs"][part]["sha256"].value:
+            raise ValueError(f"results/{rel} is not the file validation/criterion.json was computed from")
+    conf, val = (n.file(FILES[s]["family"])["hypotheses"] for s in ("conf", "val"))
+    for h in HYPOTHESES:
+        r = c["hypotheses"][h]
+        n.put(f"crit.{h}.same", r["same_direction"], yes)
+        n.put(f"crit.{h}.inside", r["confirmation_inside_validation_ci95"], yes)
+        n.put(f"crit.{h}.met", r["replicated"], yes)
+        b, se = abs(conf[h]["estimate"].value), val[h]["se"].value
+        chance = (math.erf((b + Z95 * se) / se / math.sqrt(2)) - math.erf(max(0.0, b - Z95 * se) / se / math.sqrt(2))) / 2
+        n.derive(f"crit.{h}.null", chance, fix(2) if chance >= 0.005 else pval,
+                 f"P(same sign and |v - c| <= 1.96 se) for v ~ N(0, se), c = {conf[h]['estimate'].source}, "
+                 f"se = {val[h]['se'].source}")
+        n.derive(f"crit.{h}.seratio", val[h]["se"].value / conf[h]["se"].value, fix(1),
+                 f"{val[h]['se'].source} / {conf[h]['se'].source}")
+
+
+def checks(n: Numbers, s: str) -> None:
+    """s46: adjusted logistic models near the SDC, restrictions, detection by distance, follower identity."""
+    c = n.file(FILES[s]["checks"])
+    for name, k in NEAR_FITS.items():
+        for rows, tag in (("neither_mined", ""), ("total", "all")):
+            r = c["near"][name][rows]
+            odds(n, f"logit.{s}.{k}{tag}", r)
+            n.put(f"logit.{s}.{k}{tag}.n", r["events"], count)
+            n.put(f"logit.{s}.{k}{tag}.nsdc", r["events_sdc"], count)
+    for name, k in LADDER.items():
+        odds(n, f"ladder.{s}.{k}", c["within_segment"][name])
+        in_strata(n, f"ladder.{s}.{k}", c["within_segment"][name])
+    if c["within_segment"]["near_60_neither_mined"]["log_odds_ratio"].value != n.file(FILES[s]["family"])["hypotheses"]["H1"]["estimate"].value:
+        raise ValueError(f"{c.source}: the last restriction is not H1")
+    for name, k in DISTANCES.items():
+        r = c["gradient"][name]
+        n.put(f"det.{s}.{k}.rate", r["per_1000_s"], fix(2))
+        n.put(f"det.{s}.{k}.n", r["cut_ins"], count)
+        if k != "0to30":
+            odds(n, f"det.{s}.{k}", r, value="odds_ratio_vs_0_30")
+    for g in GROUPS:
+        r = c["identity"][g]
+        n.put(f"ident.{s}.{g}.n", r["n"], count)
+        n.put(f"ident.{s}.{g}.same", r["share_f_at_crossing"], percent())
+        n.derive(f"ident.{s}.{g}.near30", r["by_band"]["0-30 m"][0].value / r["n"].value, percent(),
+                 f"{r['by_band']['0-30 m'][0].source} / {r['n'].source}")
+
+
+def hazard(n: Numbers, s: str) -> None:
+    """s45: size of the risk set, mining shares of the cut-ins, logistic models at any distance."""
+    z = n.file(FILES[s]["hazard"])
+    rows, rows_sdc, cuts, cuts_sdc = (z[k] for k in ("rows", "rows_sdc_follower", "cut_ins", "cut_ins_sdc_follower"))
+    n.put(f"n.{s}.rows", rows, count)
+    n.put(f"n.{s}.rowssdc", rows_sdc, count)
+    n.derive(f"n.{s}.rowshdv", rows.value - rows_sdc.value, count, f"{rows.source} - {rows_sdc.source}")
+    n.put(f"n.{s}.cutins", cuts, count)
+    n.put(f"n.{s}.cutinssdc", cuts_sdc, count)
+    n.derive(f"n.{s}.cutinshdv", cuts.value - cuts_sdc.value, count, f"{cuts.source} - {cuts_sdc.source}")
+    for g in GROUPS:
+        secs = sum(z["rates_by_lag_gap"][b][g]["opportunity_s"].value for b in z["rates_by_lag_gap"].value)
+        n.derive(f"n.{s}.hours{g}", secs / 3600, fix(1),
+                 f"sum over the gap bands of results/{z.file}#/rates_by_lag_gap/*/{g}/opportunity_s, / 3600")
+        for m in MINING[1:]:
+            n.put(f"mine.{s}.cutins.{g}.{m}", z["mining_share_of_cut_ins"][g][m], percent())
+    for name, k in HAZARD_FITS.items():
+        for model, tag in (("total", ""), ("direct", ".direct")):
+            odds(n, f"logit.{s}.{k}{tag}", z["models"][name][model])
+        n.put(f"logit.{s}.{k}.n", z["models"][name]["total"]["events"], count)
+        n.put(f"logit.{s}.{k}.nsdc", z["models"][name]["total"]["events_sdc"], count)
+
+
+def gap_bands(n: Numbers, s: str) -> None:
+    """s47, cutter within 60 m of the SDC: rates and odds ratios by lag-gap band, and what H1's rows consist of."""
+    g60 = n.file(FILES[s]["gap"])
+    n.put(f"n.{s}.rows60", g60["rows"], count)
+    for rows, tag in (("neither_mined", "neither"), ("all", "all")):
+        for band, b in BANDS.items():
+            r = g60[rows][band]
+            odds(n, f"gap.{s}.{tag}.{b}", r["within_segment"])
+            in_strata(n, f"gap.{s}.{tag}.{b}", r["within_segment"])
+            for g in GROUPS:
+                n.put(f"gap.{s}.{tag}.{b}.cut{g}", r[g][0], count)
+                n.put(f"gap.{s}.{tag}.{b}.rate{g}", r[g][1], fix(2))
+        heterogeneity(n, f"gap.{s}.{tag}.het", g60[rows])
+    fam = n.file(FILES[s]["family"])["hypotheses"]["H1"]
+    for g in GROUPS:
+        per_band = {b: g60["neither_mined"][band][g][0].value for band, b in BANDS.items()}
+        total, where = sum(per_band.values()), f"results/{g60.file}#/neither_mined/*/{g}/0"
+        n.derive(f"H1.{s}.onsets.{g}", total, count, f"sum over the gap bands of {where}")
+        n.derive(f"H1.{s}.informative.{g}", fam[f"n_{g}"].value / total, percent(),
+                 f"{fam[f'n_{g}'].source} / sum over the gap bands of {where}")
+        n.derive(f"H1.{s}.over20.{g}", (per_band["20to40"] + per_band["over40"]) / total, percent(),
+                 f"share of the bands 20-40 m and >40 m in {where}")
+        n.derive(f"H1.{s}.upto10.{g}", (per_band["0to5"] + per_band["5to10"]) / total, percent(),
+                 f"share of the bands 0-5 m and 5-10 m in {where}")
+
+
+def heterogeneity(n: Numbers, key: str, rows: Node) -> None:
+    """Approximate test that the odds ratios of the five gap bands are equal: Cochran's Q on the log odds ratios with
+    standard errors from their percentile intervals, bands taken as independent (chi-square with 4 df)."""
+    cells = [rows[band]["within_segment"] for band in BANDS]
+    est = [c["log_odds_ratio"].value for c in cells]
+    w = [(2 * Z95 / (math.log(c["ci"][1].value) - math.log(c["ci"][0].value))) ** 2 for c in cells]
+    mean = sum(a * b for a, b in zip(w, est, strict=True)) / sum(w)
+    q = sum(a * (b - mean) ** 2 for a, b in zip(w, est, strict=True))
+    how = f"Cochran's Q over the bands of {rows.source}/*/within_segment (log_odds_ratio, se from ci), 4 df, approximate"
+    n.derive(f"{key}.q", q, fix(1), how)
+    n.derive(f"{key}.p", math.exp(-q / 2) * (1 + q / 2), lambda p: dec(p, 2) if p >= 0.01 else pval(p), how)
+
+
+def post_hoc_h1(n: Numbers, s: str) -> None:
+    """s46, deviations D3 and V1: H1 within extra strata; exposure, rates and covariates of H1's rows."""
+    x = n.block(s, "post_checks", "post_hoc_h1_extra_strata")
+    if x is not None:
+        for name, k in EXTRA_STRATA.items():
+            odds(n, f"H1.{s}.{k}", x[name], "ci95")
+            in_strata(n, f"H1.{s}.{k}", x[name])
+    b = n.block(s, "post_checks", "post_hoc_h1_balance")
+    if b is None:
+        return
+    for g in GROUPS:
+        n.put(f"H1.{s}.rate.{g}", b[g]["per_1000_s"], fix(2))
+        n.put(f"H1.{s}.hours.{g}", b[g]["opportunity_hours"], fix(1))
+        n.put(f"H1.{s}.rows.{g}", b[g]["rows"], count)
+    n.derive(f"H1.{s}.rate.ratio", b["sdc"]["per_1000_s"].value / b["hdv"]["per_1000_s"].value, fix(2),
+             f"{b['sdc']['per_1000_s'].source} / {b['hdv']['per_1000_s'].source}")
+    for c, (k, nd) in BALANCE.items():
+        for g in GROUPS:
+            n.put(f"bal.{s}.{g}.{k}.mean", b[g]["mean"][c], percent() if nd is None else fix(nd))
+            if nd is not None:
+                n.put(f"bal.{s}.{g}.{k}.sd", b[g]["sd"][c], fix(nd))
+        n.put(f"bal.{s}.{k}.smd", b["standardized_difference"][c], fix(2))
+
+
+def contrast(n: Numbers, key: str, r: Node, level, diff, ci, names: tuple[str, str, str] = ("mean", "diff_mean", "diff_ci")) -> None:
+    """Group means [SDC, human], their difference with its interval, and the counts (s43, s44, s48). Below MIN_EVENTS
+    events in a group the scripts store the counts only."""
+    mean, d, c = names
+    n.put(f"{key}.nsdc", r["n_sdc"], count)
+    n.put(f"{key}.nhdv", r["n_hdv"], count)
+    if min(r["n_sdc"].value, r["n_hdv"].value) < MIN_EVENTS:
+        return
+    n.put(f"{key}.sdc", r[mean][0], level)
+    n.put(f"{key}.hdv", r[mean][1], level)
+    n.put(f"{key}.diff", r[d], diff)
+    n.put(f"{key}.ci", r[c], ci)
+
+
+def responses(n: Numbers, s: str) -> None:
+    """s43 and s44: what followers and cutters did, by mining status (B2, B3, B4)."""
+    resp, ev = n.file(FILES[s]["response"]), n.file(FILES[s]["events"])
+    n.put(f"n.{s}.events", ev["events"], count)
+    n.put(f"n.{s}.withresponse", resp["with_response"], count)
+    for b, (name, measures) in RESPONSES.items():
+        for col, k in measures.items():
+            r = resp[name][col]
+            contrast(n, f"resp.{s}.{b}.{k}.all", r["all"], fix(3), fix(3), interval(3))
+            n.put(f"resp.{s}.{b}.{k}.reg.b", r["regression"]["coef"], fix(3))
+            n.put(f"resp.{s}.{b}.{k}.reg.ci", r["regression"]["ci"], interval(3))
+            for m in MINING[1:]:
+                contrast(n, f"resp.{s}.{b}.{k}.{m}", r["by_mining"][m], fix(3), fix(3), interval(3))
+    for b in ("b4", "b2"):
+        r = ev[RESPONSES[b][0]]
+        for m in MINING:
+            x = r["all"] if m == "all" else r["by_mining"][m]
+            contrast(n, f"dv.{s}.{b}.{m}", x, fix(3), fix(3), interval(3), ("dv_f_mean", "diff_mean_dv_f", "diff_ci"))
+            for i, g in enumerate(GROUPS):
+                n.put(f"dv.{s}.{b}.{m}.slows{g}", x["share_follower_slows_0.5"][i], percent())
+                n.put(f"dv.{s}.{b}.{m}.speedsup{g}", x["share_follower_speeds_up_0.5"][i], percent())
+                for col, k in {"gap_on_median": "gap", "follower_speed_on_median": "speed",
+                               "closing_on_median": "closing", "duration_median": "duration"}.items():
+                    n.put(f"onset.{s}.{b}.{m}.{k}{g}", x[col][i], fix(2 if k in ("closing", "duration") else 1))
+        for m in MINING[1:]:
+            n.put(f"mine.{s}.events.{b}sdc.{m}", r["mining_share"]["sdc"][m], percent())
+            if b == "b4":
+                n.put(f"mine.{s}.events.hdv.{m}", r["mining_share"]["hdv"][m], percent())
+
+
+def headway(n: Numbers, s: str) -> None:
+    """s48: the follower's headway to the cutter, the headway it opened in 3 s, and the share of the loss regained."""
+    h = n.file(FILES[s]["headway"])
+    n.put(f"n.{s}.humancutter", h["events"], count)
+    for col in ("thw_before", "thw_0", "thw_1", "thw_3", "thw_5", "open_3", "recovery_3", "recovery_5"):
+        share = col.startswith("recovery")
+        key = f"thw.{s}.{col[4:]}" if col.startswith("thw") else f"open.{s}" if col == "open_3" else f"regain{col[-1]}.{s}"
+        fmt = (percent(), points(), interval(0, 100)) if share else (fix(2), fix(3), interval(3))
+        for m in MINING:
+            contrast(n, f"{key}.{m}", h[col]["all"] if m == "all" else h[col]["by_mining"][m], *fmt)
+        n.put(f"{key}.reg.b", h[col]["regression"]["coef"], fmt[1])
+        n.put(f"{key}.reg.ci", h[col]["regression"]["ci"], fmt[2])
+
+
+def time_key(t: float) -> str:
+    return f"t{'m' if t < 0 else ''}{abs(t):.1f}"
+
+
+def curves(n: Numbers, s: str) -> None:
+    """s48, deviations D3 and V1: event-time curves around the crossing, neither participant mined, balanced sets."""
+    c = n.block(s, "post_headway", "post_hoc_curves")
+    if c is None:
+        return
+    for k, (name, grid, nd) in CURVES.items():
+        r, times = c[name], c[grid].value
+        for g in GROUPS:
+            n.put(f"curve.{s}.{k}.n{g}", r[f"n_{g}"], count)
+        n.put(f"curve.{s}.{k}.nseg", r["segments"], count)
+        if min(r["n_sdc"].value, r["n_hdv"].value) < MIN_EVENTS:          # counts only
+            continue
+        for part, tag in (("sdc", "sdc"), ("hdv", "hdv"), ("difference", "diff")):
+            for i, t in enumerate(times):
+                n.put(f"curve.{s}.{k}.{tag}.{time_key(t)}", r[part]["mean"][i], fix(nd))
+                n.put(f"curve.{s}.{k}.{tag}.{time_key(t)}.ci", r[part]["ci"][i], interval(nd))
+        i = max(range(len(times)), key=lambda j, d=r["difference"]["mean"].value: abs(d[j]))
+        how = f"the point of {r.source}/difference/mean with the largest absolute value"
+        n.derive(f"curve.{s}.{k}.peak.t", times[i], fix(1), how + " (time after the crossing, s)")
+        n.derive(f"curve.{s}.{k}.peak.diff", r["difference"]["mean"][i].value, fix(nd), how)
+        n.derive(f"curve.{s}.{k}.peak.ci", r["difference"]["ci"][i].value, interval(nd), how)
+
+
+def sizes(n: Numbers) -> None:
+    """What the estimates amount to over a typical event with the SDC as follower (medians of neither-mined events)."""
+    fam = n.file(FILES["conf"]["family"])["hypotheses"]
+    x = n.file(FILES["conf"]["events"])["B4_sdc_response"]["by_mining"]["neither"]
+    dur, speed = x["duration_median"][0], x["follower_speed_on_median"][0]
+    n.derive("size.H2.speed", abs(fam["H2"]["value"].value) * dur.value, fix(2), f"|{fam['H2']['value'].source}| x {dur.source} (m/s)")
+    n.derive("size.H3.g", abs(fam["H3"]["value"].value) / 9.81, fix(3), f"|{fam['H3']['value'].source}| / 9.81 (g)")
+    n.derive("size.H4.distance", fam["H4"]["value"].value * speed.value, fix(1), f"{fam['H4']['value'].source} x {speed.source} (m)")
+
+
+def structure(n: Numbers) -> None:
+    """Counts of the dataset, of the overlapping segments, of the mined pairs, of the stitched windows; the SDC's box."""
+    a = n.file("dev/first_look.json")["all_data_counts"]
+    for name, k, fmt in (("scenarios", "segments", count), ("excluded_misaligned_timestamps", "misaligned", count),
+                         ("vehicle_hours", "vehiclehours", count), ("vehicle_km_moving", "vehiclekm", count),
+                         ("sdc_km", "sdckm", count), ("share_of_vehicle_time_on_a_lane", "onlane", percent()),
+                         ("valid_lane_changes", "lanechanges", count), ("valid_by_the_sdc", "lanechangessdc", count),
+                         ("cut_in_view_sdc_follower", "seencutins", count), ("cut_in_view_dev_sdc_follower", "seencutinsdev", count)):
+        n.put(f"data.{k}", a[name], fmt)
+    n.derive("data.used", a["scenarios"].value - a["excluded_misaligned_timestamps"].value, count,
+             f"{a['scenarios'].source} - {a['excluded_misaligned_timestamps'].source}")
+    box = n.file("pilot/pilot_report.json")["tracks"]["training_20s"]["sdc_dims_top"][0]["lwh"]
+    for i, k in enumerate(("length", "width", "height")):
+        n.put(f"box.{k}", box[i], fix(2))
+
+    c = n.file("validation/structure_check.json")
+    o = c["training_20s_overlap"]
+    n.put("overlap.segments", o["segments"], count)
+    n.put("overlap.pairs", o["pairs"], count)
+    n.put("overlap.inpair", o["segments_in_a_pair"], count)
+    for name, k in (("confirm-confirm", "confconf"), ("confirm-dev", "confdev"), ("dev-dev", "devdev")):
+        n.put(f"overlap.{k}", o["pairs_by_subset"][name], count)
+    n.derive("overlap.share", o["segments_in_a_pair"].value / o["segments"].value, percent(1),
+             f"{o['segments_in_a_pair'].source} / {o['segments'].source}")
+    for i, k in ((0, "min"), (2, "median"), (4, "max")):
+        q = o["overlap_steps_quantiles_0_25_50_75_100"][i]
+        n.put(f"overlap.{k}steps", q, count)
+        n.derive(f"overlap.{k}seconds", q.value / 10, fix(1), f"{q.source} / 10 (10 steps per second)")
+    i = c["shared_instants"]
+    n.put("overlap.valinstants", i["validation_distinct_fp_sdc"], count)
+    n.put("overlap.valintrain20", i["validation_values_found_in_training_20s"], count)
+    n.put("overlap.valintrain", i["validation_values_found_in_training"], count)
+    ooi = c["objects_of_interest"]
+    n.put("ooi.train.two", ooi["training_20s_segments"]["by_n_listed"]["2"], count)
+    n.put("ooi.train.none", ooi["training_20s_segments"]["by_n_listed"]["0"], count)
+    n.put("ooi.val.two", ooi["validation_windows_by_role"]["2"]["by_n_listed"]["2"], count)
+    n.put("ooi.val.none", ooi["validation_windows_by_role"]["2"]["by_n_listed"]["0"], count)
+
+    r = n.file("validation/stitch_report.json")
+    g, cand = r["groups"], r["groups"]["candidate_groups"]
+    n.put("stitch.windows", g["windows"], count)
+    n.derive("stitch.groups", sum(cand.value.values()), count, f"sum of {cand.source}/*")
+    for name, k in (("0,50,94", "triples"), ("0,44", "pairs44"), ("0,50", "pairs50"), ("0", "singles")):
+        n.put(f"stitch.{k}", cand[name], count)
+        n.put(f"stitch.kept.{k}", g["kept_groups"][name], count)
+    n.put("stitch.rescues", g["rescues"], count)
+    n.put("stitch.dropped", g["dropped_groups"]["mining unknown"], count)
+    n.put("stitch.droppedwindows", g["dropped_windows"]["mining unknown"], count)
+    n.put("stitch.keptwindows", g["kept_windows"], count)
+    n.put("stitch.segments", r["pseudo_segments"]["total"], count)
+    n.put("stitch.joins", r["qa"]["links_id"], count)
+    n.put("stitch.joinsbyposition", r["qa"]["links_position"], count)
+    n.put("stitch.unjoined", r["qa"]["unlinked_in_overlap"], count)
+    steps = max(int(k) for k in r["steps"].value)
+    n.derive("stitch.maxseconds", (steps - 1) / 10, fix(1), f"(largest key of {r['steps'].source} - 1) / 10 (10 steps per second)")
+    t = n.file("validation/stitch_check.json")
+    for k, x in (("emulated", t["emulation"]["exact"]), ("perturbed", t["emulation"]["perturbed"]), ("real", t["real_windows"]["stitched"])):
+        n.put(f"stitch.{k}.segments", x["segments"], count)
+        n.put(f"stitch.{k}.changes", x["events"]["paired"], count)
+        n.put(f"stitch.{k}.changesref", x["events"]["rows_ref"], count)
+        n.put(f"stitch.{k}.rows", x["opportunity"]["paired"], count)
+        n.put(f"stitch.{k}.rowsref", x["opportunity"]["rows_ref"], count)
+    p = n.file("validation/pretag_check.json")
+    n.put("stitch.rechecked", p["n"], count)
+    n.put("stitch.recheckeddiffer", p["restitched_differing"], count)
+
+
+def development_only(n: Numbers) -> None:
+    """B0 (s42) and the accepted gaps by mining status (s41): development subset, exploratory."""
+    t = n.file("dev/tailgating.json")
+    r = t["primary"]
+    n.put("b0.sdc", r["thw_median_sdc_led"], fix(2))
+    n.put("b0.hdv", r["thw_median_hdv_led"], fix(2))
+    n.put("b0.diff", r["diff"], fix(2))
+    n.put("b0.ci", r["diff_ci"], interval(2))
+    n.put("b0.nsdc", r["n_sdc_led"], count)
+    n.put("b0.nhdv", r["n_hdv_led"], count)
+    x = t["by_mining"]["neither"]
+    n.put("b0.neither.diff", x["diff"], fix(2))
+    n.put("b0.neither.ci", x["diff_ci"], interval(2))
+    n.put("b0.reg.ratio", t["regression"]["full_with_leader_speed_vs_limit"]["ratio"], fix(2))
+    n.put("b0.reg.ci", t["regression"]["full_with_leader_speed_vs_limit"]["ratio_ci"], interval(2))
+    n.put("b0.within.ratio", t["within_segment"]["ratio"], fix(2))
+    w = t["within_segment"]["ci"]
+    n.derive("b0.within.ci", [math.exp(v) for v in w.value], interval(2), f"exp of {w.source}")
+    n.put("b0.within.nseg", t["within_segment"]["segments"], count)
+    n.put("b0.sdcfollows", t["sdc_as_follower"]["thw_median"], fix(2))
+    look = n.file("dev/first_look.json")["development_subset"]
+    for name, g in (("sdc_follower", "sdc"), ("other_follower", "hdv")):
+        for m, k in (("all", "all"), ("mined_pair", "pair"), ("mined_one", "one"), ("mined_none", "neither")):
+            n.put(f"accgap.{g}.{k}.median", look[name][m]["gap_median"], fix(1))
+            n.put(f"accgap.{g}.{k}.n", look[name][m]["n"], count)
+        n.put(f"accgap.{g}.pairshare", look[name]["share_mined_pair"], percent())
+
+
+def reading(n: Numbers, key: str, r: Node, names: dict[str, str]) -> None:
+    """One reading of the conference detector; `names` maps the short keys to the columns this file has."""
+    fmt = {"nsdc": count, "nhdv": count, "gapsdc": fix(2), "gaphdv": fix(2), "diff": fix(2), "ci": interval(2),
+           "lt5sdc": percent(1), "lt5hdv": percent(1), "mid510sdc": percent(1), "mid510hdv": percent(1),
+           "speedsdc": fix(1), "speedhdv": fix(1), "duration": fix(1), "closingsdc": percent(1), "matcheddiff": fix(2)}
+    for k, col in names.items():
+        n.put(f"{key}.{k}", r[col], fmt[k])
+
+
+def conference(n: Numbers) -> None:
+    """The comparison of the conference paper: published values, the pre-specified reading of its detector (centre),
+    the same without duplicates (dedup), and readings that keep ordinary lane changes (completion within 0.5 m: y05, by
+    lateral speed: v; sdc = in the frame of the SDC's heading). On the development segments: the share of the events that
+    are map-based cut-ins ahead of the target (real) or the segment's mined pair (pair), and the share of the map-based
+    cut-ins that the reading finds (found)."""
+    r = n.file("replication/replication.json")
+    n.put("itsc.pub.scenarios", r["data"]["scenarios_published"], count)
+    n.put("itsc.centre.scenarios", r["data"]["scenarios_kept"], count)
+    pub = r["published"]
+    names = {"nsdc": "n_av", "nhdv": "n_hdv", "gapsdc": "gap_av", "gaphdv": "gap_hdv", "lt5sdc": "lt5_av", "lt5hdv": "lt5_hdv",
+             "speedsdc": "speed_av", "speedhdv": "speed_hdv", "closingsdc": "closing_share_av"}
+    reading(n, "itsc.pub", pub, {**names, "duration": "duration"})
+    n.derive("itsc.pub.diff", pub["gap_av"].value - pub["gap_hdv"].value, fix(2), f"{pub['gap_av'].source} - {pub['gap_hdv'].source}")
+    n.derive("itsc.pub.matcheddiff", pub["matched_gap_av"].value - pub["matched_gap_hdv"].value, fix(2),
+             f"{pub['matched_gap_av'].source} - {pub['matched_gap_hdv'].source}")
+    for g, a in (("sdc", "av"), ("hdv", "hdv")):
+        n.derive(f"itsc.pub.mid510{g}", pub[f"lt10_{a}"].value - pub[f"lt5_{a}"].value, percent(1),
+                 f"{pub[f'lt10_{a}'].source} - {pub[f'lt5_{a}'].source}")
+    own = {**names, "diff": "gap_diff", "ci": "gap_diff_ci", "mid510sdc": "b5_10_av", "mid510hdv": "b5_10_hdv", "matcheddiff": "matched_diff"}
+    for k, x in (("centre", r["centre_outcomes"]), ("dedup", r["centre_dedup"])):
+        reading(n, f"itsc.{k}", x, {**own, "duration": "duration_av"})
+    n.put("itsc.centre.passed", r["criteria_passed"], count)
+    for i, name in enumerate(r["criteria"].value, start=1):
+        if not name.startswith(f"R{i} "):
+            raise ValueError(f"{r['criteria'].source}: criterion {i} is named {name!r}")
+        n.put(f"itsc.centre.R{i}", r["criteria"][name], yes)
+    n.derive("itsc.criteria", len(r["criteria"].value), count, f"number of entries of {r['criteria'].source}")
+    d = r["centre_dedup"]["duplicates_removed"]
+    n.put("itsc.dedup.removed", d, count)
+    n.derive("itsc.dedup.share", d.value / (d.value + r["centre_dedup"]["events"].value), percent(),
+             f"{d.source} / ({d.source} + {r['centre_dedup']['events'].source})")
+    fam = r["family"]
+    n.put("itsc.family.readings", fam["settings"], count)
+    n.put("itsc.family.negative", fam["share_negative_difference"], percent())
+    for i, k in enumerate(("min", "median", "max")):
+        n.put(f"itsc.family.diff{k}", fam["gap_diff_min_median_max"][i], fix(2))
+    for g, a in (("sdc", "av"), ("hdv", "hdv")):
+        n.put(f"itsc.centre.pairshare{g}", r["mining"][f"share_pair_{a}"], percent())
+        n.put(f"itsc.centre.pairgap{g}", r["mining"][f"{a}_pair"]["gap_median"], fix(2))
+
+    nl = n.file("replication/normal_lc.json")
+    n.put("itsc.normal.readings", nl["readings"], count)
+    table = n.file("replication/normal_lc_criteria.csv")
+    labels = [row["label"] for row in table.value]
+    for label, k in (("thr=1.85,stab=y05", "y05"), ("thr=1.85,stab=v", "v"), ("thr=1.85,stab=y05,axis=sdc", "y05sdc"),
+                     ("thr=1.85,stab=v,axis=sdc", "vsdc")):
+        reading(n, f"itsc.{k}", nl["windows_representative"][label], {**own, "duration": "duration_av"})
+        row = table[labels.index(label)]
+        n.put(f"itsc.{k}.passed", Node(int(row["passed_dedup"].value), row.file, (*row.path, "passed_dedup")), count)
+        for i in range(1, 8):
+            n.put(f"itsc.{k}.R{i}", Node(row[f"R{i}"].value == "True", row.file, (*row.path, f"R{i}")), yes)
+        for g, a in (("sdc", "av"), ("hdv", "hdv")):
+            for name, col in (("real", "share_A"), ("pair", "share_pair"), ("found", "recall")):
+                n.put(f"itsc.{k}.{name}.{g}", nl["dev_representative"][label][f"{a}_{col}" if name != "found" else f"{col}_{a}"], percent())
+    crit = nl["windows_criteria"]
+    if crit["passing_all_seven_dedup"].value != sum(int(row["passed_dedup"]) == 7 for row in table.value):
+        raise ValueError(f"{crit.source} and {table.source} disagree on the readings that pass all criteria")
+    n.put("itsc.pass.n", crit["passing_all_seven_dedup"], count)
+    n.put("itsc.pass.raw", crit["passing_all_seven_raw"], count)
+    for i, k in enumerate(("min", "max")):
+        n.put(f"itsc.pass.nsdc{k}", crit["passing_n_av_range"][i], count)
+        n.put(f"itsc.pass.nhdv{k}", crit["passing_n_hdv_range"][i], count)
+        n.put(f"itsc.pass.duration{k}", crit["passing_duration_range"][i], fix(1))
+        for g, col in (("sdc", "passing_n_av_range"), ("hdv", "passing_n_hdv_range")):
+            pub_n = pub["n_av" if g == "sdc" else "n_hdv"]
+            n.derive(f"itsc.pass.times{g}{k}", crit[col][i].value / pub_n.value, fix(1), f"{crit[col][i].source} / {pub_n.source}")
+    p = nl["dev_passing_readings"]
+    n.put("itsc.pass.real.sdc", p["av_share_A_median"], percent())
+    n.put("itsc.pass.real.hdv", p["hdv_share_A_median"], percent())
+    n.put("itsc.pass.pair.sdc", p["av_share_pair_median"], percent())
+    n.put("itsc.pass.pair.hdv", p["hdv_share_pair_median"], percent())
+    n.put("itsc.pass.found.sdc", p["recall_av_median"], percent())
+    n.put("itsc.pass.found.hdv", p["recall_hdv_median"], percent())
+    n.put("itsc.pass.diffreal", p["diff_A_median"], fix(2))
+    n.put("itsc.pass.diffrealrange", p["diff_A_range"], interval(2))
+    for m, k in (("all", "all"), ("pair", "pair"), ("one_mined", "one"), ("neither_mined", "neither")):
+        x = nl["dev_map_based_reference"][m]
+        n.put(f"itsc.map.{k}.nsdc", x["n_av"], count)
+        n.put(f"itsc.map.{k}.nhdv", x["n_hdv"], count)
+        n.put(f"itsc.map.{k}.gapsdc", x["gap_av"], fix(2))
+        n.put(f"itsc.map.{k}.gaphdv", x["gap_hdv"], fix(2))
+        n.put(f"itsc.map.{k}.diff", x["diff"], fix(2))
+        n.put(f"itsc.map.{k}.ci", x["diff_ci"], interval(2))
+    rec = n.file("replication/reconciliation.json")["readings"]
+    for label, k in (("centre: thr=1.85,target_moving=True", "centre"), ("thr=2.25,stab=v,target_moving=True,axis=sdc", "closest")):
+        for name, follower, g in (("sdc_target", "sdc_follower", "sdc"), ("other_target", "other_follower", "hdv")):
+            n.put(f"itsc.{k}.real.{g}", rec[label]["speed_filter"][name]["share_A"], percent())
+            n.put(f"itsc.{k}.found.{g}", rec[label]["recall_of_map_based_cut_ins"][follower]["found"], percent())
+
+
+def is_post_hoc(key: str) -> bool:
+    """The key belongs to a post hoc block (deviations D3 and V1), which may not exist yet."""
+    return POST_HOC.match(key) is not None
+
+
+def compare_post_hoc(n: Numbers, s: str) -> None:
+    """Deviations D3 and V1 must leave the earlier blocks unchanged, and their new blocks must agree with H1 and with the
+    gap bands: a warning for every disagreement."""
+    f, out = FILES[s], []
+    for new, old in (("post_checks", "checks"), ("post_headway", "headway")):
+        if f[new] != f[old] and (n.results / f[new]).exists():
+            a, b = n.file(f[new]).value, n.file(f[old]).value
+            out += [f"{f[new]}: block {k} differs from {f[old]}" for k in b if k not in ("note", "provenance") and a.get(k) != b[k]]
+    x, b = n.block(s, "post_checks", "post_hoc_h1_extra_strata"), n.block(s, "post_checks", "post_hoc_h1_balance")
+    if x is not None and x["as_H1"]["log_odds_ratio"].value != n.file(f["family"])["hypotheses"]["H1"]["estimate"].value:
+        out.append(f"{f['post_checks']}: as_H1 is not H1 of {f['family']}")
+    if b is not None and any(b[g]["cut_ins"].value != n.entries[f"H1.{s}.onsets.{g}"]["value"] for g in GROUPS):
+        out.append(f"{f['post_checks']}: the cut-ins of the balance block are not those of {f['gap']}")
+    for message in out:
+        print("WARNING:", message, file=sys.stderr)
+
+
+def build(results: Path = RESULTS) -> Numbers:
+    n = Numbers(results)
+    plan(n)
+    for s in FILES:
+        for part in (family, gap_bands, hazard, checks, responses, headway):
+            part(n, s)
+        for part in (post_hoc_h1, curves, compare_post_hoc):       # never a reason to stop: what they miss is listed
+            try:
+                part(n, s)
+            except MissingPath as e:
+                if str(e) not in n.pending:
+                    n.pending.append(str(e))
+    criterion(n)
+    sizes(n)
+    structure(n)
+    development_only(n)
+    conference(n)
+    return n
+
+
+# ----------------------------------------------------------------------------------------------------------- output
+def as_json(n: Numbers) -> str:
+    """One entry per line, so that a changed number is one changed line."""
+    lines = (f"{json.dumps(k)}: {json.dumps(v, ensure_ascii=False)}" for k, v in n.entries.items())
+    return "{\n" + ",\n".join(lines) + "\n}\n"
+
+
+def as_tex(n: Numbers) -> str:
+    head = ["% Generated by figs/paper_numbers.py from the committed results. Do not edit.",
+            "% \\nv{key} prints a number in text or math mode; an unknown key prints ??key?? and leaves a warning in the log.",
+            *(f"% not available yet: {p}" for p in n.pending),
+            "\\DeclareRobustCommand{\\nv}[1]{\\ifcsname nv@#1\\endcsname\\csname nv@#1\\endcsname\\else",
+            "  \\GenericWarning{}{LaTeX Warning: Number `#1' undefined}\\textbf{??\\detokenize{#1}??}\\fi}"]
+    return "\n".join(head + [f"\\expandafter\\def\\csname nv@{k}\\endcsname{{{v['text']}}}" for k, v in n.entries.items()]) + "\n"
+
+
+def differences(old: dict, new: dict) -> list[str]:
+    out = [f"new key {k}" for k in new if k not in old] + [f"key without a result {k}" for k in old if k not in new]
+    return out + [f"{k}: {old[k]} -> {new[k]}" for k in new if k in old and old[k] != new[k]]
+
+
+def check(n: Numbers) -> int:
+    """0 if figs/numbers.json (and paper/numbers.tex, where paper/ exists) say what the results say."""
+    problems = []
+    if NUMBERS.exists():
+        problems += differences(json.loads(NUMBERS.read_text()), json.loads(as_json(n)))
+    else:
+        problems.append(f"{NUMBERS} does not exist")
+    if TEX.parent.is_dir() and (not TEX.exists() or TEX.read_text() != as_tex(n)):
+        problems.append(f"{TEX} is not the output for the current results")
+    for p in problems[:40]:
+        print("STALE:", p)
+    print(f"{len(problems)} differences" + (": run python figs/paper_numbers.py" if problems else f", {len(n.entries)} numbers agree"))
+    return 1 if problems else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--check", action="store_true", help="compare the written files with the results, write nothing")
+    ap.add_argument("--list", metavar="PREFIX", help="print the entries whose key starts with PREFIX, write nothing")
+    a = ap.parse_args(argv)
+    n = build()
+    if a.list is not None:
+        for k, v in n.entries.items():
+            if k.startswith(a.list):
+                print(f"{k:42s} {v['text']:36s} {v['source']}")
+        return 0
+    code = 0
+    if a.check:
+        code = check(n)
+    else:
+        NUMBERS.write_text(as_json(n))
+        print(f"{len(n.entries)} numbers -> {NUMBERS}")
+        if TEX.parent.is_dir():
+            TEX.write_text(as_tex(n))
+            print(f"macros -> {TEX}")
+    for p in n.pending:
+        print("not available yet:", p)
+    return code
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

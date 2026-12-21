@@ -194,10 +194,229 @@
    }
   }
  },
+ "post_hoc_h1_extra_strata": {
+  "as_H1": {
+   "extra_keys": [],
+   "log_odds_ratio": 0.31292459067130296,
+   "se": 0.11667252615549924,
+   "odds_ratio": 1.3674,
+   "ci95": [
+    1.0879,
+    1.7188
+   ],
+   "percentile_ci": [
+    1.094,
+    1.716
+   ],
+   "strata_with_both": 14692,
+   "segments_with_both": 4534,
+   "cut_ins_in_those_strata": {
+    "sdc": 138,
+    "hdv": 405
+   }
+  },
+  "sdc_distance": {
+   "extra_keys": [
+    "db"
+   ],
+   "log_odds_ratio": 0.34513531900270444,
+   "se": 0.15410583825130983,
+   "odds_ratio": 1.4122,
+   "ci95": [
+    1.044,
+    1.9102
+   ],
+   "percentile_ci": [
+    1.052,
+    1.925
+   ],
+   "strata_with_both": 12604,
+   "segments_with_both": 4023,
+   "cut_ins_in_those_strata": {
+    "sdc": 103,
+    "hdv": 137
+   }
+  },
+  "room_ahead": {
+   "extra_keys": [
+    "lb"
+   ],
+   "log_odds_ratio": 0.2389974763945921,
+   "se": 0.1430100434203743,
+   "odds_ratio": 1.27,
+   "ci95": [
+    0.9595,
+    1.6808
+   ],
+   "percentile_ci": [
+    0.97,
+    1.68
+   ],
+   "strata_with_both": 15358,
+   "segments_with_both": 4217,
+   "cut_ins_in_those_strata": {
+    "sdc": 106,
+    "hdv": 196
+   }
+  },
+  "own_headway": {
+   "extra_keys": [
+    "hb"
+   ],
+   "log_odds_ratio": 0.37667858095095585,
+   "se": 0.14967518258757495,
+   "odds_ratio": 1.4574,
+   "ci95": [
+    1.0869,
+    1.9543
+   ],
+   "percentile_ci": [
+    1.089,
+    1.958
+   ],
+   "strata_with_both": 16499,
+   "segments_with_both": 4289,
+   "cut_ins_in_those_strata": {
+    "sdc": 101,
+    "hdv": 169
+   }
+  },
+  "sdc_distance_and_room_ahead": {
+   "extra_keys": [
+    "db",
+    "lb"
+   ],
+   "log_odds_ratio": 0.3027672656992855,
+   "se": 0.2023697428275237,
+   "odds_ratio": 1.3536,
+   "ci95": [
+    0.9104,
+    2.0126
+   ],
+   "percentile_ci": [
+    0.91,
+    2.057
+   ],
+   "strata_with_both": 10561,
+   "segments_with_both": 3567,
+   "cut_ins_in_those_strata": {
+    "sdc": 69,
+    "hdv": 68
+   }
+  },
+  "all_three": {
+   "extra_keys": [
+    "db",
+    "lb",
+    "hb"
+   ],
+   "log_odds_ratio": 0.23288164522664945,
+   "se": 0.26831238287597803,
+   "odds_ratio": 1.2622,
+   "ci95": [
+    0.746,
+    2.1357
+   ],
+   "percentile_ci": [
+    0.768,
+    2.165
+   ],
+   "strata_with_both": 8248,
+   "segments_with_both": 3148,
+   "cut_ins_in_those_strata": {
+    "sdc": 40,
+    "hdv": 30
+   }
+  }
+ },
+ "post_hoc_h1_balance": {
+  "sdc": {
+   "rows": 73872,
+   "opportunity_hours": 10.26,
+   "cut_ins": 160,
+   "per_1000_s": 4.332,
+   "mean": {
+    "lag_gap": 20.378,
+    "lead_gap": 11.689,
+    "has_lead": 0.635,
+    "v_c": 11.505,
+    "v_f": 9.188,
+    "closing_lag": -2.318,
+    "own_thw_f": 2.07,
+    "has_own": 0.587,
+    "sdc_dist": 24.952,
+    "freeway": 0.053,
+    "junction": 0.197,
+    "left": 0.53
+   },
+   "sd": {
+    "lag_gap": 14.864,
+    "lead_gap": 13.389,
+    "has_lead": 0.481,
+    "v_c": 5.275,
+    "v_f": 6.365,
+    "closing_lag": 5.1,
+    "own_thw_f": 1.224,
+    "has_own": 0.492,
+    "sdc_dist": 13.972,
+    "freeway": 0.225,
+    "junction": 0.398,
+    "left": 0.499
+   }
+  },
+  "hdv": {
+   "rows": 1205364,
+   "opportunity_hours": 167.41,
+   "cut_ins": 1659,
+   "per_1000_s": 2.753,
+   "mean": {
+    "lag_gap": 16.325,
+    "lead_gap": 11.78,
+    "has_lead": 0.689,
+    "v_c": 10.795,
+    "v_f": 9.195,
+    "closing_lag": -1.601,
+    "own_thw_f": 2.204,
+    "has_own": 0.639,
+    "sdc_dist": 33.105,
+    "freeway": 0.073,
+    "junction": 0.182,
+    "left": 0.493
+   },
+   "sd": {
+    "lag_gap": 13.587,
+    "lead_gap": 15.668,
+    "has_lead": 0.463,
+    "v_c": 5.003,
+    "v_f": 6.19,
+    "closing_lag": 4.937,
+    "own_thw_f": 1.443,
+    "has_own": 0.48,
+    "sdc_dist": 14.491,
+    "freeway": 0.26,
+    "junction": 0.386,
+    "left": 0.5
+   }
+  },
+  "standardized_difference": {
+   "lag_gap": 0.285,
+   "lead_gap": -0.006,
+   "has_lead": -0.113,
+   "v_c": 0.138,
+   "v_f": -0.001,
+   "closing_lag": -0.143,
+   "own_thw_f": -0.1,
+   "has_own": -0.105,
+   "sdc_dist": -0.573,
+   "freeway": -0.08,
+   "junction": 0.038,
+   "left": 0.075
+  }
+ },
  "provenance": {
   "sample": "dev",
-  "commit": "9ca2f9d0c032027c0e288db4340cd820269283df",
-  "code_modified_since_commit": false,
+  "commit": "185327626c23eb1ed937a1dd5a961a6514d87db7",
+  "code_modified_since_commit": true,
   "argv": [],
   "deviation": null,
   "manifest_sha256": "ab35f524f45740fc4782f56b30652db51b55382167849753eb445df805fe07a0",
