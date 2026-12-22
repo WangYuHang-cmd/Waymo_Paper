@@ -213,7 +213,7 @@ FOREST = (
     ("at most one vehicle mined, roles pooled", "H1.{s}.pooled"),
     ("exactly one vehicle mined", "H1.{s}.onemined"),
     ("cutter within 30 m of the SDC", "H1.{s}.within30"),
-    ("all rows, mined pairs included", "H1.{s}.withpairs"),
+    ("all mining statuses pooled", "H1.{s}.withpairs"),
     ("H1 with further strata", None),
     ("+ distance from the SDC", "H1.{s}.dist"),
     ("+ room ahead in the target lane", "H1.{s}.room"),
@@ -318,7 +318,7 @@ def fig4_gap_bands(v: Values) -> Figure:
     hgrid(b)
     b.legend(handles=sample_handles(), loc="upper right", ncol=2, handletextpad=0.1, columnspacing=0.8, borderaxespad=0.0,
              bbox_to_anchor=(1.0, 1.06))
-    title(b, "b", "Odds ratio within segment, gap band and speed band", dx=-30, dy=6)
+    title(b, "b", "Odds ratio within segment, gap band, and speed band", dx=-30, dy=6)
     return fig
 
 
@@ -346,8 +346,9 @@ def fig5_responses(v: Values) -> Figure:
         ax.set_yticks(range(3), [r[0] for r in rows] if i == 0 else [])
         ax.tick_params(axis="y", length=0)
         ax.spines["left"].set_visible(False)
-        ticks = (-0.3, -0.2, -0.1, 0, 0.1) if xlim[0] < -0.3 else (-0.1, 0, 0.1, 0.2, 0.3)
+        ticks = (-0.2, 0, 0.2) if xlim[0] < -0.3 else (0, 0.2, 0.4)
         ax.set_xticks(ticks, [f"{t:g}".replace("-", MINUS) for t in ticks])
+        ax.set_xticks([k / 10 for k in range(-3, 5) if xlim[0] <= k / 10 <= xlim[1]], minor=True)
         ax.set_xlabel(f"SDC {MINUS} human ({unit})")
         toward = xlim[0] if hyp in ("H2", "H3") else xlim[1]
         ax.annotate("", (toward, -0.52), (toward * 0.45, -0.52), annotation_clip=False,
@@ -411,7 +412,8 @@ def fig6_event_time(v: Values, main: str = "conf", second: str = "val") -> Figur
         for g in ("hdv", "sdc"):
             t, mean, ci = curve(v, main, name, g)
             band(a, t, mean, ci, FILL[g], LINE[g], "conf")
-        above(a, [line_handle("conf", LINE[g], f"{NAME[g]} ({v.plain(f'curve.{main}.{name}.n{g}')} events)") for g in ("sdc", "hdv")])
+        who = {"b4acc": NAME, "b2acc": {"sdc": "behind the SDC", "hdv": "behind a human"}}[name]      # in (b) the group is the cutter
+        above(a, [line_handle("conf", LINE[g], f"{who[g]} ({v.plain(f'curve.{main}.{name}.n{g}')})") for g in ("sdc", "hdv")])
         handles = []
         for s, look in ((main, "conf"), (second, "val")):
             if not v.has(f"curve.{s}.{name}.nsdc"):
@@ -540,7 +542,7 @@ def fig8_selection(v: Values) -> Figure:
         for s, off in (("conf", -0.14), ("val", 0.16)):
             whisker(c, j + off, v(f"ladder.{s}.{k}.ci"), s)
             point(c, v(f"ladder.{s}.{k}.or"), j + off, None, s, 4.8)
-    c.set_yticks(range(4), ("all rows", "within 60 m", "neither mined", "both (H1)"))
+    c.set_yticks(range(4), ("no restriction", "within 60 m", "neither mined", "both limits (H1)"))
     c.tick_params(axis="y", length=0)
     c.spines["left"].set_visible(False)
     c.set_xlabel("odds ratio (log scale)")

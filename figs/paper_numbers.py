@@ -111,10 +111,11 @@ class MissingPath(KeyError):
 
 # ------------------------------------------------------------------------------------------------------ formatting
 def dec(v: float, nd: int, scale: int = 1) -> str:
-    """v * scale to nd decimals, halves away from zero on the stored decimal digits (1.755 -> 1.76, as in docs/)."""
+    """v * scale to nd decimals, halves away from zero on the stored decimal digits (1.755 -> 1.76). IEEE style: thin spaces
+    from five digits on (62 000, but 4000). Only the minus sign is set in math, so that all digits have the text font."""
     q = (Decimal(repr(float(v))) * scale).quantize(Decimal(1).scaleb(-nd), ROUND_HALF_UP)
-    text = f"{abs(q):,f}".replace(",", r"\,")
-    return rf"\ensuremath{{-{text}}}" if q < 0 else text
+    text = f"{abs(q):,f}".replace(",", r"\,") if abs(q) >= 10_000 else f"{abs(q):f}"
+    return rf"\ensuremath{{-}}{text}" if q < 0 else text
 
 
 def fix(nd: int):
@@ -235,7 +236,12 @@ def estimate(n: Numbers, key: str, r: Node, h: str) -> None:
 
 
 def odds(n: Numbers, key: str, r: Node, ci: str = "ci", value: str = "odds_ratio") -> None:
-    n.put(f"{key}.or", r[value], fix(2))
+    """An odds ratio with its interval; rounded once, from the full log odds ratio where the file has it (the odds ratio
+    itself is stored with three decimals)."""
+    if "log_odds_ratio" in r:
+        n.derive(f"{key}.or", math.exp(r["log_odds_ratio"].value), fix(2), f"exp of {r['log_odds_ratio'].source}")
+    else:
+        n.put(f"{key}.or", r[value], fix(2))
     n.put(f"{key}.ci", r[ci], interval(2))
 
 
@@ -275,7 +281,7 @@ def plan(n: Numbers) -> None:
     n.put("plan.boot", fam["boot"], count)
     for h in HYPOTHESES:
         n.put(f"{h}.bounds", fam["hypotheses"][h]["bounds"],
-              (lambda v: f"{dec(v[0], 2)} to {dec(v[1], 2)}") if h == "H1" else (lambda v: rf"\ensuremath{{\pm{dec(v[1], 2)}}}"))
+              (lambda v: f"{dec(v[0], 2)} to {dec(v[1], 2)}") if h == "H1" else (lambda v: rf"\ensuremath{{\pm}}{dec(v[1], 2)}"))
 
 
 def criterion(n: Numbers) -> None:

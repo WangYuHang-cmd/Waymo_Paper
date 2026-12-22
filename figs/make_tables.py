@@ -48,24 +48,16 @@ SAMPLES = (
 # Table III, one row per hypothesis: the cells of each sample; then the criterion
 FAMILY = ("<{h}.{s}.{b}> <{h}.{s}.ci>", "<{h}.{s}.pholm>", "<{h}.{s}.nsdc> / <{h}.{s}.nhdv>")
 
-# Table IV: (threat, ((check, cell), ...)); a threat without checks is stated, not tested
+# Table IV: (threat, ((check, cell), ...)); a threat without checks is stated, not tested. The odds ratios of H1 under the
+# checks (mining, distance, room ahead, own headway, estimator, overlap) are printed in Fig. 3 and not repeated here.
 THREATS = (
-    ("mining", (("pairs", "<mine.{s}.cutins.sdc.pair> / <mine.{s}.cutins.hdv.pair>"),
-                ("allrows", "<H1.{s}.withpairs.or> <H1.{s}.withpairs.ci>"),
-                ("atmostone", "<H1.{s}.atmostone.or> <H1.{s}.atmostone.ci>"))),
-    ("sensing", (("rates", "<det.{s}.0to30.rate> / <det.{s}.30to60.rate> / <det.{s}.60to100.rate>"),
-                 ("within30", "<H1.{s}.within30.or> <H1.{s}.within30.ci>"),
-                 ("distance", "<H1.{s}.dist.or> <H1.{s}.dist.ci>"))),
+    ("mining", (("pairs", "<mine.{s}.cutins.sdc.pair> / <mine.{s}.cutins.hdv.pair>"),)),
+    ("sensing", (("rates", "<det.{s}.0to30.rate> / <det.{s}.30to60.rate> / <det.{s}.60to100.rate>"),)),
     ("room", (("leader", "<bal.{s}.sdc.haslead.mean> / <bal.{s}.hdv.haslead.mean>"),
-              ("gap", "<bal.{s}.sdc.leadgap.mean> / <bal.{s}.hdv.leadgap.mean>"),
-              ("strata", "<H1.{s}.room.or> <H1.{s}.room.ci>"))),
-    ("pressure", (("strata", "<H1.{s}.ownthw.or> <H1.{s}.ownthw.ci>"),
-                  ("allthree", "<H1.{s}.allthree.or> <H1.{s}.allthree.ci>"))),
-    ("estimator", (("logit60", "<logit.{s}.near60.or> <logit.{s}.near60.ci>"),
-                   ("logit30", "<logit.{s}.near30.or> <logit.{s}.near30.ci>"))),
-    ("overlap", (("drive", "<H1.{s}.drive.or> <H1.{s}.drive.ci>"),
-                 ("independent", "<H1.{s}.indep.or> <H1.{s}.indep.ci>"),
-                 ("weakest", "<H5.{s}.indep.b> <H5.{s}.indep.ci>"))),
+              ("gap", "<bal.{s}.sdc.leadgap.mean> / <bal.{s}.hdv.leadgap.mean>"))),
+    ("pressure", ()),
+    ("estimator", ()),
+    ("overlap", (("weakest", "<H5.{s}.indep.b> <H5.{s}.indep.ci>"),)),
     ("box", (("front", "<H4.{s}.front.b> <H4.{s}.front.ci>"),)),
     ("before", (("follower", "<resp.{s}.b4.before.neither.diff> <resp.{s}.b4.before.neither.ci>"),
                 ("cutter", "<resp.{s}.b2.before.neither.diff> <resp.{s}.b2.before.neither.ci>"))),

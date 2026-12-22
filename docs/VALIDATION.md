@@ -125,9 +125,10 @@ bullying direction (confirmation: all ten differences).
   - The follower at the crossing is still F in 81% → 83% of the cut-ins in front of the SDC and 56% → 58% of those
     in front of human followers.
 - **By lag gap** (`s47`, within 60 m, neither mined, within segment): 0-5 m 2.33 [1.79, 3.06] → 1.88 [1.07, 3.05];
-  5-10 m 1.76 → 2.57; 10-20 m 1.50 → 1.70; 20-40 m 1.64 → 1.64; >40 m 1.66 → 1.08 [0.46, 2.39]. Four of the five
-  validation intervals exclude 1 (not the one above 40 m). The excess is again largest at short gaps, but in the
-  5-10 m band rather than at 0-5 m; each band rests on 14 to 71 SDC cut-ins in informative strata.
+  5-10 m 1.75 → 2.57; 10-20 m 1.50 → 1.70; 20-40 m 1.64 → 1.64; >40 m 1.66 → 1.08 [0.46, 2.39]. Four of the five
+  validation intervals exclude 1 (not the one above 40 m). The highest point estimate is in the 5-10 m band, not at
+  0-5 m; each band rests on 14 to 71 SDC cut-ins in informative strata, and the differences between the bands are not
+  resolved (approximate Cochran's Q, post hoc: p = 0.43).
 - **Responses** (`s44`).
   - B4, the SDC as follower, neither mined: `response` -0.12 [-0.18, -0.06] → -0.14 [-0.28, 0.01]; `f_min_after`
     -0.12 [-0.18, -0.05] → -0.11 [-0.23, 0.02].
@@ -157,3 +158,21 @@ overlap (943 of 14,600 share instants), though clustering by drive or keeping on
 1.71 and changes no sign; and H4 and H5 rest on 43 and 36 SDC events (187 and 128 in the confirmation run). As in
 the confirmation part, these are conditional associations, not causal effects; WOMD does not label whether the SDC
 drove itself, so they describe the vehicle as other road users met it.
+
+## Further strata and event-time curves (deviation V1, post hoc)
+
+The additions of D3 (`docs/CONFIRMATION.md`) on the validation split, run once on 2026-12-21
+(`results/validation/cutin_checks.V1.json`, `headway_recovery.V1.json`); the earlier blocks are unchanged.
+
+| Added strata | Confirmation part | Validation split | Cut-ins, validation (SDC / human) |
+|---|---|---|---|
+| distance of the cutter from the SDC | 1.80 [1.58, 2.04] | 2.29 [1.74, 3.01] | 146 / 146 |
+| room ahead of the cutter in the target lane | 1.57 [1.40, 1.75] | 1.73 [1.36, 2.20] | 147 / 228 |
+| headway of the cutter to its own leader | 1.52 [1.36, 1.70] | 1.75 [1.38, 2.23] | 146 / 220 |
+| distance and room ahead | 1.59 [1.35, 1.87] | 2.16 [1.49, 3.11] | 91 / 67 |
+| all three | 1.60 [1.27, 2.00] | 1.94 [1.12, 3.37] | 44 / 26 |
+
+The SDC's mean acceleration after a cut-in again falls below that of human followers around the crossing (-0.33 m/s²
+[-0.49, -0.17] at the crossing; 100 / 374 events) but returns to near zero difference by 2 s. For human followers of
+the SDC there are 20 events, too few to confirm or exclude the dip seen in the confirmation part (+0.02 [-0.70, 0.79]
+at 1 s).

@@ -52,9 +52,10 @@ def test_every_source_leads_to_its_value(numbers: pn.Numbers) -> None:
 
 
 def test_formats() -> None:
-    assert [pn.dec(1.755, 2), pn.dec(-0.1058, 3), pn.dec(-0.0004, 3), pn.dec(1276.83, 1)] == ["1.76", r"\ensuremath{-0.106}", "0.000", r"1\,276.8"]
+    assert [pn.dec(1.755, 2), pn.dec(-0.1058, 3), pn.dec(-0.0004, 3), pn.dec(1276.83, 1), pn.dec(62000, 0)] == [
+        "1.76", r"\ensuremath{-}0.106", "0.000", "1276.8", r"62\,000"]
     assert [pn.pval(3.3e-26), pn.pval(0.00066), pn.pval(0.0095)] == [r"\ensuremath{3\times10^{-26}}", r"\ensuremath{7\times10^{-4}}", "0.010"]
-    assert pn.interval(3)([-0.1619, 0.0364]) == r"[\ensuremath{-0.162},~0.036]"
+    assert pn.interval(3)([-0.1619, 0.0364]) == r"[\ensuremath{-}0.162,~0.036]"
     assert [pn.count(9906055), pn.percent()(0.369), pn.percent(1)(0.091)] == [r"9\,906\,055", r"37\%", r"9.1\%"]
 
 
