@@ -49,8 +49,9 @@ Side by side too, a corner over the line is often a car that cuts a bend or drif
 cut-ins that were refused.
 
 Vehicle records (vehicle_records): median box length and width of every vehicle track and the runs of its valid states,
-gaps shorter than GAP_S (time between the states on either side) bridged, with the segment's last time; and whether the
-vehicle drives with the SDC (headings less than WITH_SDC apart) at the instants of womdcut.opportunity.
+gaps shorter than GAP_S (time between the states on either side) bridged, with the segment's last time; and at the
+instants of womdcut.opportunity whether the vehicle drives with the SDC (headings less than WITH_SDC apart) and how far
+from the SDC it would be AHEAD_S later if both kept their velocities.
 """
 from __future__ import annotations
 
@@ -69,6 +70,7 @@ MIN_MOVE = 0.5      # m, least displacement of C's centre towards B in an attemp
 JOIN_S = 0.5        # s, excursions closer than this are one; r below 0 for this long is a return
 GAP_S = 1.0         # s, vehicle records: shorter gaps between valid states are bridged
 WITH_SDC = np.radians(30.0)     # rad, vehicle records: a vehicle whose heading is closer to the SDC's drives with it
+AHEAD_S = 3.5       # s, vehicle records: about the median time from an opportunity to the end of its cut-in (record_loss)
 TOL = 0.02          # s, tolerance on time differences (timestamps jitter by a few ms)
 WIDEN = 2           # points added to both ends of a LaneNeighbor range, as in womdcut.opportunity
 JOINT_M = 10.0      # m travelled, longest stretch without a listed neighbour that a joint of B can explain
@@ -415,7 +417,8 @@ def vehicle_records(s: ScenarioArrays, k: km.Kinematics) -> list[dict]:
     """One row per vehicle track with a valid state: median box length and width (m) and the runs of its valid states
     with gaps shorter than GAP_S bridged (run_start, run_end: times of their first and last valid state, s), with the
     segment's last time; at the opportunity instants grid_t (s, every STEP_EVERY steps) with_sdc is 1 where the vehicle
-    drives with the SDC (WITH_SDC), 0 where it does not, -1 where either has no valid state."""
+    drives with the SDC (WITH_SDC), 0 where it does not, -1 where either has no valid state, and expected_dist (m) its
+    distance from the SDC AHEAD_S later at the present velocities of both, NaN where either is not estimated."""
     t = s.timestamps.astype(np.float64)
     grid = np.arange(0, t.size, STEP_EVERY)
     e = s.sdc_track_index
@@ -423,6 +426,8 @@ def vehicle_records(s: ScenarioArrays, k: km.Kinematics) -> list[dict]:
     both = s.valid[:, grid] & s.valid[e, grid]
     aligned = np.abs(wrap_angle(np.where(both, heading - heading[e], 0.0))) < WITH_SDC
     with_sdc = np.where(both, aligned, -1).astype(np.int8)
+    later = k.pos[:, grid] + AHEAD_S * k.vel[:, grid]
+    expected = np.hypot(*np.moveaxis(later - later[e], -1, 0)).astype(np.float32)
     out = []
     for i in np.flatnonzero(s.is_vehicle):
         v = np.flatnonzero(s.valid[i])
@@ -432,5 +437,6 @@ def vehicle_records(s: ScenarioArrays, k: km.Kinematics) -> list[dict]:
         out.append({"track": int(i), "object_id": int(s.object_id[i]), "is_sdc": bool(i == s.sdc_track_index),
                     "length": float(k.length[i]), "width": float(k.width[i]), "n_valid": int(v.size),
                     "run_start": t[v[np.r_[0, cut + 1]]].tolist(), "run_end": t[v[np.r_[cut, v.size - 1]]].tolist(),
-                    "t_last": float(t[-1]), "grid_t": t[grid].tolist(), "with_sdc": with_sdc[i].tolist()})
+                    "t_last": float(t[-1]), "grid_t": t[grid].tolist(), "with_sdc": with_sdc[i].tolist(),
+                    "expected_dist": expected[i].tolist()})
     return out

@@ -40,20 +40,22 @@ the attempts and vehicle records of scripts/s25_attempts.py (womdcut.attempts, w
   post_hoc_h1_records        does tracking end sooner in front of the SDC, or of human followers? A row is lost when the
                              run of valid states of the cutter that holds t ends within LOST_S after t while the segment
                              goes on for GOES_ON_S or more. On the rows with LEFT_S or more of the segment left: shares
-                             lost (of human followers too), the odds ratio of being lost in H1's strata, H1 without the
-                             lost rows and on the same rows with them; and H1 on all rows when the lane changes
-                             that miss only the dwell because the cutter's record ended (crossed_lost) count as cut-ins;
-  post_hoc_h1_record_loss    H1 with every cut-in weighted by the inverse of the probability that the record of a cutter
-                             like its own lasts as long as the cut-in needed, and H1 over the followers that drive with
-                             the SDC, whose cutters stay on record as long as those in front of the SDC
-                             (womdcut.record_loss; reads the lane changes of scripts/s20_events.py too);
+                             lost (of human followers too) and the odds ratio of being lost in H1's strata; and H1 on all
+                             rows when the lane changes that miss only the dwell because the cutter's record ended
+                             (crossed_lost) count as cut-ins;
+  post_hoc_h1_record_loss    H1 with the lost records made up for (womdcut.record_loss): the rows whose cutter is expected to
+                             be within 60 m of the SDC 3.5 s later, every cut-in weighted by the inverse of the
+                             probability that such a cutter stays on record as long as the cut-in needed; the same over
+                             the followers that drive with the SDC, whose cutters are lost about as often as those in
+                             front of the SDC; reads the lane changes of scripts/s20_events.py too;
   post_hoc_h1_attempts       attempts in place of completed changes. The outcome is the onset of an attempt towards the
                              row's side in [t, t + 0.5 s), credited once, to the nearest follower; rows of a cutter
                              inside one of its attempts leave the risk set. Odds ratios in H1's strata of all attempts and
                              of those that reach 0.3 m or more over the line (each also within the distance bands db), and
                              of those that end completed; outcome classes by follower kind; the share completed
                              among the resolved ones (RESOLVED) and its odds ratio over lag-gap band x cutter-speed band, all
-                             segments together; crude rates. `side_by_side` repeats the block with only the attempts
+                             segments together; crude rates. `near` repeats the block over the rows whose cutter is
+                             expected to stay near (womdcut.record_loss), `side_by_side` with only the attempts
                              between lanes that ran side by side (womdcut.attempt_rows.side_by_side): at forks, merges and
                              turning paths through a junction the midline of two centrelines is no lane line, and most
                              attempts not completed there are the lane bending away from a car that drives straight on.
@@ -113,7 +115,7 @@ FINE_GAP = (2.5, 5.0, 7.5, 10.0, 15.0, 20.0, 30.0, 40.0, 50.0)     # m, lag gap
 LANE_STRATA = {"lane_b": ("lane_b",), "side": ("side",), "fine_gap": ("fb",), "lane_b_and_fine_gap": ("lane_b", "fb")}
 CAR = (4.0, 6.0)                     # m, box length of the human followers kept
 CAR_NAMES = ("below_4_m", "4_to_6_m", "above_6_m")
-LOST_S, GOES_ON_S, LEFT_S = 5.0, 1.0, 6.0                          # s, see lost()
+LOST_S, LEFT_S = 5.0, 6.0            # s, see lost()
 REACH = {"attempts": 0.0, "attempts_reach_0.3_m": 0.3}             # m, least reach over the line (reach_max)
 RESOLVED = ("completed", "crossed_other", "returned")
 RAW = ["uid", "dev", "t", "cutter_id", "side", "follower_id", "lane_b", "lag_dist"]
@@ -349,9 +351,10 @@ def lane_changes(path: str) -> pd.DataFrame:
     return ev
 
 
-def loss_columns(h1: pd.DataFrame, rec: pd.DataFrame, ev: pd.DataFrame) -> pd.DataFrame:
+def loss_columns(h1: pd.DataFrame, raw: pd.DataFrame, att: pd.DataFrame, rec: pd.DataFrame, ev: pd.DataFrame) -> pd.DataFrame:
     """H1's rows (with the columns of bands()) as womdcut.record_loss takes them."""
-    return rl.columns(h1.assign(gb=np.digitize(h1["lag_gap"], GAP_CUTS), vb=np.digitize(h1["v_c"], SPEED_CUTS)), rec, ev)
+    x = h1.assign(gb=np.digitize(h1["lag_gap"], GAP_CUTS), vb=np.digitize(h1["v_c"], SPEED_CUTS))
+    return rl.columns(x, rec, ev, ar.touch(h1, raw, att))
 
 
 def by_kind(sdc: pd.Series | np.ndarray, mask: np.ndarray | None = None) -> np.ndarray:
@@ -403,8 +406,8 @@ def follower_size_from(acc: dict) -> dict:
 
 def lost(t: np.ndarray, end: np.ndarray, t_last: np.ndarray) -> np.ndarray:
     """bool: a record that ends at `end` (the run of valid states that holds t) is lost for the row at t: it ends within
-    LOST_S after t, and the segment, whose last time is t_last, goes on for GOES_ON_S or more after it."""
-    return (end - t <= LOST_S + at.TOL) & (t_last - end >= GOES_ON_S - at.TOL)
+    LOST_S after t, and the segment, whose last time is t_last, goes on for rl.GOES_ON_S or more after it."""
+    return (end - t <= LOST_S + at.TOL) & (t_last - end >= rl.GOES_ON_S - at.TOL)
 
 
 def records_sums(acc: dict, h1: pd.DataFrame, raw: pd.DataFrame, att: pd.DataFrame, rec: pd.DataFrame) -> None:
@@ -419,8 +422,7 @@ def records_sums(acc: dict, h1: pd.DataFrame, raw: pd.DataFrame, att: pd.DataFra
     add(acc, "lost_follower", by_kind(x["sdc"], lost_f))
     also = ar.credited(h1, ar.credit(raw, att[att["outcome"] == "crossed_lost"])) & (h1["y"] == 0).to_numpy()
     add(acc, "also", by_kind(h1["sdc"], also))
-    for key, d in (("lost", x.assign(y=lost_c.astype(int))), ("without_lost", x[~lost_c]), ("with_lost", x),
-                   ("crossed_lost", h1.assign(y=h1["y"] + also))):
+    for key, d in (("lost", x.assign(y=lost_c.astype(int))), ("crossed_lost", h1.assign(y=h1["y"] + also))):
         acc.setdefault(f"mh_{key}", []).append(mh_segments(d))
 
 
@@ -431,8 +433,6 @@ def records_from(acc: dict) -> dict:
             "rows_lost_human_follower": int(acc["lost_follower"][1]),
             "share_lost_human_follower": shares(acc["lost_follower"], n)["hdv"],
             "odds_ratio_lost_cutter": odds(acc["mh_lost"], outcome="lost_rows"),
-            "h1_rows_with_6_s_left_lost_left_out": odds(acc["mh_without_lost"]),
-            "h1_rows_with_6_s_left": odds(acc["mh_with_lost"]),
             "crossed_lost_counted_as_cut_ins": named(acc["also"]),
             "h1_with_crossed_lost": odds(acc["mh_crossed_lost"])}
 
@@ -549,7 +549,7 @@ def main(argv: list[str] | None = None) -> int:
     mh: dict = {"all": [], "near_60": [], "neither_mined": [], "near_60_neither_mined": []}
     extra: dict = {name: [] for name in EXTRA_STRATA}
     balance: dict = {}
-    lane_strata, size, records, loss, tries, tries_side = {}, {}, {}, {}, {}, {}
+    lane_strata, size, records, loss, tries, tries_near, tries_side = {}, {}, {}, {}, {}, {}, {}
     junction, near_sdc = {}, {}
     for path, d in zip(paths_, s45.parts(), strict=True):     # part by part (deviation D1: memory)
         n60 = d[d["sdc_dist"] <= 60]
@@ -572,8 +572,10 @@ def main(argv: list[str] | None = None) -> int:
         lane_strata_sums(lane_strata, h1)
         follower_size_sums(size, h1, rec)
         records_sums(records, h1, raw, att, rec)
-        rl.collect(loss, loss_columns(h1, rec, lane_changes(path)))
+        x = loss_columns(h1, raw, att, rec, lane_changes(path))
+        rl.collect(loss, x)
         attempt_sums(tries, h1, raw, att)
+        attempt_sums(tries_near, h1[x["near"]], raw, att)
         attempt_sums(tries_side, h1, raw, att[ar.side_by_side(att)].reset_index(drop=True))
     fit_rows = pd.concat(thinned, ignore_index=True)
     res = {"note": sample.describe() + "; post hoc checks of s45", "sdc_rows_beyond_60_m": beyond,
@@ -587,7 +589,8 @@ def main(argv: list[str] | None = None) -> int:
            "post_hoc_h1_lane_strata": {name: odds(ps, LANE_STRATA[name]) for name, ps in lane_strata.items()},
            "post_hoc_h1_follower_size": follower_size_from(size), "post_hoc_h1_records": records_from(records),
            "post_hoc_h1_record_loss": rl.result(loss, EXTRA_BOOT),
-           "post_hoc_h1_attempts": {**attempts_from(tries), "side_by_side": attempts_from(tries_side)}}
+           "post_hoc_h1_attempts": {**attempts_from(tries), "near": attempts_from(tries_near),
+                                    "side_by_side": attempts_from(tries_side)}}
     with open(out_file, "w") as fh:
         json.dump(sample.stamp(res), fh, indent=1)
     print(json.dumps(res, indent=1))

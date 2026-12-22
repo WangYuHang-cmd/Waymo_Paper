@@ -1,29 +1,35 @@
 """Cut-ins that are missed because the cutter's record ends first, and an odds ratio that makes up for them.
 
 A lane change counts only when the cutter C stays on record until it has crossed the line and then been in the new lane
-for lanechange.DWELL_S. Records end when a vehicle leaves the range of the recording vehicle's sensors or stays hidden,
-and they end sooner for vehicles that do not travel with it. So of the cut-ins in front of other vehicles more are missed
-than of those in front of the recording vehicle itself, and an odds ratio "in front of the SDC against in front of others"
-comes out too high. If the end of a record has nothing to do with the manoeuvre (among rows alike in follower kind,
-direction and distance: CELLS), a recorded cut-in stands for 1 / S cut-ins, S being the probability that the record of
-such a cutter lasts as long as this cut-in needed (inverse probability of censoring weights).
+for lanechange.DWELL_S. Records end mostly where a vehicle leaves the range of the recording vehicle's sensors, and
+those of vehicles that do not travel with it end soon. So of the cut-ins in front of other vehicles more are missed than
+of those in front of the recording vehicle itself, and an odds ratio "in front of the SDC against in front of others"
+comes out too high. Two steps make up for it.
+1. Near rows: only the rows whose cutter is expected to be within NEAR m of the SDC attempts.AHEAD_S later, if both keep
+   their velocities. A cut-in that starts farther out is hardly ever recorded to its end, and what is never recorded no
+   weight brings back. The rule uses the state at the row's instant, before anything is known about a lane change.
+2. Weights: a recorded cut-in stands for 1 / S cut-ins, S being the probability that the record of a cutter alike in the
+   kind of its follower and in its expected distance (CELLS) lasts as long as this cut-in needed (inverse probability of
+   censoring). This is right if the end of a record has nothing to do with the lane change among such cutters; `checks`
+   tests it.
 
 For the opportunity row of C at the instant t (womdcut.opportunity; records as in womdcut.attempts.vehicle_records):
     left      s, how long C's record goes on after t, gaps shorter than attempts.GAP_S bridged
     seg_left  s, how long the segment goes on after t
     lost      the record ends GOES_ON_S or more before the segment does; one that ends with the segment is censored there
     need      s, of a row with a cut-in: t_x + DWELL_S - t, how long C had to stay on record for it to count
+    touch     s, of a row with an attempt (womdcut.attempts): how long after t C touches the line
     with_sdc  the follower F drives with the SDC (headings less than attempts.WITH_SDC apart); True for F = SDC
 The end of the segment cuts both kinds of rows alike and is not weighted.
 
     acc = {}
-    for each part of whole scenarios:   collect(acc, columns(rows, records, events))
+    for each part of whole scenarios:   collect(acc, columns(rows, records, events, touch))
     result(acc)
-rows: H1's rows with the bands of its strata (gb lag gap, vb cutter speed) and db (distance from the SDC). result() gives the
-curves, the needs, a check of the assumption (after_cut_in: once a cut-in is complete, is its cutter's record as likely to
-go on for AFTER_S as those of the other cutters?) and Mantel-Haenszel odds ratios within segment x gb x vb: registered
-(every cut-in counts once: H1 itself) and weighted, each also within db, over all followers and over those that drive with
-the SDC. The segment bootstrap takes the weights as given: the curves rest on far more rows than the cut-ins.
+rows: H1's rows with the bands of its strata (gb lag gap, vb cutter speed) and db (distance from the SDC). result() gives how long
+the records last, the needs, the weights, the checks, and Mantel-Haenszel odds ratios within segment x gb x vb over all
+followers and over those that drive with the SDC: `registered` (all rows, every cut-in counts once: H1 itself), `near`
+(the near rows) and `near_weighted`, each also within db. The segment bootstrap takes the weights as given: the curves
+rest on far more rows than the cut-ins.
 """
 from __future__ import annotations
 
@@ -36,19 +42,21 @@ from womdcut import attempt_rows as ar
 from womdcut.lanechange import DWELL_S
 from womdcut.opportunity import HORIZON
 
+NEAR = 60.0           # m, expected distance from the SDC of the cutters of the near rows; as the limit of H1 itself
+BANDS = (15.0, 30.0, 45.0)            # m, bands of the expected distance
 STEP = 0.1            # s, grid of the curves: the period of the records
 LONGEST = 15.0        # s, end of the grid (a cut-in needs less than SEARCH_S + HORIZON + DWELL_S = 9.5 s)
 GOES_ON_S = 1.0       # s, a record that ends less than this before the segment ends with it
 TOL = 0.02            # s, tolerance on time differences (timestamps jitter by a few ms)
 N = int(round(LONGEST / STEP))
 
-GROUPS = ("sdc", "human_with_sdc", "human_other_direction")     # follower kinds of the curves
-N_DB = 4                                                        # distance bands db = 0..3
-CELLS = len(GROUPS) * N_DB                                      # cell = group * N_DB + db
+GROUPS = ("sdc", "human_with_sdc", "human_other_direction")     # kinds of follower
+DISTANCES = ("0-15 m", "15-30 m", "30-45 m", "45-60 m", "beyond_60_m")     # expected distance; the last holds no near row
+CELLS = len(GROUPS) * len(DISTANCES)  # cell = group * len(DISTANCES) + band
 SHOWN_S = (1, 2, 3, 4, 5, 6)          # s, where result() gives the curves
-AFTER_S = 2.0                         # s after a completed cut-in
+AFTER_S = 2.0                         # s, see checks()
 STRATA = ("uid", "gb", "vb")
-KEPT = ["uid", "gb", "vb", "db", "sdc", "y", "with_sdc", "cell", "left", "seg_left", "need"]
+KEPT = ["uid", "gb", "vb", "db", "sdc", "y", "with_sdc", "near", "cell", "left", "seg_left", "need", "touch"]
 KINDS = ((1, "sdc"), (0, "hdv"))
 
 
@@ -112,29 +120,31 @@ def needed(rows: pd.DataFrame, events: pd.DataFrame) -> np.ndarray:
     return out
 
 
-def columns(rows: pd.DataFrame, records: pd.DataFrame, events: pd.DataFrame) -> pd.DataFrame:
+def columns(rows: pd.DataFrame, records: pd.DataFrame, events: pd.DataFrame, touch: np.ndarray | None = None) -> pd.DataFrame:
     """The columns KEPT and `lost` of `rows` (which has uid, t, cutter_id, follower_id, sdc, y, gb, vb, db), from the vehicle
-    records (scripts/s25_attempts.py) and lane changes of the same scenarios."""
+    records (scripts/s25_attempts.py) and lane changes of the same scenarios. touch: attempt_rows.touch of the rows."""
     c, t = ar.tracked(rows, records, "cutter"), rows["t"].to_numpy(float)
+    expected = ar.at_instant(rows, records, "expected_dist", "cutter")
     x = rows[["uid", "gb", "vb", "db", "sdc", "y"]].assign(
-        with_sdc=ar.with_sdc(rows, records), left=c["end"].to_numpy() - t, seg_left=c["t_last"].to_numpy() - t,
-        need=needed(rows, events))
+        with_sdc=ar.with_sdc(rows, records), near=expected <= NEAR, left=c["end"].to_numpy() - t,
+        seg_left=c["t_last"].to_numpy() - t, need=needed(rows, events), touch=np.nan if touch is None else touch)
     if not x.loc[x["sdc"] == 1, "with_sdc"].all():
         raise ValueError("the SDC does not drive with itself: records of other scenarios?")
     group = np.where(x["sdc"] == 1, 0, np.where(x["with_sdc"], 1, 2))
-    return x.assign(lost=x["seg_left"] - x["left"] >= GOES_ON_S - TOL, cell=group * N_DB + x["db"].to_numpy(int))
+    band = np.where(x["near"], np.digitize(expected, BANDS), len(DISTANCES) - 1)
+    return x.assign(lost=x["seg_left"] - x["left"] >= GOES_ON_S - TOL, cell=group * len(DISTANCES) + band)
 
 
 def collect(acc: dict, x: pd.DataFrame) -> None:
     """Add one part (columns(), whole scenarios) to acc: how long the records last in every cell, the number of segments, the
-    rows with a cut-in, and the rows of the strata of H1 that hold both kinds of follower and a cut-in: no other stratum
-    adds to a Mantel-Haenszel sum, nor to one over fewer rows or finer strata."""
+    rows with a cut-in or an attempt, and the rows of the strata of H1 that hold both kinds of follower and a cut-in: no
+    other stratum adds to a Mantel-Haenszel sum, nor to one over fewer rows or finer strata."""
     n = np.zeros((CELLS, 2, N + 1), dtype=np.int64)
     for c, g in x.groupby("cell"):
         n[int(c)] = counts(g["left"].to_numpy(), g["lost"].to_numpy())
     acc["ends"] = acc.get("ends", 0) + n
     acc["segments"] = acc.get("segments", 0) + x["uid"].nunique()
-    acc.setdefault("cut_ins", []).append(x.loc[x["y"] == 1, KEPT])
+    acc.setdefault("moves", []).append(x.loc[(x["y"] == 1) | np.isfinite(x["touch"]), KEPT])
     g = x.groupby(list(STRATA), sort=False)
     acc.setdefault("rows", []).append(
         x.loc[(g["y"].transform("max") == 1) & (g["sdc"].transform("max") > g["sdc"].transform("min")), KEPT])
@@ -172,7 +182,8 @@ def odds_ratio(p: dict, segments: int, n_boot: int, seed: int) -> dict:
     rng, draws = np.random.default_rng(seed), []
     for done in range(0, n_boot, 200):
         m = rng.multinomial(segments, share, size=min(200, n_boot - done))[:, :k]
-        draws.append((m @ p["num"]) / (m @ p["den"]))
+        with np.errstate(divide="ignore", invalid="ignore"):
+            draws.append((m @ p["num"]) / (m @ p["den"]))
     with np.errstate(divide="ignore", invalid="ignore"):
         log = np.log(np.concatenate(draws))
     se = float(np.std(log[np.isfinite(log)], ddof=1))
@@ -182,44 +193,51 @@ def odds_ratio(p: dict, segments: int, n_boot: int, seed: int) -> dict:
             "cut_ins_in_those_strata": p["cut_ins"]}
 
 
-def after_cut_in(x: pd.DataFrame, curves: np.ndarray) -> dict:
-    """Of the cut-ins after which the segment goes on for AFTER_S + GOES_ON_S or more: the share whose cutter is still on
-    record AFTER_S after the cut-in was complete, and the share expected from the curves of their cells."""
-    x = x[x["seg_left"] - x["need"] >= AFTER_S + GOES_ON_S]
+# ---- the block -------------------------------------------------------------------------------------
+
+def checks(x: pd.DataFrame, since: str, curves: np.ndarray) -> dict:
+    """Is the cutter of a lane change as likely to stay on record as the others of its cell? Of the rows with a value in `since`
+    (touch: C touches the line, the lane change is under way; need: the cut-in is complete) after which the segment goes on
+    for AFTER_S + GOES_ON_S or more: the share whose cutter is still on record AFTER_S later, and the share expected
+    from the curves."""
+    x = x[x["seg_left"] - x[since] >= AFTER_S + GOES_ON_S]
     out = {}
-    for v, name in KINDS:
-        g = x[x["sdc"] == v]
-        if len(g):
-            need, cell = g["need"].to_numpy(), g["cell"].to_numpy()
-            want = [float(at(curves[c], q + AFTER_S) / at(curves[c], q)) for c, q in zip(cell, need, strict=True)]
-            seen = (g["left"] >= g["need"] + AFTER_S - TOL).mean()
-            out[name] = {"cut_ins": len(g), "still_on_record": round(float(seen), 4), "expected": round(float(np.mean(want)), 4)}
-        else:
-            out[name] = {"cut_ins": 0}
+    for i, name in enumerate(GROUPS):
+        g = x[x["cell"] // len(DISTANCES) == i]
+        s, cell = g[since].to_numpy(), g["cell"].to_numpy()
+        want = [float(at(curves[c], q + AFTER_S) / at(curves[c], q)) for c, q in zip(cell, s, strict=True)]
+        out[name] = {"n": len(g), "still_on_record": round(float((g["left"] >= s + AFTER_S - TOL).mean()), 4),
+                     "expected": round(float(np.mean(want)), 4)} if len(g) else {"n": 0}
     return out
 
 
 def result(acc: dict, n_boot: int = 2000, seed: int = 20261213) -> dict:
     """The block post_hoc_h1_record_loss (module docstring) from the sums of collect()."""
-    ends = acc["ends"].reshape(len(GROUPS), N_DB, 2, N + 1)
+    ends = acc["ends"].reshape(len(GROUPS), len(DISTANCES), 2, N + 1)
     curves = np.stack([curve(n) for n in acc["ends"]])
-    shown = lambda s: [round(float(v), 4) for v in at(s, np.array(SHOWN_S, dtype=float))]      # noqa: E731
-    cut, x = pd.concat(acc["cut_ins"], ignore_index=True), pd.concat(acc["rows"], ignore_index=True)
-    w = {"registered": np.ones(len(x)),
-         "weighted": cut_in_weights(x["y"].to_numpy(), x["need"].to_numpy(), x["cell"].to_numpy(), curves)}
-    each = cut_in_weights(cut["y"].to_numpy(), cut["need"].to_numpy(), cut["cell"].to_numpy(), curves)
+    moves, x = pd.concat(acc["moves"], ignore_index=True), pd.concat(acc["rows"], ignore_index=True)
+    moves = moves[moves["near"]]
+    cut, near = moves[moves["y"] == 1], x["near"].to_numpy(bool)
+    each, w = (cut_in_weights(d["y"].to_numpy(), d["need"].to_numpy(), d["cell"].to_numpy(), curves) for d in (cut, x[near]))
     odds = {}
     for who, m in (("all_followers", np.ones(len(x), dtype=bool)), ("followers_with_sdc", x["with_sdc"].to_numpy(bool))):
-        odds[who] = {name + tail: odds_ratio(segment_sums(x[m], v[m], keys), acc["segments"], n_boot, seed)
-                     for name, v in w.items() for tail, keys in (("", ()), ("_and_sdc_distance", ("db",)))}
-    kind = {name: (cut["sdc"] == v).to_numpy() for v, name in KINDS}
+        for name, rows, weight in (("registered", m, np.ones(int(m.sum()))), ("near", m & near, np.ones(int((m & near).sum()))),
+                                   ("near_weighted", m & near, w[m[near]])):
+            for tail, keys in (("", ()), ("_and_sdc_distance", ("db",))):
+                odds.setdefault(who, {})[name + tail] = odds_ratio(segment_sums(x[rows], weight, keys), acc["segments"], n_boot, seed)
+    kind = {name: (cut["sdc"] == v).to_numpy() for v, name in KINDS if (cut["sdc"] == v).any()}
+
+    def shown(n: np.ndarray) -> list[float] | None:
+        return [round(float(v), 4) for v in at(curve(n), np.array(SHOWN_S, dtype=float))] if n[0].any() else None
+
     return {"segments": int(acc["segments"]),
-            "rows": {g: int(ends[i, :, 0].sum()) for i, g in enumerate(GROUPS)},
+            "rows": {g: {"all": int(ends[i, :, 0].sum()), "near": int(ends[i, :-1, 0].sum())} for i, g in enumerate(GROUPS)},
             "seconds_shown": list(SHOWN_S),
-            "still_on_record": {g: shown(curve(ends[i].sum(axis=0))) for i, g in enumerate(GROUPS)},
-            "still_on_record_by_distance_band": {g: [shown(curve(n)) for n in ends[i]] for i, g in enumerate(GROUPS)},
+            "still_on_record": {g: {"all": shown(ends[i].sum(axis=0)), "near": shown(ends[i, :-1].sum(axis=0)),
+                                    **{d: shown(ends[i, j]) for j, d in enumerate(DISTANCES)}} for i, g in enumerate(GROUPS)},
             "need_s": {k: dict(zip(("p05", "median", "p95"), np.round(np.percentile(cut.loc[m, "need"], [5, 50, 95]), 2).tolist(),
-                                   strict=True)) for k, m in kind.items() if m.any()},
-            "weight": {k: {"mean": round(float(each[m].mean()), 4), "max": round(float(each[m].max()), 4)}
-                       for k, m in kind.items() if m.any()},
-            "after_cut_in": after_cut_in(cut, curves), "odds_ratio": odds}
+                                   strict=True)) for k, m in kind.items()},
+            "weight": {k: {"mean": round(float(each[m].mean()), 4), "max": round(float(each[m].max()), 4)} for k, m in kind.items()},
+            "checks": {"after_touching_the_line": checks(moves[np.isfinite(moves["touch"])], "touch", curves),
+                       "after_the_cut_in": checks(cut, "need", curves)},
+            "odds_ratio": odds}
