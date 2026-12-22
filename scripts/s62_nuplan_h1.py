@@ -3,7 +3,7 @@
     WOMD_EXTERNAL=final python scripts/s62_nuplan_h1.py      # once, after the external plan is frozen: nuPlan val + test
     python scripts/s62_nuplan_h1.py                          # dry run: the same code on the WOMD development subset, whose
                                                              # H1-H5 it must reproduce (results/dev/confirmatory.json)
-    python scripts/s62_nuplan_h1.py --blind ROOT TABLES      # dry run on another nuPlan store (mini) with scrambled labels:
+    python scripts/s62_nuplan_h1.py --blind ROOT             # dry run on another nuPlan store (mini) with scrambled labels:
                                                              # the ego's rows are dropped, random followers take its place
 
 Rows, strata and estimator of H1 by the code of s45, s46 and s50; the ego of nuPlan in the place of the SDC; intervals
@@ -39,9 +39,8 @@ s50 = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(s50)
 s43, s44, s46, s48 = s50.s43, s50.s44, s50.s46, s50.s48
 
-ROOT = paths.DATA / "external" / "nuplan_valtest"                        # store/, links/ (scripts/s60_nuplan_ingest.py --root)
-TABLES = paths.FAST / "external" / "nuplan_valtest" / "derived"          # events and opportunity tables (s20, s22)
-MINI_LINKS = paths.DATA / "external" / "nuplan" / "links" / "nuplan_seg.parquet"
+ROOT = paths.FAST / "external" / "nuplan_valtest"         # store/, links/ (s60 --root) and derived/ (s20, s22 with WOMD_FAST_ROOT)
+IN_MINI = paths.CODE / "prereg" / "nuplan_logs_in_mini.json"
 WOMD = paths.RESULTS / "confirm"
 RESPONSES = {"H2": ("follower_is_sdc", "response"), "H3": ("follower_is_sdc", "f_min_after"),
              "H4": ("follower_is_sdc", "open_3"), "H5": ("cutter_is_sdc", "response")}
@@ -129,15 +128,24 @@ def analyse(parts: Iterable[pd.DataFrame], resp: dict, cluster: pd.Series, city:
                           "rows": s46.balance_from(balance), "responses": resp}}
 
 
-def nuplan(root: Path, tables: Path, blind: bool) -> dict:
+def inputs(root: Path) -> list[Path]:
+    """Every file the analysis of the nuPlan store under `root` reads (pinned by womdcut.external for the final run)."""
+    split = "nuplan_seg"
+    folders = [root / "store" / split / "tracks", root / "store" / split / "maps", root / "derived" / "v1" / "events" / split,
+               root / "derived" / "v1" / "opportunity" / split]
+    return [root / "store" / "index" / f"{split}.parquet", root / "links" / f"{split}.parquet",
+            *(p for f in folders for p in sorted(f.glob("*.parquet")))]
+
+
+def nuplan(root: Path, blind: bool) -> dict:
     """The analysis of the nuPlan store under `root`; blind: with scrambled labels."""
     links = pq.read_table(root / "links" / "nuplan_seg.parquet", columns=["uid", "archive", "log", "drive", "city", "duration_s"]).to_pandas()
-    mini = set(pq.read_table(MINI_LINKS, columns=["log"]).column("log").to_pylist())
-    out_of = links["log"].isin(set() if blind else mini)
+    in_mini = json.loads(IN_MINI.read_text())
+    out_of = links["log"].isin([] if blind else in_mini["val"] + in_mini["test"])
     drop, use = set(links.loc[out_of, "uid"].tolist()), links[~out_of]
     cluster, city = use.set_index("uid")["drive"], use.set_index("uid")["city"]
     rng = np.random.default_rng(20261222)
-    with nh.dataset("nuplan_seg", root / "store", tables):
+    with nh.dataset("nuplan_seg", root / "store", root / "derived"):
         rows = s46.s45.parts()
         if blind:
             rows = (nh.scramble(d, rng) for d in rows)
@@ -165,12 +173,14 @@ def womd_dev() -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--blind", nargs=2, type=Path, metavar=("ROOT", "TABLES"), default=None)
+    ap.add_argument("--blind", type=Path, metavar="ROOT", default=None)
     a = ap.parse_args(argv)
-    final = external.mode() == "final"                       # refuses unless code and inputs equal the frozen plan
+    final = external.name() == "final"                       # refuses unless code and inputs equal the frozen plan
     name = "nuplan_h1.json" if final else ("nuplan_h1_blind.json" if a.blind else "nuplan_h1_womd_dev.json")
     out_file = external.output_file(name)                    # refuses before any work if the result exists
-    res = nuplan(ROOT, TABLES, blind=False) if final else (nuplan(*a.blind, blind=True) if a.blind else womd_dev())
+    if final:
+        external.require([*inputs(ROOT), IN_MINI, WOMD / "confirmatory.json", WOMD / "cutin_by_gap.D1.json"])
+    res = nuplan(ROOT, blind=False) if final else (nuplan(a.blind, blind=True) if a.blind else womd_dev())
     note = {True: "nuPlan val + test, frozen external plan", False: "dry run: " + ("nuPlan with scrambled labels" if a.blind else
                                                                                    "WOMD development subset")}[final]
     out = external.stamp({"note": note, "alpha": nh.ALPHA, "boot": nh.BOOT, **res})
