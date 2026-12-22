@@ -54,14 +54,16 @@ KINDS = ((1, "sdc"), (0, "hdv"))
 
 # ---- how long records last -------------------------------------------------------------------------
 
-def counts(left: np.ndarray, lost: np.ndarray) -> np.ndarray:
-    """int [2, N + 1]: how many records end in the interval [k, k + 1) * STEP after their row's instant, all and lost ones; the
-    last column holds those that go on for LONGEST. The counts of parts of the rows add up."""
+def counts(left: np.ndarray, lost: np.ndarray, weight: np.ndarray | None = None) -> np.ndarray:
+    """[2, N + 1]: how many records end in the interval [k, k + 1) * STEP after their row's instant, all and lost ones; the last
+    column holds those that go on for LONGEST. The counts of parts of the rows add up. weight: how often each row counts
+    (sum of the weights instead of a number of rows)."""
     x = np.asarray(left, dtype=float)
     if not (x >= -TOL).all():
         raise ValueError("a cutter that is not on record at the instant of its row")
-    k = np.minimum(np.floor((x + TOL) / STEP), N).astype(np.int64)
-    return np.stack([np.bincount(k, minlength=N + 1), np.bincount(k[np.asarray(lost, dtype=bool)], minlength=N + 1)])
+    k, m = np.minimum(np.floor((x + TOL) / STEP), N).astype(np.int64), np.asarray(lost, dtype=bool)
+    w = (None, None) if weight is None else (weight, weight[m])
+    return np.stack([np.bincount(k, w[0], minlength=N + 1), np.bincount(k[m], w[1], minlength=N + 1)])
 
 
 def curve(n: np.ndarray) -> np.ndarray:
@@ -141,13 +143,13 @@ def collect(acc: dict, x: pd.DataFrame) -> None:
 # ---- the odds ratios -------------------------------------------------------------------------------
 
 def segment_sums(x: pd.DataFrame, weight: np.ndarray, keys: tuple[str, ...] = ()) -> dict:
-    """Mantel-Haenszel sums of each segment of `x` within STRATA (x keys): a row with a cut-in counts `weight` times, any
-    other once. uid, num and den per segment, and the cut-ins (each once) in strata that hold both kinds of follower."""
+    """Mantel-Haenszel sums of each segment of `x` within STRATA (x keys), each row counted `weight` times. uid, num and den per
+    segment, and the cut-ins (each once) in strata that hold both kinds of follower."""
     st = x.groupby([*STRATA, *keys], sort=False).ngroup().to_numpy()
     k = int(st.max()) + 1 if len(st) else 0
     y, s = x["y"].to_numpy(float), x["sdc"].to_numpy(float)
     e1, n1, e0, n0 = (np.bincount(st, weights=v, minlength=k) for v in
-                      (y * s * weight, (1 - y) * s, y * (1 - s) * weight, (1 - y) * (1 - s)))
+                      (y * s * weight, (1 - y) * s * weight, y * (1 - s) * weight, (1 - y) * (1 - s) * weight))
     with np.errstate(invalid="ignore"):
         num, den = e1 * n0 / (e1 + n1 + e0 + n0), e0 * n1 / (e1 + n1 + e0 + n0)
     code, uid = pd.factorize(x["uid"])
