@@ -108,11 +108,13 @@ def test_no_loss_no_change() -> None:
     assert r["still_on_record"]["human_other_direction"] == [1.0] * 6
 
 
-def test_a_weight_of_two_is_two_cut_ins() -> None:
+def test_a_weight_of_two_is_two_rows() -> None:
     rng = np.random.default_rng(5)
     x = world(1.2, {(1, True): 0.05, (0, True): 0.05, (0, False): 0.05}, 80, seed=5).assign(db=rng.integers(0, 3, 80 * 60))
-    w = np.where(x["y"] == 1, rng.integers(1, 4, len(x)), 1)
-    twice = x.loc[x.index.repeat(np.where(x["y"] == 1, w, 1))]
+    w = rng.integers(1, 4, len(x))
+    twice = x.loc[x.index.repeat(w)]
+    left, lost = x["left"].to_numpy(), x["lost"].to_numpy()
+    assert (rl.counts(left, lost, w.astype(float)) == rl.counts(np.repeat(left, w), np.repeat(lost, w))).all()
     for keys in ((), ("db",)):
         a, b = rl.segment_sums(x, w.astype(float), keys), rl.segment_sums(twice, np.ones(len(twice)), keys)
         assert (a["uid"] == b["uid"]).all() and np.allclose(a["num"], b["num"]) and np.allclose(a["den"], b["den"])
