@@ -65,9 +65,9 @@ Against the development dry run: H1 1.37 → 1.67 (the difference is within samp
   - Within segment: all rows 2.11; within 60 m 1.93; neither mined 1.81; both restrictions 1.67 (= H1).
   - The follower at the crossing is still F in 81% of the cut-ins in front of the SDC and 56% of those in front
     of human followers.
-- **By lag gap** (`s47`, within 60 m, neither mined, within segment): 0-5 m 2.33 [1.79, 3.06]; 5-10 m 1.76;
-  10-20 m 1.50; 20-40 m 1.64; >40 m 1.66. Every interval excludes 1, and the excess is largest for the shortest
-  gaps.
+- **By lag gap** (`s47`, within 60 m, neither mined, within segment): 0-5 m 2.33 [1.79, 3.06]; 5-10 m 1.75;
+  10-20 m 1.50; 20-40 m 1.64; >40 m 1.66. Every interval excludes 1. The point estimate is highest at 0-5 m, but the
+  differences between the bands are not resolved (approximate Cochran's Q, post hoc: p = 0.11).
 - **Responses** (`s44`).
   - B4, the SDC as follower, neither mined: `response` -0.12 [-0.18, -0.06]; `f_min_after` -0.12 [-0.18, -0.05].
   - B2, human followers when the SDC cuts in: +0.06 [0.01, 0.12] over all events, +0.11 [0.00, 0.23] neither
@@ -81,12 +81,17 @@ Against the development dry run: H1 1.37 → 1.67 (the difference is within samp
 
 ## What the results support
 
-Human drivers start cut-ins in front of the Waymo data-collection vehicle about 1.7 times as readily per
-opportunity as in front of human-driven followers. This holds at equal offered gaps and speeds, within the same
-segment, with fair detection and outside mined interactions. The excess is largest at the shortest gaps.
+(Wording revised on 2026-12-21; the numbers are unchanged.)
 
-When cut in on, the SDC gives way a little more, brakes a little harder and drops back further than human
-followers. Human followers give way less when the SDC is the one changing lanes.
+The odds that a human driver with an opportunity starts a cut-in that is then completed are 1.67 times as high ahead
+of the Waymo data-collection vehicle as ahead of a human-driven follower: within the same segment, at similar lag
+gaps and cutter speeds, with the cutter within 60 m of the SDC and neither vehicle mined. This is an odds ratio per
+0.5 s of opportunity, not a ratio of counts, and it does not separate trying more often from completing more often.
+
+When cut in on, the SDC's acceleration drops more than that of human followers (relative to its own motion just
+before the lane change), reaches a lower minimum and its headway opens further. The sizes are close to the bounds
+fixed in advance as negligible (0.10 m/s² and 0.10 s). While the SDC changes lanes, human followers give way less
+than to a human cutter (H5, the least certain of the five: 128 lane changes of the SDC).
 
 Together this is the pattern the bullying reading predicts. It is a set of conditional associations, not causal
 effects. WOMD does not label whether the SDC drove itself, so statements concern the vehicle as other road users
@@ -127,3 +132,32 @@ independent segments).
 The replication on the `validation` split (plan section 9, `prereg/VALIDATION_PLAN.md`, tag
 `prereg-v1-validation`) is recorded in `docs/VALIDATION.md`: each of H1-H5 met its criterion (same direction, and
 the confirmation estimate inside the validation 95% interval).
+
+## Further strata and event-time curves (deviation D3, post hoc)
+
+Run once on 2026-12-21 from the branch `confirm-deviations` with `WOMD_ALLOW_DEVIATION=D3`
+(`results/confirm/cutin_checks.D3.json`, `headway_recovery.D3.json`); every block that existed before equals the
+earlier results. Descriptive, decided after the results above were known, not corrected for multiple tests.
+
+H1's odds ratio with further strata inside its own:
+
+| Added strata | Odds ratio | Cut-ins in informative strata (SDC / human) |
+|---|---|---|
+| distance of the cutter from the SDC | 1.80 [1.58, 2.04] | 631 / 737 |
+| room ahead of the cutter in the target lane | 1.57 [1.40, 1.75] | 664 / 1,032 |
+| headway of the cutter to its own leader | 1.52 [1.36, 1.70] | 636 / 1,074 |
+| distance and room ahead | 1.59 [1.35, 1.87] | 391 / 345 |
+| all three | 1.60 [1.27, 2.00] | 216 / 161 |
+
+The room ahead is similar but not equal: a leader within 100 m in the target lane in 64% of the SDC's opportunities
+and 68% of the others. The excess persists within bands of it.
+
+Mean acceleration around the crossing (lane changes with a complete record from 4 s before to 5 s after it):
+- **SDC against human follower of a human cutter** (421 / 1,832 events): the SDC's mean lies below that of human
+  followers from about 1.5 s before the crossing to the end of the window, most at the crossing (-0.24 m/s²
+  [-0.32, -0.15]).
+- **Human follower of the SDC against a human cutter** (71 / 1,832 events): the curves do **not** show H5. Before the
+  crossing every interval of the difference includes zero; after it, 4 of 10 pointwise intervals lie below zero (the
+  followers of the SDC slowed more), the largest difference being -0.51 m/s² [-0.81, -0.24] at 1 s. H5 measures the
+  span from onset to crossing on 128 lane changes; it does not say that followers gave way less over the whole lane
+  change.
