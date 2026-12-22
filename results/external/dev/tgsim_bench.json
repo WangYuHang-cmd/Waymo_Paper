@@ -1,0 +1,1453 @@
+{
+ "note": "exploratory, development site",
+ "runs": [
+  {
+   "site": "6a6e-vfvi",
+   "run": 1,
+   "spread_m": 0.372,
+   "kept": true,
+   "seconds": 405.6,
+   "cars": 363
+  },
+  {
+   "site": "6a6e-vfvi",
+   "run": 2,
+   "spread_m": 0.357,
+   "kept": true,
+   "seconds": 266.7,
+   "cars": 324
+  },
+  {
+   "site": "6a6e-vfvi",
+   "run": 3,
+   "spread_m": 0.356,
+   "kept": true,
+   "seconds": 580.2,
+   "cars": 606
+  },
+  {
+   "site": "6a6e-vfvi",
+   "run": 4,
+   "spread_m": 0.317,
+   "kept": true,
+   "seconds": 255.2,
+   "cars": 277
+  }
+ ],
+ "windows": {
+  "6a6e-vfvi": 1570
+ },
+ "scenes": 1570,
+ "blocks": 26,
+ "statements": {
+  "viewpoint_as_modelled_does_not_explain_H1": {
+   "rule": "upper 95% limit of B below 1.52 in B2 and in B3",
+   "upper_limits": {
+    "B2": 1.5388,
+    "B3": 1.5054
+   },
+   "holds": false
+  },
+  "excess_stays_outside_the_negligible_range": {
+   "rule": "H1 / B has a lower 95% limit above 1.25 in B2",
+   "lower_limit": 1.0001,
+   "holds": false
+  },
+  "bench_detects_an_effect": {
+   "rule": "with a clean odds ratio of 1.67, B2 keeps at least 90% of its logarithm",
+   "share_kept": 1.5082,
+   "holds": true
+  }
+ },
+ "odds_ratios": {
+  "B0": {
+   "odds_ratio": {
+    "value": 0.9052,
+    "ci95": [
+     0.6257,
+     1.1579
+    ],
+    "log": -0.0996004286943444,
+    "se_log": 0.15434,
+    "unusable_draws": 0
+   }
+  },
+  "B1": {
+   "odds_ratio": {
+    "value": 0.9019,
+    "ci95": [
+     0.5866,
+     1.1591
+    ],
+    "log": -0.1032571036233604,
+    "se_log": 0.17426,
+    "unusable_draws": 0
+   },
+   "inflation": {
+    "value": 0.9964,
+    "ci95": [
+     0.8087,
+     1.1364
+    ],
+    "log": -0.003656674929016014,
+    "se_log": 0.08775,
+    "unusable_draws": 0
+   }
+  },
+  "B2": {
+   "odds_ratio": {
+    "value": 1.1754,
+    "ci95": [
+     0.7035,
+     1.6105
+    ],
+    "log": 0.1615811411382621,
+    "se_log": 0.20667,
+    "unusable_draws": 0
+   },
+   "inflation": {
+    "value": 1.2985,
+    "ci95": [
+     0.9688,
+     1.5388
+    ],
+    "log": 0.2611815698326065,
+    "se_log": 0.11821,
+    "unusable_draws": 0
+   }
+  },
+  "B3": {
+   "odds_ratio": {
+    "value": 0.9422,
+    "ci95": [
+     0.4425,
+     1.4706
+    ],
+    "log": -0.05957428521509298,
+    "se_log": 0.30321,
+    "unusable_draws": 0
+   },
+   "inflation": {
+    "value": 1.0408,
+    "ci95": [
+     0.5594,
+     1.5054
+    ],
+    "log": 0.04002614347925142,
+    "se_log": 0.25207,
+    "unusable_draws": 0
+   }
+  },
+  "B4": {
+   "odds_ratio": {
+    "value": 1.1625,
+    "ci95": [
+     0.7726,
+     1.5064
+    ],
+    "log": 0.15058903113286312,
+    "se_log": 0.16758,
+    "unusable_draws": 0
+   },
+   "inflation": {
+    "value": 1.2843,
+    "ci95": [
+     1.19,
+     1.3512
+    ],
+    "log": 0.2501894598272076,
+    "se_log": 0.03277,
+    "unusable_draws": 0
+   }
+  }
+ },
+ "odds_ratios_within_distance_bands": {
+  "B0": {
+   "odds_ratio": {
+    "value": 0.8197,
+    "ci95": [
+     0.5297,
+     1.1862
+    ],
+    "log": -0.19881954237920277,
+    "se_log": 0.20317,
+    "unusable_draws": 0
+   }
+  },
+  "B1": {
+   "odds_ratio": {
+    "value": 0.862,
+    "ci95": [
+     0.4943,
+     1.3007
+    ],
+    "log": -0.14848997138265665,
+    "se_log": 0.25009,
+    "unusable_draws": 0
+   },
+   "inflation": {
+    "value": 1.0516,
+    "ci95": [
+     0.7823,
+     1.2818
+    ],
+    "log": 0.05032957099654611,
+    "se_log": 0.12634,
+    "unusable_draws": 0
+   }
+  },
+  "B2": {
+   "odds_ratio": {
+    "value": 0.8747,
+    "ci95": [
+     0.484,
+     1.3501
+    ],
+    "log": -0.13391930098589644,
+    "se_log": 0.26227,
+    "unusable_draws": 0
+   },
+   "inflation": {
+    "value": 1.0671,
+    "ci95": [
+     0.7016,
+     1.4182
+    ],
+    "log": 0.06490024139330623,
+    "se_log": 0.17674,
+    "unusable_draws": 0
+   }
+  },
+  "B3": {
+   "odds_ratio": {
+    "value": 0.8117,
+    "ci95": [
+     0.328,
+     1.6607
+    ],
+    "log": -0.20861712498912574,
+    "se_log": 0.40656,
+    "unusable_draws": 0
+   },
+   "inflation": {
+    "value": 0.9903,
+    "ci95": [
+     0.4149,
+     1.9428
+    ],
+    "log": -0.009797582609922934,
+    "se_log": 0.3767,
+    "unusable_draws": 0
+   }
+  },
+  "B4": {
+   "odds_ratio": {
+    "value": 0.8541,
+    "ci95": [
+     0.5312,
+     1.2308
+    ],
+    "log": -0.15766698396091952,
+    "se_log": 0.20922,
+    "unusable_draws": 0
+   },
+   "inflation": {
+    "value": 1.042,
+    "ci95": [
+     0.9716,
+     1.0965
+    ],
+    "log": 0.041152558418283164,
+    "se_log": 0.03124,
+    "unusable_draws": 0
+   }
+  }
+ },
+ "h1_over_b": {
+  "B1": {
+   "value": 1.6731,
+   "ci95": [
+    1.3758,
+    2.0347
+   ],
+   "se_log": 0.09982
+  },
+  "B2": {
+   "value": 1.2838,
+   "ci95": [
+    1.0001,
+    1.6481
+   ],
+   "se_log": 0.12743
+  },
+  "B3": {
+   "value": 1.6016,
+   "ci95": [
+    0.9687,
+    2.648
+   ],
+   "se_log": 0.25652
+  },
+  "B4": {
+   "value": 1.298,
+   "ci95": [
+    1.1591,
+    1.4537
+   ],
+   "se_log": 0.05778
+  }
+ },
+ "counts": {
+  "B0": {
+   "rows_other": [
+    173423.0,
+    282928.0,
+    259369.0,
+    235517.0
+   ],
+   "rows_ref": [
+    21664.0,
+    11862.0,
+    2927.0,
+    1230.0
+   ],
+   "cuts_other": [
+    137.0,
+    225.0,
+    187.0,
+    136.0
+   ],
+   "cuts_ref": [
+    15.0,
+    10.0,
+    3.0,
+    2.0
+   ],
+   "cuts_in_strata_with_both": {
+    "ref": 29.0,
+    "other": 331.0
+   }
+  },
+  "B1": {
+   "rows_other": [
+    173482.0,
+    282853.0,
+    259471.0,
+    235876.0
+   ],
+   "rows_ref": [
+    21670.0,
+    11865.0,
+    2933.0,
+    1242.0
+   ],
+   "cuts_other": [
+    135.0,
+    222.0,
+    176.0,
+    138.0
+   ],
+   "cuts_ref": [
+    13.0,
+    11.0,
+    3.0,
+    2.0
+   ],
+   "cuts_in_strata_with_both": {
+    "ref": 28.0,
+    "other": 318.0
+   }
+  },
+  "B2": {
+   "rows_other": [
+    160606.0,
+    245784.0,
+    205712.0,
+    166235.0
+   ],
+   "rows_ref": [
+    21093.0,
+    12178.0,
+    3137.0,
+    1366.0
+   ],
+   "cuts_other": [
+    89.0,
+    139.0,
+    89.0,
+    52.0
+   ],
+   "cuts_ref": [
+    12.0,
+    10.0,
+    1.0,
+    1.0
+   ],
+   "cuts_in_strata_with_both": {
+    "ref": 24.0,
+    "other": 194.0
+   }
+  },
+  "B3": {
+   "rows_other": [
+    115508.0,
+    122975.0,
+    62039.0,
+    29482.0
+   ],
+   "rows_ref": [
+    20507.0,
+    12538.0,
+    3763.0,
+    1764.0
+   ],
+   "cuts_other": [
+    51.0,
+    39.0,
+    11.0,
+    4.0
+   ],
+   "cuts_ref": [
+    5.0,
+    7.0,
+    0.0,
+    0.0
+   ],
+   "cuts_in_strata_with_both": {
+    "ref": 12.0,
+    "other": 71.0
+   }
+  },
+  "B4": {
+   "rows_other": [
+    173423.0,
+    282928.0,
+    259369.0,
+    235517.0
+   ],
+   "rows_ref": [
+    21664.0,
+    11862.0,
+    2927.0,
+    1230.0
+   ],
+   "cuts_other": [
+    137.0,
+    225.0,
+    102.9,
+    74.8
+   ],
+   "cuts_ref": [
+    15.0,
+    10.0,
+    1.7,
+    1.1
+   ],
+   "cuts_in_strata_with_both": {
+    "ref": 27.2,
+    "other": 255.8
+   }
+  }
+ },
+ "cut_ins": {
+  "B1": {
+   "other": {
+    "clean": 685,
+    "clean_by_band": [
+     137,
+     225,
+     187,
+     136
+    ],
+    "by_band": {
+     "kept": [
+      127,
+      216,
+      166,
+      125
+     ],
+     "other_follower_kind": [
+      1,
+      0,
+      0,
+      0
+     ],
+     "not_a_row": [
+      8,
+      7,
+      15,
+      11
+     ],
+     "not_found": [
+      1,
+      2,
+      6,
+      0
+     ],
+     "gained_real": [
+      7,
+      4,
+      11,
+      7
+     ],
+     "gained_spurious": [
+      3,
+      1,
+      2,
+      2
+     ]
+    },
+    "share_of_clean": {
+     "lost": {
+      "value": 0.073,
+      "ci95": [
+       0.0542,
+       0.0939
+      ]
+     },
+     "lost_or_other_kind": {
+      "value": 0.0745,
+      "ci95": [
+       0.0553,
+       0.0953
+      ]
+     },
+     "gained": {
+      "value": 0.054,
+      "ci95": [
+       0.0389,
+       0.0723
+      ]
+     }
+    }
+   },
+   "ref": {
+    "clean": 30,
+    "clean_by_band": [
+     15,
+     10,
+     3,
+     2
+    ],
+    "by_band": {
+     "kept": [
+      12,
+      10,
+      3,
+      2
+     ],
+     "other_follower_kind": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "not_a_row": [
+      2,
+      0,
+      0,
+      0
+     ],
+     "not_found": [
+      1,
+      0,
+      0,
+      0
+     ],
+     "gained_real": [
+      0,
+      1,
+      0,
+      0
+     ],
+     "gained_spurious": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "share_of_clean": {
+     "lost": {
+      "value": 0.1,
+      "ci95": [
+       0.0,
+       0.2414
+      ]
+     },
+     "lost_or_other_kind": {
+      "value": 0.1,
+      "ci95": [
+       0.0,
+       0.2414
+      ]
+     },
+     "gained": {
+      "value": 0.0333,
+      "ci95": [
+       0.0,
+       0.1112
+      ]
+     }
+    }
+   }
+  },
+  "B2": {
+   "other": {
+    "clean": 685,
+    "clean_by_band": [
+     137,
+     225,
+     187,
+     136
+    ],
+    "by_band": {
+     "kept": [
+      83,
+      127,
+      84,
+      44
+     ],
+     "other_follower_kind": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "not_a_row": [
+      26,
+      47,
+      40,
+      29
+     ],
+     "not_found": [
+      28,
+      51,
+      63,
+      63
+     ],
+     "gained_real": [
+      5,
+      10,
+      4,
+      6
+     ],
+     "gained_spurious": [
+      0,
+      0,
+      4,
+      2
+     ]
+    },
+    "share_of_clean": {
+     "lost": {
+      "value": 0.5066,
+      "ci95": [
+       0.4572,
+       0.5565
+      ]
+     },
+     "lost_or_other_kind": {
+      "value": 0.5066,
+      "ci95": [
+       0.4572,
+       0.5565
+      ]
+     },
+     "gained": {
+      "value": 0.0453,
+      "ci95": [
+       0.031,
+       0.0603
+      ]
+     }
+    }
+   },
+   "ref": {
+    "clean": 30,
+    "clean_by_band": [
+     15,
+     10,
+     3,
+     2
+    ],
+    "by_band": {
+     "kept": [
+      12,
+      9,
+      1,
+      1
+     ],
+     "other_follower_kind": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "not_a_row": [
+      2,
+      0,
+      0,
+      1
+     ],
+     "not_found": [
+      1,
+      1,
+      2,
+      0
+     ],
+     "gained_real": [
+      0,
+      1,
+      0,
+      0
+     ],
+     "gained_spurious": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "share_of_clean": {
+     "lost": {
+      "value": 0.2333,
+      "ci95": [
+       0.1176,
+       0.4091
+      ]
+     },
+     "lost_or_other_kind": {
+      "value": 0.2333,
+      "ci95": [
+       0.1176,
+       0.4091
+      ]
+     },
+     "gained": {
+      "value": 0.0333,
+      "ci95": [
+       0.0,
+       0.1112
+      ]
+     }
+    }
+   }
+  },
+  "B3": {
+   "other": {
+    "clean": 685,
+    "clean_by_band": [
+     137,
+     225,
+     187,
+     136
+    ],
+    "by_band": {
+     "kept": [
+      42,
+      39,
+      11,
+      3
+     ],
+     "other_follower_kind": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "not_a_row": [
+      34,
+      25,
+      27,
+      9
+     ],
+     "not_found": [
+      61,
+      161,
+      149,
+      124
+     ],
+     "gained_real": [
+      6,
+      2,
+      0,
+      1
+     ],
+     "gained_spurious": [
+      1,
+      0,
+      0,
+      0
+     ]
+    },
+    "share_of_clean": {
+     "lost": {
+      "value": 0.8613,
+      "ci95": [
+       0.8344,
+       0.8829
+      ]
+     },
+     "lost_or_other_kind": {
+      "value": 0.8613,
+      "ci95": [
+       0.8344,
+       0.8829
+      ]
+     },
+     "gained": {
+      "value": 0.0146,
+      "ci95": [
+       0.0059,
+       0.0276
+      ]
+     }
+    }
+   },
+   "ref": {
+    "clean": 30,
+    "clean_by_band": [
+     15,
+     10,
+     3,
+     2
+    ],
+    "by_band": {
+     "kept": [
+      4,
+      7,
+      0,
+      0
+     ],
+     "other_follower_kind": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "not_a_row": [
+      4,
+      2,
+      0,
+      0
+     ],
+     "not_found": [
+      7,
+      1,
+      3,
+      2
+     ],
+     "gained_real": [
+      1,
+      0,
+      0,
+      0
+     ],
+     "gained_spurious": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "share_of_clean": {
+     "lost": {
+      "value": 0.6333,
+      "ci95": [
+       0.3998,
+       0.8401
+      ]
+     },
+     "lost_or_other_kind": {
+      "value": 0.6333,
+      "ci95": [
+       0.3998,
+       0.8401
+      ]
+     },
+     "gained": {
+      "value": 0.0333,
+      "ci95": [
+       0.0,
+       0.143
+      ]
+     }
+    }
+   }
+  }
+ },
+ "vehicle_steps_lost": {
+  "B1": {
+   "absent": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "occluded": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "lost": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "lost_in_all": 0.0
+  },
+  "B2": {
+   "absent": [
+    0.031,
+    0.0378,
+    0.0849,
+    0.1296,
+    0.1528
+   ],
+   "occluded": [
+    0.0313,
+    0.0823,
+    0.1282,
+    0.18,
+    0.2363
+   ],
+   "lost": [
+    0.0615,
+    0.1169,
+    0.202,
+    0.2861,
+    0.3536
+   ],
+   "lost_in_all": 0.2121
+  },
+  "B3": {
+   "absent": [
+    0.0621,
+    0.076,
+    0.168,
+    0.2574,
+    0.3044
+   ],
+   "occluded": [
+    0.1348,
+    0.4297,
+    0.6729,
+    0.8092,
+    0.888
+   ],
+   "lost": [
+    0.1886,
+    0.4724,
+    0.7268,
+    0.8575,
+    0.9223
+   ],
+   "lost_in_all": 0.6582
+  }
+ },
+ "sensitivity": {
+  "weight_per_cut_in": 0.9995,
+  "scenes_with_a_cut_in_ahead_of_the_reference": 30,
+  "settings": {
+   "B0": {
+    "odds_ratio": {
+     "value": 1.67,
+     "ci95": [
+      1.2061,
+      2.1156
+     ],
+     "log": 0.512823626428664,
+     "se_log": 0.14102,
+     "unusable_draws": 0
+    },
+    "share_of_log_kept": 1.0,
+    "share_ci95": [
+     1.0,
+     1.0
+    ]
+   },
+   "B1": {
+    "odds_ratio": {
+     "value": 1.6238,
+     "ci95": [
+      1.1323,
+      1.9895
+     ],
+     "log": 0.4847874321389519,
+     "se_log": 0.14794,
+     "unusable_draws": 0
+    },
+    "share_of_log_kept": 0.9453,
+    "share_ci95": [
+     0.4471,
+     1.3218
+    ]
+   },
+   "B2": {
+    "odds_ratio": {
+     "value": 2.1672,
+     "ci95": [
+      1.3848,
+      2.8505
+     ],
+     "log": 0.7734430837863572,
+     "se_log": 0.18301,
+     "unusable_draws": 0
+    },
+    "share_of_log_kept": 1.5082,
+    "share_ci95": [
+     0.9093,
+     2.3777
+    ]
+   },
+   "B3": {
+    "odds_ratio": {
+     "value": 1.7955,
+     "ci95": [
+      0.8351,
+      2.6997
+     ],
+     "log": 0.5852903381969495,
+     "se_log": 0.29895,
+     "unusable_draws": 0
+    },
+    "share_of_log_kept": 1.1413,
+    "share_ci95": [
+     -0.5288,
+     2.0323
+    ]
+   },
+   "B4": {
+    "odds_ratio": {
+     "value": 2.1744,
+     "ci95": [
+      1.4903,
+      2.7406
+     ],
+     "log": 0.7767568470296506,
+     "se_log": 0.15254,
+     "unusable_draws": 0
+    },
+    "share_of_log_kept": 1.5147,
+    "share_ci95": [
+     1.3072,
+     2.1611
+    ]
+   }
+  }
+ },
+ "responses": {
+  "distance_share_in_womd": [
+   0.1752,
+   0.3205,
+   0.2609,
+   0.1776,
+   0.0658
+  ],
+  "B1": {
+   "a_before": {
+    "n": [
+     99,
+     119,
+     134,
+     89,
+     45
+    ],
+    "mean_error": [
+     0.0026,
+     -0.0007,
+     -0.0035,
+     -0.0078,
+     0.0153
+    ],
+    "sd_error": [
+     0.0292,
+     0.0349,
+     0.0316,
+     0.0374,
+     0.0446
+    ],
+    "sd_clean": 0.3432,
+    "lost": 0,
+    "bias_of_human_followers": {
+     "value": -0.0011,
+     "ci95": [
+      -0.0042,
+      0.0023
+     ]
+    },
+    "difference_sdc_minus_human_created": {
+     "value": 0.0011,
+     "ci95": [
+      -0.0023,
+      0.0042
+     ]
+    }
+   },
+   "a_during": {
+    "n": [
+     100,
+     120,
+     135,
+     93,
+     44
+    ],
+    "mean_error": [
+     -0.001,
+     -0.0004,
+     0.0002,
+     -0.0043,
+     -0.0041
+    ],
+    "sd_error": [
+     0.0217,
+     0.0293,
+     0.0355,
+     0.0615,
+     0.0443
+    ],
+    "sd_clean": 0.3767,
+    "lost": 0,
+    "bias_of_human_followers": {
+     "value": -0.0013,
+     "ci95": [
+      -0.0051,
+      0.002
+     ]
+    },
+    "difference_sdc_minus_human_created": {
+     "value": 0.0013,
+     "ci95": [
+      -0.002,
+      0.0051
+     ]
+    }
+   },
+   "response": {
+    "n": [
+     99,
+     119,
+     134,
+     89,
+     44
+    ],
+    "mean_error": [
+     -0.0037,
+     0.0006,
+     0.004,
+     0.0046,
+     -0.0187
+    ],
+    "sd_error": [
+     0.0428,
+     0.0528,
+     0.0573,
+     0.0856,
+     0.0739
+    ],
+    "sd_clean": 0.5396,
+    "lost": 0,
+    "bias_of_human_followers": {
+     "value": 0.0002,
+     "ci95": [
+      -0.0061,
+      0.0058
+     ]
+    },
+    "difference_sdc_minus_human_created": {
+     "value": -0.0002,
+     "ci95": [
+      -0.0058,
+      0.0061
+     ]
+    }
+   },
+   "f_min_after": {
+    "n": [
+     112,
+     160,
+     150,
+     91,
+     48
+    ],
+    "mean_error": [
+     -0.013,
+     -0.038,
+     -0.0423,
+     -0.0405,
+     -0.0678
+    ],
+    "sd_error": [
+     0.0499,
+     0.0701,
+     0.0761,
+     0.1018,
+     0.1097
+    ],
+    "sd_clean": 0.5291,
+    "lost": 0,
+    "bias_of_human_followers": {
+     "value": -0.0371,
+     "ci95": [
+      -0.0469,
+      -0.0277
+     ]
+    },
+    "difference_sdc_minus_human_created": {
+     "value": 0.0371,
+     "ci95": [
+      0.0277,
+      0.0469
+     ]
+    }
+   }
+  },
+  "B3": {
+   "a_before": {
+    "n": [
+     99,
+     119,
+     134,
+     89,
+     45
+    ],
+    "mean_error": [
+     0.0003,
+     -0.0007,
+     0.004,
+     -0.0092,
+     -0.002
+    ],
+    "sd_error": [
+     0.0362,
+     0.0503,
+     0.0434,
+     0.0678,
+     0.0682
+    ],
+    "sd_clean": 0.3432,
+    "lost": 0,
+    "bias_of_human_followers": {
+     "value": -0.0009,
+     "ci95": [
+      -0.0052,
+      0.0025
+     ]
+    },
+    "difference_sdc_minus_human_created": {
+     "value": 0.0009,
+     "ci95": [
+      -0.0025,
+      0.0052
+     ]
+    }
+   },
+   "a_during": {
+    "n": [
+     100,
+     120,
+     135,
+     93,
+     44
+    ],
+    "mean_error": [
+     0.0055,
+     0.0043,
+     -0.0013,
+     0.012,
+     -0.0036
+    ],
+    "sd_error": [
+     0.0311,
+     0.0468,
+     0.0464,
+     0.0583,
+     0.0549
+    ],
+    "sd_clean": 0.3767,
+    "lost": 0,
+    "bias_of_human_followers": {
+     "value": 0.0039,
+     "ci95": [
+      -0.0018,
+      0.0097
+     ]
+    },
+    "difference_sdc_minus_human_created": {
+     "value": -0.0039,
+     "ci95": [
+      -0.0097,
+      0.0018
+     ]
+    }
+   },
+   "response": {
+    "n": [
+     99,
+     119,
+     134,
+     89,
+     44
+    ],
+    "mean_error": [
+     0.0051,
+     0.0049,
+     -0.0061,
+     0.0202,
+     -0.0003
+    ],
+    "sd_error": [
+     0.054,
+     0.0841,
+     0.0725,
+     0.1078,
+     0.1052
+    ],
+    "sd_clean": 0.5396,
+    "lost": 0,
+    "bias_of_human_followers": {
+     "value": 0.0044,
+     "ci95": [
+      -0.0012,
+      0.0118
+     ]
+    },
+    "difference_sdc_minus_human_created": {
+     "value": -0.0044,
+     "ci95": [
+      -0.0118,
+      0.0012
+     ]
+    }
+   },
+   "f_min_after": {
+    "n": [
+     112,
+     160,
+     150,
+     91,
+     48
+    ],
+    "mean_error": [
+     -0.0271,
+     -0.0533,
+     -0.0554,
+     -0.0559,
+     -0.075
+    ],
+    "sd_error": [
+     0.0819,
+     0.0906,
+     0.1103,
+     0.1103,
+     0.1226
+    ],
+    "sd_clean": 0.5291,
+    "lost": 0,
+    "bias_of_human_followers": {
+     "value": -0.0511,
+     "ci95": [
+      -0.0615,
+      -0.042
+     ]
+    },
+    "difference_sdc_minus_human_created": {
+     "value": 0.0511,
+     "ci95": [
+      0.042,
+      0.0615
+     ]
+    }
+   }
+  }
+ },
+ "monte_carlo": {
+  "scenes": 300,
+  "replicates": 5,
+  "B1": {
+   "B": [
+    1.074,
+    0.875,
+    0.8173,
+    0.7799,
+    0.69
+   ],
+   "sd_log_B": 0.16355,
+   "sd_log_B_scaled_to_all_scenes": 0.07149,
+   "se_log_B_of_the_main_run": 0.08775,
+   "se_log_B_in_these_scenes": {
+    "one_draw": 0.13568,
+    "draws_averaged": 0.09801
+   }
+  },
+  "B2": {
+   "B": [
+    0.9848,
+    0.9252,
+    0.6452,
+    1.8226,
+    1.213
+   ],
+   "sd_log_B": 0.38148,
+   "sd_log_B_scaled_to_all_scenes": 0.16676,
+   "se_log_B_of_the_main_run": 0.11821,
+   "se_log_B_in_these_scenes": {
+    "one_draw": 0.32126,
+    "draws_averaged": 0.14789
+   }
+  },
+  "B3": {
+   "B": [
+    1.2628,
+    0.9336,
+    1.0545,
+    1.3707,
+    2.3088
+   ],
+   "sd_log_B": 0.34867,
+   "sd_log_B_scaled_to_all_scenes": 0.15242,
+   "se_log_B_of_the_main_run": 0.25207,
+   "se_log_B_in_these_scenes": {
+    "one_draw": 0.69009,
+    "draws_averaged": 0.53022
+   }
+  }
+ },
+ "seconds_per_scene": {
+  "B0": 0.245,
+  "B1": 0.25,
+  "B2": 0.254,
+  "B3": 0.217,
+  "B4": 0.005
+ },
+ "run": {
+  "seconds": 4,
+  "peak_worker_mb": 0,
+  "tables": "external/tgsim/bench/dev/b0bd3b5ccf3c6abd"
+ },
+ "provenance": {
+  "external": "dev",
+  "tag": null,
+  "commit": "f86d0d88f0bfd454b1dbc13121bd6f6a1b734e48",
+  "code_modified_since_commit": true,
+  "argv": [],
+  "deviation": null,
+  "manifest_sha256": null,
+  "software": {
+   "python": "3.12.4",
+   "numpy": "2.1.1",
+   "pandas": "2.2.2",
+   "scipy": "1.17.1",
+   "statsmodels": "0.15.0",
+   "patsy": "1.0.3",
+   "pyarrow": "23.0.1"
+  },
+  "software_changed_since_freeze": []
+ }
+}
