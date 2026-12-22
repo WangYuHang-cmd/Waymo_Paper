@@ -4,8 +4,8 @@
 
 For every scenario (misaligned ones and those without a map skipped, as in scripts/s22_opportunity.py) the attempts of
 womdcut.attempts.attempts (every move of a vehicle up to or over the line to a neighbour lane whose onset was observed,
-completed or not) and the records of womdcut.attempts.vehicle_records (box size, runs of valid states and direction
-against the SDC's of every vehicle), each with uid, shard and dev added. Computed per scenario; nothing is compared.
+completed or not) and the records of womdcut.attempts.vehicle_records (box size, runs of valid states, direction against the
+SDC's and expected distance from it, of every vehicle), each with uid, shard and dev added. Computed per scenario; nothing is compared.
 Output: $WOMD_FAST_ROOT/derived/<run>/attempts<_dev>/<split>/part-NNN.parquet and .../records<_dev>/<split>/part-NNN.parquet
 (numbered as the store parts, hence as the parts of the opportunity table); a part is done when both files exist. Read by
 the post hoc blocks of scripts/s46_dev_cutin_checks.py. Refuses to start with less than MIN_BUDGET_GB left under the cap of
@@ -45,7 +45,8 @@ SCHEMAS = {
     "records": pa.schema([*KEYS, ("track", pa.int32()), ("object_id", pa.int64()), ("is_sdc", pa.bool_()),
                           ("length", pa.float32()), ("width", pa.float32()), ("n_valid", pa.int32()),
                           ("run_start", pa.list_(pa.float64())), ("run_end", pa.list_(pa.float64())),
-                          ("t_last", pa.float64()), ("grid_t", pa.list_(pa.float32())), ("with_sdc", pa.list_(pa.int8()))])}
+                          ("t_last", pa.float64()), ("grid_t", pa.list_(pa.float32())), ("with_sdc", pa.list_(pa.int8())),
+                          ("expected_dist", pa.list_(pa.float32()))])}
 
 
 def scenario_rows(s) -> dict[str, list[dict]]:

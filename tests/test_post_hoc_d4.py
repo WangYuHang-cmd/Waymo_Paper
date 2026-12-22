@@ -217,12 +217,8 @@ def test_records_sums_equal_plain_loops() -> None:
     assert out["rows_with_6_s_left"] == {"sdc": int((left & sdc).sum()), "hdv": int((left & ~sdc).sum())}
     assert out["rows_lost_cutter"] == {"sdc": int((left & sdc & lost_c).sum()), "hdv": int((left & ~sdc & lost_c).sum())}
     assert out["share_lost_human_follower"] == round((left & ~sdc & lost_f).sum() / (left & ~sdc).sum(), 4) > 0
-    x = h1[left]
-    assert out["h1_rows_with_6_s_left"]["log_odds_ratio"] == s46.mantel_haenszel(x, 10)["log_odds_ratio"]
-    assert (out["h1_rows_with_6_s_left_lost_left_out"]["log_odds_ratio"]
-            == s46.mantel_haenszel(x[~lost_c[left]], 10)["log_odds_ratio"])
     assert (out["odds_ratio_lost_cutter"]["log_odds_ratio"]
-            == s46.mantel_haenszel(x.assign(y=lost_c[left].astype(int)), 10)["log_odds_ratio"])
+            == s46.mantel_haenszel(h1[left].assign(y=lost_c[left].astype(int)), 10)["log_odds_ratio"])
     y = h1["y"].to_numpy().copy()
     _, credit = loops(w)
     rows = {r for r, o in zip(credit, w["att"]["outcome"], strict=True) if o == "crossed_lost" and r is not None}

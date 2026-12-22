@@ -61,24 +61,43 @@ def inside(rows: pd.DataFrame, att: pd.DataFrame) -> np.ndarray:
     return out
 
 
-def with_sdc(rows: pd.DataFrame, rec: pd.DataFrame, who: str = "follower") -> np.ndarray:
-    """bool, per row: at the row's instant its follower (or its cutter, `who`) drives with the SDC, i.e. the two headings
-    are less than attempts.WITH_SDC apart. ValueError where the records do not hold that vehicle at that instant."""
+def at_instant(rows: pd.DataFrame, rec: pd.DataFrame, column: str, who: str) -> np.ndarray:
+    """float, per row: the entry of `column` (with_sdc or expected_dist of womdcut.attempts.vehicle_records) for the row's cutter
+    (`who` = "cutter") or follower ("follower") at the row's instant. ValueError where the records do not hold that vehicle
+    at that instant."""
     ids = pd.concat([rec[["uid", "object_id"]],
                      pd.DataFrame({"uid": rows["uid"].to_numpy(), "object_id": rows[f"{who}_id"].to_numpy()})], ignore_index=True)
     code = ids.groupby(["uid", "object_id"], sort=False).ngroup().to_numpy().astype(float)
     n = rec["grid_t"].map(len).to_numpy()
     key = np.repeat(code[:len(rec)], n) * SPAN + np.concatenate([*rec["grid_t"], np.zeros(0)]).astype(float)
-    value = np.concatenate([*rec["with_sdc"], np.zeros(0)]).astype(np.int64)
+    value = np.concatenate([*rec[column], np.zeros(0)]).astype(float)
     order = np.argsort(key, kind="stable")
     key, value = key[order], value[order]
     want = code[len(rec):] * SPAN + rows["t"].to_numpy(float)
     at = np.searchsorted(key, want - SAME_T)
     found = at < key.size
     found[found] = np.abs(key[at[found]] - want[found]) <= SAME_T
-    if not found.all() or not (value[at] >= 0).all():
-        raise ValueError("rows whose vehicle has no state in the records table: tables of other scenarios?")
-    return value[at] == 1
+    if not found.all():
+        raise ValueError("rows whose vehicle has no record at their instant: tables of other scenarios?")
+    return value[at]
+
+
+def with_sdc(rows: pd.DataFrame, rec: pd.DataFrame) -> np.ndarray:
+    """bool, per row: at the row's instant its follower drives with the SDC, i.e. the two headings are less than
+    attempts.WITH_SDC apart."""
+    value = at_instant(rows, rec, "with_sdc", "follower")
+    if not (value >= 0).all():
+        raise ValueError("rows whose follower has no state at their instant: tables of other scenarios?")
+    return value == 1
+
+
+def touch(rows: pd.DataFrame, raw: pd.DataFrame, att: pd.DataFrame) -> np.ndarray:
+    """s, per row: how long after the row's instant the attempt credited to its opportunity (credit) touches the line
+    (t_reach), NaN for the rows without an attempt."""
+    c = credit(raw, att)
+    c = c.assign(t_reach=att["t_reach"].to_numpy(float)[c["attempt"].to_numpy(int)]).drop_duplicates(list(OPPORTUNITY))
+    m = rows[list(OPPORTUNITY)].merge(c, on=list(OPPORTUNITY), how="left")
+    return m["t_reach"].to_numpy(float) - rows["t"].to_numpy(float)
 
 
 def tracked(rows: pd.DataFrame, rec: pd.DataFrame, who: str) -> pd.DataFrame:
