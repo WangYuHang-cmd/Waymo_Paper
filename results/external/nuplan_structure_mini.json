@@ -1,0 +1,625 @@
+{
+ "logs": {
+  "total": {
+   "logs": 64,
+   "hours": 7.21,
+   "segments": 1272
+  },
+  "by_city": {
+   "boston": {
+    "logs": 5,
+    "hours": 0.54,
+    "segments": 95,
+    "segments_per_log": {
+     "n": 5,
+     "p0": 14.0,
+     "p50": 19.0,
+     "p100": 25.0
+    }
+   },
+   "las_vegas": {
+    "logs": 48,
+    "hours": 5.67,
+    "segments": 1002,
+    "segments_per_log": {
+     "n": 48,
+     "p0": 17.0,
+     "p50": 20.0,
+     "p100": 27.0
+    }
+   },
+   "pittsburgh": {
+    "logs": 5,
+    "hours": 0.5,
+    "segments": 88,
+    "segments_per_log": {
+     "n": 5,
+     "p0": 4.0,
+     "p50": 20.0,
+     "p100": 24.0
+    }
+   },
+   "singapore": {
+    "logs": 6,
+    "hours": 0.5,
+    "segments": 87,
+    "segments_per_log": {
+     "n": 6,
+     "p0": 4.0,
+     "p50": 13.5,
+     "p100": 28.0
+    }
+   }
+  },
+  "native_step_s": {
+   "min": 0.04274,
+   "median": 0.05,
+   "max": 0.05725
+  },
+  "steps_missing": 0,
+  "gaps_over_max": 0,
+  "share_of_time_not_used": 0.0195
+ },
+ "segments": {
+  "n_steps": {
+   "200": 1272
+  },
+  "flags": {
+   "0": 1260,
+   "2": 12
+  },
+  "vehicles_per_segment": {
+   "all": {
+    "n": 1272,
+    "p5": 12.0,
+    "p25": 39.0,
+    "p50": 62.0,
+    "p75": 87.0,
+    "p95": 136.9
+   },
+   "boston": {
+    "n": 95,
+    "p5": 20.7,
+    "p25": 36.5,
+    "p50": 54.0,
+    "p75": 70.0,
+    "p95": 104.9
+   },
+   "las_vegas": {
+    "n": 1002,
+    "p5": 23.0,
+    "p25": 47.0,
+    "p50": 67.5,
+    "p75": 95.0,
+    "p95": 143.95
+   },
+   "pittsburgh": {
+    "n": 88,
+    "p5": 16.0,
+    "p25": 32.5,
+    "p50": 44.0,
+    "p75": 60.25,
+    "p95": 88.65
+   },
+   "singapore": {
+    "n": 87,
+    "p5": 3.0,
+    "p25": 5.5,
+    "p50": 8.0,
+    "p75": 13.5,
+    "p95": 40.7
+   },
+   "womd_dev": {
+    "n": 10746,
+    "p5": 18.0,
+    "p25": 42.0,
+    "p50": 72.0,
+    "p75": 113.0,
+    "p95": 203.75
+   }
+  }
+ },
+ "city_maps": {
+  "singapore": {
+   "lanes": 1189,
+   "connectors": 1547,
+   "bike_lanes": 0,
+   "km": 63.1,
+   "length_share_connector": 0.5054,
+   "lane_neighbour_rows": 676,
+   "connector_neighbour_rows": 512
+  },
+  "boston": {
+   "lanes": 1230,
+   "connectors": 1789,
+   "bike_lanes": 18,
+   "km": 81.9,
+   "length_share_connector": 0.5195,
+   "lane_neighbour_rows": 514,
+   "connector_neighbour_rows": 342
+  },
+  "las_vegas": {
+   "lanes": 2039,
+   "connectors": 2544,
+   "bike_lanes": 0,
+   "km": 149.3,
+   "length_share_connector": 0.5555,
+   "lane_neighbour_rows": 2464,
+   "connector_neighbour_rows": 1938
+  },
+  "pittsburgh": {
+   "lanes": 368,
+   "connectors": 594,
+   "bike_lanes": 29,
+   "km": 32.7,
+   "length_share_connector": 0.3618,
+   "lane_neighbour_rows": 132,
+   "connector_neighbour_rows": 70
+  }
+ },
+ "lane_changes": {
+  "nuplan": {
+   "segments": 1272,
+   "vehicle_seconds": 683206,
+   "share_of_vehicle_time_on_a_lane": 0.8623,
+   "vehicle_km": 2220.2,
+   "switches": 3274,
+   "valid": 2394,
+   "valid_per_1000_vehicle_s": 3.504,
+   "valid_per_1000_vehicle_s_on_a_lane": 4.063,
+   "valid_per_vehicle_km": 1.078,
+   "valid_share_junction": 0.2348,
+   "valid_share_junction_there_and_back": 0.0079,
+   "valid_share_across_a_joint": 0.2348,
+   "valid_share_onset_not_observed": 0.3881,
+   "reference_vehicle_mean_speed_mps": 3.94
+  },
+  "womd_dev": {
+   "segments": 10726,
+   "vehicle_seconds": 6836163,
+   "share_of_vehicle_time_on_a_lane": 0.5175,
+   "vehicle_km": 18835.6,
+   "switches": 27164,
+   "valid": 19888,
+   "valid_per_1000_vehicle_s": 2.909,
+   "valid_per_1000_vehicle_s_on_a_lane": 5.621,
+   "valid_per_vehicle_km": 1.056,
+   "valid_share_junction": 0.2323,
+   "valid_share_junction_there_and_back": 0.0383,
+   "valid_share_across_a_joint": 0.0199,
+   "valid_share_onset_not_observed": 0.3677,
+   "reference_vehicle_mean_speed_mps": 5.69
+  },
+  "nuplan_m5": {
+   "segments": 1272,
+   "vehicle_seconds": 683206,
+   "share_of_vehicle_time_on_a_lane": 0.8625,
+   "vehicle_km": 2220.2,
+   "switches": 4605,
+   "valid": 3369,
+   "valid_per_1000_vehicle_s": 4.931,
+   "valid_per_1000_vehicle_s_on_a_lane": 5.717,
+   "valid_per_vehicle_km": 1.517,
+   "valid_share_junction": 0.1861,
+   "valid_share_junction_there_and_back": 0.0546,
+   "valid_share_across_a_joint": 0.0493,
+   "valid_share_onset_not_observed": 0.3888,
+   "reference_vehicle_mean_speed_mps": 3.94
+  }
+ },
+ "opportunities": {
+  "nuplan": {
+   "rows": 133916,
+   "share_junction": 0.0
+  },
+  "womd_dev": {
+   "rows": 1800808,
+   "share_junction": 0.1786
+  },
+  "nuplan_m5": {
+   "rows": 270773,
+   "share_junction": 0.0273
+  }
+ },
+ "ego_yield": {
+  "opportunity_rows": {
+   "total": 6422,
+   "by_city": {
+    "boston": 181,
+    "las_vegas": 6153,
+    "pittsburgh": 57,
+    "singapore": 31
+   }
+  },
+  "cut_ins": {
+   "total": 10,
+   "by_city": {
+    "boston": 0,
+    "las_vegas": 10,
+    "pittsburgh": 0,
+    "singapore": 0
+   },
+   "scaled_to_val_test": {
+    "expected": 218,
+    "interval": [
+     105,
+     401
+    ]
+   }
+  },
+  "response_events": {
+   "total": 28,
+   "by_city": {
+    "boston": 0,
+    "las_vegas": 27,
+    "pittsburgh": 1,
+    "singapore": 0
+   },
+   "scaled_to_val_test": {
+    "expected": 633,
+    "interval": [
+     420,
+     914
+    ]
+   }
+  }
+ },
+ "cost": {
+  "per_log": {
+   "total_s": {
+    "n": 64,
+    "p50": 8.435,
+    "p95": 20.908,
+    "p100": 28.49
+   },
+   "extract_s": {
+    "n": 64,
+    "p50": 5.91,
+    "p95": 11.733,
+    "p100": 22.58
+   },
+   "read_s": {
+    "n": 64,
+    "p50": 1.51,
+    "p95": 5.442,
+    "p100": 21.06
+   },
+   "peak_rss_mb": {
+    "n": 64,
+    "p50": 212.5,
+    "p95": 245.335,
+    "p100": 255.1
+   },
+   "database_gb": {
+    "n": 64,
+    "p50": 0.25,
+    "p95": 0.354,
+    "p100": 0.432
+   }
+  },
+  "ingest_s": 568,
+  "stored_gb": 0.295,
+  "stored_mb_per_segment": 0.232,
+  "projection_val_test": {
+   "logs": 2730,
+   "hours": 193.73,
+   "gb_databases": 324.8,
+   "segments": 34192,
+   "stored_gb": 7.9,
+   "ingest_h_by_database_size": 3.5,
+   "ingest_h_by_recorded_time": 4.2
+  }
+ },
+ "ego_yield_m5": {
+  "opportunity_rows": {
+   "total": 13368,
+   "by_city": {
+    "boston": 293,
+    "las_vegas": 12971,
+    "pittsburgh": 65,
+    "singapore": 39
+   }
+  },
+  "cut_ins": {
+   "total": 43,
+   "by_city": {
+    "boston": 0,
+    "las_vegas": 43,
+    "pittsburgh": 0,
+    "singapore": 0
+   },
+   "scaled_to_val_test": {
+    "expected": 937,
+    "interval": [
+     678,
+     1263
+    ]
+   }
+  },
+  "response_events": {
+   "total": 37,
+   "by_city": {
+    "boston": 0,
+    "las_vegas": 36,
+    "pittsburgh": 1,
+    "singapore": 0
+   },
+   "scaled_to_val_test": {
+    "expected": 829,
+    "interval": [
+     584,
+     1142
+    ]
+   }
+  }
+ },
+ "geometry": {
+  "nuplan": {
+   "segments": 1272,
+   "ego_reference": {
+    "steps": 18939,
+    "offset_of_no_slip_point_m": -1.35,
+    "rms_lateral_velocity_mps_at_offset_m": {
+     "0.0": 0.2838,
+     "-1.461": 0.0571
+    },
+    "p8_m": {
+     "ego": 1.359,
+     "other_vehicles": 0.881
+    },
+    "from_pose_m": 0.111
+   },
+   "overlaps": {
+    "tracks_inside_the_ego": 0,
+    "steps": 0
+   },
+   "tracks": {
+    "per_segment": 65.1,
+    "valid_steps": {
+     "n": 82751,
+     "p5": 4.0,
+     "p25": 20.0,
+     "p50": 56.0,
+     "p75": 131.0,
+     "p95": 200.0
+    },
+    "share_with_gap": 0.0,
+    "share_length_iqr_over_5cm": 0.8139,
+    "distance_from_ego_m": {
+     "n": 68523,
+     "p50": 38.558,
+     "p90": 67.865,
+     "p99": 78.448,
+     "p100": 84.085
+    },
+    "raw_minus_smoothed_position_m": {
+     "n": 164460,
+     "p50": 0.03,
+     "p90": 0.107,
+     "p99": 0.303
+    }
+   },
+   "lanes": {
+    "lanes_per_segment": 281.6,
+    "length_share_connector": 0.5572,
+    "share_of_vehicle_time_on_a_lane": 0.8623,
+    "share_of_moving_time_on_a_lane": 0.9882,
+    "of_moving_time_on_a_lane": {
+     "on_connector": 0.5304,
+     "on_straight_connector_no_signal": 0.2219,
+     "on_straight_connector_signal": 0.1997,
+     "on_turning_connector": 0.1088,
+     "on_marked_lane_m5": 0.0944,
+     "with_neighbour": 0.4429,
+     "with_neighbour_m5": 0.8837
+    },
+    "offset_from_centreline_m": {
+     "n": 88691,
+     "p50": 0.291,
+     "p90": 0.921,
+     "p99": 1.7
+    },
+    "angle_to_lane_rad": {
+     "n": 88691,
+     "p50": 0.013,
+     "p90": 0.063,
+     "p99": 0.22
+    }
+   },
+   "lane_changes": {
+    "valid": 3369,
+    "share_marked": 0.1861,
+    "share_common_end": 0.0,
+    "by_speed_mps": {
+     "0-5": {
+      "vehicle_km": 275.108,
+      "per_km": 1.7557
+     },
+     "5-10": {
+      "vehicle_km": 878.314,
+      "per_km": 1.8444
+     },
+     "10-15": {
+      "vehicle_km": 931.887,
+      "per_km": 1.1944
+     },
+     "15-inf": {
+      "vehicle_km": 184.427,
+      "per_km": 0.8296
+     }
+    },
+    "per_km": 1.484,
+    "per_km_at_womd_rates": 1.367
+   },
+   "junction_lanes": {
+    "straight": {
+     "lanes": 126377,
+     "length_share": 0.6466,
+     "share_with_neighbour": 0.7383,
+     "share_with_parallel_neighbour": 0.7383,
+     "share_of_length_beside_one": 0.7192
+    },
+    "turning": {
+     "lanes": 72834,
+     "length_share": 0.3534,
+     "share_with_neighbour": 0.2677,
+     "share_with_parallel_neighbour": 0.2677,
+     "share_of_length_beside_one": 0.3154
+    }
+   }
+  },
+  "womd_dev_sample": {
+   "segments": 600,
+   "ego_reference": {
+    "steps": 7899,
+    "offset_of_no_slip_point_m": -1.291,
+    "rms_lateral_velocity_mps_at_offset_m": {
+     "0.0": 0.3592,
+     "-1.461": 0.0625
+    },
+    "p8_m": {
+     "ego": 1.332,
+     "other_vehicles": 0.96
+    }
+   },
+   "overlaps": {
+    "tracks_inside_the_ego": 0,
+    "steps": 0
+   },
+   "tracks": {
+    "per_segment": 86.7,
+    "valid_steps": {
+     "n": 52032,
+     "p5": 8.0,
+     "p25": 23.0,
+     "p50": 48.0,
+     "p75": 108.0,
+     "p95": 198.0
+    },
+    "share_with_gap": 0.394,
+    "share_length_iqr_over_5cm": 0.3291,
+    "distance_from_ego_m": {
+     "n": 38893,
+     "p50": 42.991,
+     "p90": 68.394,
+     "p99": 75.646,
+     "p100": 79.722
+    },
+    "raw_minus_smoothed_position_m": {
+     "n": 69583,
+     "p50": 0.009,
+     "p90": 0.028,
+     "p99": 0.109
+    }
+   },
+   "lanes": {
+    "lanes_per_segment": 196.6,
+    "length_share_connector": 0.2538,
+    "share_of_vehicle_time_on_a_lane": 0.5281,
+    "share_of_moving_time_on_a_lane": 0.9654,
+    "of_moving_time_on_a_lane": {
+     "on_connector": 0.0803,
+     "with_neighbour": 0.8861
+    },
+    "offset_from_centreline_m": {
+     "n": 72326,
+     "p50": 0.242,
+     "p90": 0.779,
+     "p99": 1.681
+    },
+    "angle_to_lane_rad": {
+     "n": 72326,
+     "p50": 0.008,
+     "p90": 0.043,
+     "p99": 0.252
+    }
+   },
+   "lane_changes": {
+    "valid": 1187,
+    "share_marked": 0.257,
+    "share_common_end": 0.1407,
+    "by_speed_mps": {
+     "0-5": {
+      "vehicle_km": 95.621,
+      "per_km": 0.9412
+     },
+     "5-10": {
+      "vehicle_km": 283.536,
+      "per_km": 2.2572
+     },
+     "10-15": {
+      "vehicle_km": 370.386,
+      "per_km": 0.8451
+     },
+     "15-inf": {
+      "vehicle_km": 360.997,
+      "per_km": 0.3989
+     }
+    },
+    "per_km": 1.069
+   },
+   "junction_lanes": {
+    "straight": {
+     "lanes": 6942,
+     "length_share": 0.1775,
+     "share_with_neighbour": 0.9383,
+     "share_with_parallel_neighbour": 0.6209,
+     "share_of_length_beside_one": 0.8336
+    },
+    "turning": {
+     "lanes": 38432,
+     "length_share": 0.8225,
+     "share_with_neighbour": 0.9689,
+     "share_with_parallel_neighbour": 0.3549,
+     "share_of_length_beside_one": 0.6013
+    }
+   },
+   "m5_on_womd": {
+    "pairs": {
+     "straight": {
+      "pairs": 22606,
+      "share_listed": 0.9577,
+      "points": 1462230,
+      "share_of_points_listed": 0.9863,
+      "share_of_points_close": 0.9903,
+      "share_of_points_agree": 0.996
+     },
+     "turning": {
+      "pairs": 1484,
+      "share_listed": 0.7817,
+      "points": 110482,
+      "share_of_points_listed": 0.6038,
+      "share_of_points_close": 0.6818,
+      "share_of_points_agree": 0.922
+     }
+    },
+    "marked": {
+     "0-10": {
+      "lanes": 17766,
+      "share_marked": 0.0597
+     },
+     "10-20": {
+      "lanes": 797,
+      "share_marked": 0.2008
+     },
+     "20-30": {
+      "lanes": 407,
+      "share_marked": 0.4496
+     },
+     "30-45": {
+      "lanes": 571,
+      "share_marked": 0.6357
+     },
+     "45-60": {
+      "lanes": 669,
+      "share_marked": 0.9432
+     },
+     "60-180": {
+      "lanes": 21312,
+      "share_marked": 0.9977
+     }
+    }
+   }
+  }
+ }
+}
