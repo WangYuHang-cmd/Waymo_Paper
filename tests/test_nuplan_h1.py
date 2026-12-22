@@ -134,7 +134,7 @@ def test_standardised_ratio_uses_womd_weights_and_names_missing_bands():
 
 def test_h1_rows_keep_the_sample_of_h1():
     d, _ = rows(30)
-    x = pd.concat(nh.h1_rows(split_parts(d, 7), {1003, 1004}))
+    x = nh.h1_rows(d, {1003, 1004})
     assert (x["mining"] == "neither").all() and x["sdc_dist"].max() <= 60 and not x["uid"].isin([1003, 1004]).any()
     assert len(x) == ((d["mining"] == "neither") & (d["sdc_dist"] <= 60) & ~d["uid"].isin([1003, 1004])).sum()
 
@@ -150,6 +150,29 @@ def test_scrambled_labels_show_nothing_about_the_ego():
     assert r["ci95"][0] < 1.0 < r["ci95"][1]
     y = nh.scramble(d.assign(y=np.where(d["sdc"] == 1, 1 - d["y"], d["y"])), np.random.default_rng(0))
     pd.testing.assert_frame_equal(x, y)                                                     # the ego's outcomes do not matter
+
+
+def test_the_stand_in_of_a_dry_run_is_eligible_in_all_its_rows():
+    d, _ = rows(400, 2.0, 8)
+    ok = d["follower_id"].isin([2, 3]).to_numpy() | (d["follower_id"].eq(4) & (np.arange(len(d)) % 12 > 0)).to_numpy()
+    x = nh.scramble(d, np.random.default_rng(1), ok)
+    assert set(x.loc[x["sdc"] == 1, "follower_id"]) == {2, 3} and (x["follower_id"] != 0).all() and "ok" not in x
+    none = nh.scramble(d, np.random.default_rng(1), np.zeros(len(d), dtype=bool))
+    assert len(none) == len(x) and not none["sdc"].any()
+
+
+def test_blocks_of_s46_get_intervals_over_drives():
+    d, drive = rows(400, 2.0, 9)
+    d, per_segment = d.assign(has_lead=0, has_own=0, lead_gap=np.nan, own_thw_f=10.0), pd.Series(drive.index, index=drive.index)
+    plain = s46.odds([s46.mh_segments(p) for p in split_parts(d)])
+    before = (s46.mh_segments, s46.mh_combine)
+    for cluster in (per_segment, drive):
+        with nh.clustered(s46, cluster):
+            got = s46.odds([s46.mh_segments(p) for p in split_parts(d)])
+        want = nh.odds_ratio(s46, [nh.segment_sums(s46, p) for p in split_parts(d)], cluster)
+        assert (got["log_odds_ratio"], got["se"]) == (plain["log_odds_ratio"], pytest.approx(want["se"], abs=1e-12))
+        assert got["strata_with_both"] == plain["strata_with_both"] and (got == plain) == (cluster is per_segment)
+    assert (s46.mh_segments, s46.mh_combine) == before
 
 
 def test_dataset_switches_the_sample_and_restores_it(tmp_path):

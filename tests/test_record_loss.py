@@ -45,6 +45,7 @@ def test_the_curve_is_kaplan_meier_with_the_segments_end_as_censoring() -> None:
 
 def test_counts_of_parts_add_up_and_a_record_that_has_ended_is_refused() -> None:
     left, lost = np.array([0.0, 0.1, 3.0, 40.0]), np.array([True, False, True, True])
+    assert (rl.counts(left, lost, np.array([2.0, 1.0, 3.0, 1.0])) == rl.counts(np.repeat(left, [2, 1, 3, 1]), np.repeat(lost, [2, 1, 3, 1]))).all()
     assert (rl.counts(left, lost) == rl.counts(left[:2], lost[:2]) + rl.counts(left[2:], lost[2:])).all()
     assert rl.counts(left, lost)[0, -1] == 1 and rl.curve(rl.counts(left[3:], lost[3:]))[-1] == 1.0     # lost after LONGEST
     with pytest.raises(ValueError, match="not on record"):
@@ -136,16 +137,36 @@ def test_no_loss_no_change() -> None:
     assert r["still_on_record"]["sdc"]["beyond_60_m"] is None
 
 
-def test_a_weight_of_two_is_two_rows() -> None:
+def test_a_weight_turns_rows_without_a_cut_in_into_cut_ins() -> None:
     rng = np.random.default_rng(5)
     x = world(1.2, 80, seed=5).assign(db=rng.integers(0, 3, 80 * 60))
-    w = rng.integers(1, 4, len(x))
-    twice = x.loc[x.index.repeat(w)]
-    left, lost = x["left"].to_numpy(), x["lost"].to_numpy()
-    assert (rl.counts(left, lost, w.astype(float)) == rl.counts(np.repeat(left, w), np.repeat(lost, w))).all()
     for keys in ((), ("db",)):
-        a, b = rl.segment_sums(x, w.astype(float), keys), rl.segment_sums(twice, np.ones(len(twice)), keys)
+        w, more = np.ones(len(x)), x["y"].to_numpy().copy()
+        for _, g in x.groupby([*rl.STRATA, "sdc", *keys]):
+            seen, free = g.index[g["y"] == 1], list(g.index[g["y"] == 0])
+            for i in seen:
+                extra = min(int(rng.integers(0, 3)), len(free))
+                w[i] += extra
+                more[[free.pop() for _ in range(extra)]] = 1
+        assert w.max() == 3.0 and more.sum() > 1.5 * x["y"].sum()
+        a, b = rl.segment_sums(x, w, keys), rl.segment_sums(x.assign(y=more), np.ones(len(x)), keys)
         assert (a["uid"] == b["uid"]).all() and np.allclose(a["num"], b["num"]) and np.allclose(a["den"], b["den"])
+        assert a["cut_ins"]["sdc"] <= x.loc[x["sdc"] == 1, "y"].sum()                  # recorded ones, each once
+    for bad in (np.where(x["y"] == 1, 0.5, 1.0), np.full(len(x), 2.0)):
+        with pytest.raises(ValueError, match="standing for one or more"):
+            rl.segment_sums(x, bad)
+
+
+@pytest.mark.parametrize("size", [4, 12])
+def test_weights_do_not_bias_the_odds_ratio_of_small_strata(size: int) -> None:
+    """Half of the cut-ins ahead of humans are lost, the odds ratio is 1, a stratum holds `size` rows."""
+    rng = np.random.default_rng(6)
+    n = 60_000 * size
+    x = pd.DataFrame({"uid": np.repeat(np.arange(n // size), size), "gb": 0, "vb": 0, "sdc": (np.arange(n) % size == 0).astype(int)})
+    y = (rng.random(n) < 0.05) & ((x["sdc"] == 1) | (rng.random(n) < 0.5))
+    p = rl.segment_sums(x.assign(y=y.astype(int)), np.where(y & (x["sdc"] == 0), 2.0, 1.0))
+    r = rl.odds_ratio(p, n // size, 200, 0)
+    assert abs(r["log_odds_ratio"]) < 3 * r["se"] < 0.12
 
 
 def test_a_cut_in_that_no_record_could_hold_or_without_a_need_is_refused() -> None:
@@ -194,6 +215,23 @@ def test_registered_is_h1_as_s46_computes_it() -> None:
     assert len(pd.concat(acc["rows"])) < 0.8 * len(x)
     assert sum(v["all"] for v in r["rows"].values()) == len(x) and sum(v["near"] for v in r["rows"].values()) == int(x["near"].sum())
     assert r["rows"]["sdc"]["all"] == int(x["sdc"].sum())
+
+
+def test_clusters_of_segments_change_the_interval_only() -> None:
+    x = many()
+    acc: dict = {}
+    rl.collect(acc, x)
+    u = np.unique(x["uid"])
+    alone, pairs = pd.Series(u, index=u), pd.Series(u // 2, index=u)
+    plain, same, wide = (rl.result(acc, 2000, cluster=c)["odds_ratio"]["all_followers"] for c in (None, alone, pairs))
+    assert same == plain and wide != plain
+    for name, r in wide.items():
+        assert r["log_odds_ratio"] == pytest.approx(plain[name]["log_odds_ratio"], abs=1e-12)
+        assert r["se"] == pytest.approx(plain[name]["se"], rel=0.25)          # these segments are independent
+    p = rl.segment_sums(x, np.ones(len(x)))
+    assert np.allclose(rl.by_cluster(p, pairs)["num"], pd.Series(p["num"]).groupby(p["uid"] // 2, sort=False).sum())
+    with pytest.raises(ValueError, match="no cluster"):
+        rl.by_cluster(p, alone.iloc[1:])
 
 
 def test_an_empty_stratum_gives_no_number() -> None:

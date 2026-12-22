@@ -1,11 +1,12 @@
 """H1 and its companions on nuPlan, whose sensor vehicle (the ego) is driven by a human (prereg/EXTERNAL_PLAN.md, section 3).
 
-The rows, strata, estimators and response measures are those of the frozen WOMD scripts (s43-s46, s48, s50), called here
-unchanged; the ego takes the place of the SDC. What differs, and is written in this module:
+The rows, strata, estimators and response measures are those of the WOMD scripts (s43-s46, s48, s50) and of
+womdcut.record_loss, called here unchanged; the ego takes the place of the SDC. What differs, and is written in this module:
   - dataset()     points the sample switch of those scripts (womdcut.sample) and the store and table roots to a store split
                   of another dataset while a `with` block runs;
-  - clusters      every interval is clustered by drive: a nuPlan drive holds many consecutive 20 s segments;
-  - family()      the two planned tests on H1's odds ratio, against 1 (N1) and against WOMD's confirmation part (N2);
+  - clustered()   makes every interval of s46's blocks one of a bootstrap over drives while a `with` block runs: a nuPlan
+                  drive holds many consecutive 20 s segments;
+  - family()      the two planned tests on the odds ratio PRIMARY, against 1 (N1) and against WOMD's confirmation part (N2);
   - reading()     the row of the plan's table of readings that the two decisions select.
 Run by scripts/s62_nuplan_h1.py.
 """
@@ -13,14 +14,16 @@ from __future__ import annotations
 
 import contextlib
 import math
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterator
 from pathlib import Path
 from types import ModuleType
+from typing import NamedTuple
 
 import numpy as np
 import pandas as pd
 from scipy.stats import norm
 
+from womdcut import attempt_rows as ar
 from womdcut import paths, sample
 from womdcut.scenario import split_uid
 
@@ -29,6 +32,7 @@ BOOT = 2000
 BOUNDS = (0.80, 1.25)          # equivalence bounds of the odds ratio, as H1's
 NEAR = 60.0                    # m, the cutter's distance from the reference vehicle, as H1
 NEAR_SENSITIVITY = 30.0        # m
+PRIMARY = ("all_followers", "near_weighted")     # entry of womdcut.record_loss's odds ratios: H1 with the lost records made up for
 GAP_NAMES = ("0-5 m", "5-10 m", "10-20 m", "20-40 m", ">40 m")      # lag-gap bands of H1's strata
 Z95, Z90 = 1.96, 1.645
 
@@ -64,6 +68,40 @@ def dataset(split: str, store_root: Path, derived_root: Path) -> Iterator[None]:
             setattr(mod, attr, value)
 
 
+@contextlib.contextmanager
+def clustered(s46: ModuleType, cluster_of_uid: pd.Series) -> Iterator[None]:
+    """Inside the block the odds ratios of s46's blocks get intervals of a bootstrap over the clusters of `cluster_of_uid`
+    (uid -> drive): mh_segments keeps the uids of its sums and mh_combine adds them up by cluster before it draws. The
+    estimates do not change."""
+    segments, combine = s46.mh_segments, s46.mh_combine
+
+    def with_uids(d: pd.DataFrame, keys: tuple[str, ...] = ()) -> dict:
+        return {**segments(d, keys), "uids": pd.unique(d["uid"]).astype(np.int64)}
+
+    def by_cluster(parts: list[dict], n_boot: int, *args: object, **kwargs: object) -> dict:
+        return combine([joined(parts, cluster_of_uid)], n_boot, *args, **kwargs)
+
+    s46.mh_segments, s46.mh_combine = with_uids, by_cluster
+    try:
+        yield
+    finally:
+        s46.mh_segments, s46.mh_combine = segments, combine
+
+
+def joined(parts: list[dict], cluster_of_uid: pd.Series) -> dict:
+    """The sums of segment_sums over all parts as one part whose units are the clusters, in order of first appearance."""
+    uids = np.concatenate([p["uids"] for p in parts]) if parts else np.zeros(0, np.int64)
+    if np.unique(uids).size != uids.size:
+        raise ValueError("a segment is spread over two parts")
+    cluster = cluster_of_uid.reindex(uids)
+    if cluster.isna().any():
+        raise ValueError("a segment of the rows has no cluster")
+    code, names = pd.factorize(cluster.to_numpy())
+    return {**{k: sum(p[k] for p in parts) for k in ("strata_with_both", "segments_with_both", "e1_both", "e0_both")},
+            **{k: np.bincount(code, weights=np.concatenate([np.zeros(0), *(p[k] for p in parts)]), minlength=len(names))
+               for k in ("num", "den")}}
+
+
 def segment_sums(s46: ModuleType, rows: pd.DataFrame, keys: tuple[str, ...] = ()) -> dict:
     """s46.mh_segments with the segments' uids, in the order of its sums (first appearance in `rows`)."""
     return {**s46.mh_segments(rows, keys), "uids": pd.unique(rows["uid"]).astype(np.int64)}
@@ -72,26 +110,14 @@ def segment_sums(s46: ModuleType, rows: pd.DataFrame, keys: tuple[str, ...] = ()
 def odds_ratio(s46: ModuleType, parts: list[dict], cluster_of_uid: pd.Series, n_boot: int = BOOT) -> dict:
     """Mantel-Haenszel odds ratio from the sums of segment_sums over all parts; its standard error (log scale) from a bootstrap
     that draws clusters of segments. With one cluster per segment this is H1 of s50 draw for draw."""
-    uids = np.concatenate([p["uids"] for p in parts]) if parts else np.zeros(0, np.int64)
-    if np.unique(uids).size != uids.size:
-        raise ValueError("a segment is spread over two parts")
-    counts = {k: sum(p[k] for p in parts) for k in ("strata_with_both", "segments_with_both", "e1_both", "e0_both")}
-    n = {"n_ref": int(counts["e1_both"]), "n_human": int(counts["e0_both"]), "strata": int(counts["strata_with_both"]),
-         "segments": int(counts["segments_with_both"])}
-    cluster = cluster_of_uid.reindex(uids)
-    if cluster.isna().any():
-        raise ValueError("a segment of the rows has no cluster")
-    code = pd.factorize(cluster.to_numpy())[0]
-    n["clusters"] = int(code.max()) + 1 if code.size else 0
-    num = np.concatenate([p["num"] for p in parts]) if parts else np.zeros(0)
-    den = np.concatenate([p["den"] for p in parts]) if parts else np.zeros(0)
-    if not (num.sum() > 0 and den.sum() > 0):
+    whole = joined(parts, cluster_of_uid)
+    n = {"n_ref": int(whole["e1_both"]), "n_human": int(whole["e0_both"]), "strata": int(whole["strata_with_both"]),
+         "segments": int(whole["segments_with_both"]), "clusters": whole["num"].size}
+    if not (whole["num"].sum() > 0 and whole["den"].sum() > 0):
         return {**n, "log_odds_ratio": None, "se": None, "odds_ratio": None}
-    joined = {**counts, "num": np.bincount(code, weights=num, minlength=n["clusters"]),
-              "den": np.bincount(code, weights=den, minlength=n["clusters"])}
     draws: list[float] = []
     with np.errstate(invalid="ignore", divide="ignore"):
-        r = s46.mh_combine([joined], n_boot, draws_out=draws)
+        r = s46.mh_combine([whole], n_boot, draws_out=draws)
         lb = np.log(np.asarray(draws))
     ok = np.isfinite(lb)
     est, se = r["log_odds_ratio"], float(np.std(lb[ok], ddof=1))
@@ -165,19 +191,43 @@ def standardised_ratio(nuplan: dict[str, dict], womd: dict[str, dict]) -> dict:
             "ratio": round(math.exp(est), 4), "ci95": _exp_ci(est, se, Z95), "p": float(2 * norm.sf(abs(est / se)))}
 
 
-def scramble(rows: pd.DataFrame, rng: np.random.Generator) -> pd.DataFrame:
+def scramble(rows: pd.DataFrame, rng: np.random.Generator, eligible: np.ndarray | None = None) -> pd.DataFrame:
     """A dry run that shows nothing about the reference vehicle: its rows are dropped, and in every segment one of the other
-    followers, drawn at random, takes its place in the column `sdc`. The odds ratio of such rows is 1 up to chance."""
-    x = rows[(rows["sdc"] == 0) & ~rows["cutter_is_sdc"].astype(bool)].copy()
-    ids = x[["uid", "follower_id"]].drop_duplicates()
+    followers, drawn at random among those whose rows are all `eligible` (default: every one), takes its place in the column
+    `sdc`. The odds ratio of such rows is 1 up to chance."""
+    ok = np.ones(len(rows), dtype=bool) if eligible is None else np.asarray(eligible, dtype=bool)
+    human = ((rows["sdc"] == 0) & ~rows["cutter_is_sdc"].astype(bool)).to_numpy()
+    x = rows[human].assign(ok=ok[human])
+    ids = x.groupby(["uid", "follower_id"], sort=False)["ok"].all().reset_index()
+    ids, x = ids.loc[ids["ok"], ["uid", "follower_id"]], x.drop(columns="ok")
     ids = ids.iloc[rng.permutation(len(ids))].drop_duplicates("uid")
     chosen = pd.MultiIndex.from_frame(ids)
     x["sdc"] = pd.MultiIndex.from_frame(x[["uid", "follower_id"]]).isin(chosen).astype(int)
     return x
 
 
-def h1_rows(parts: Iterable[pd.DataFrame], drop: set[int]) -> Iterator[pd.DataFrame]:
-    """The rows of H1 part by part: neither participant mined and the cutter within NEAR of the reference vehicle, without the
+def h1_rows(d: pd.DataFrame, drop: set[int]) -> pd.DataFrame:
+    """The rows of H1 among d: neither participant mined and the cutter within NEAR of the reference vehicle, without the
     segments `drop`."""
-    for d in parts:
-        yield d[(d["mining"] == "neither") & (d["sdc_dist"] <= NEAR) & ~d["uid"].isin(drop)]
+    return d[(d["mining"] == "neither") & (d["sdc_dist"] <= NEAR) & ~d["uid"].isin(drop)]
+
+
+class Part(NamedTuple):
+    """One stored part of the opportunity table and the tables that go with it."""
+    h1: pd.DataFrame          # the rows of H1 (h1_rows)
+    raw: pd.DataFrame         # the rows as stored: every follower and target lane (s46.companions)
+    attempts: pd.DataFrame    # scripts/s25_attempts.py
+    records: pd.DataFrame     # scripts/s25_attempts.py
+    changes: pd.DataFrame     # lane changes, scripts/s20_events.py
+
+
+def read_parts(s46: ModuleType, drop: set[int], blind: np.random.Generator | None = None) -> Iterator[Part]:
+    """The parts of the sample's opportunity table without the segments `drop`. blind: with scrambled labels (scramble), the
+    follower that stands in for the reference vehicle one that drives in its direction."""
+    paths_, filters = s46.s45._paths()
+    for path, d in zip(paths_, s46.s45.parts(), strict=True):
+        raw, att, rec = s46.companions(path, filters)
+        d = h1_rows(d, drop)
+        if blind is not None:
+            d = scramble(d, blind, ar.with_sdc(d, rec))
+        yield Part(d, raw, att, rec, s46.lane_changes(path))

@@ -153,19 +153,22 @@ def collect(acc: dict, x: pd.DataFrame) -> None:
 # ---- the odds ratios -------------------------------------------------------------------------------
 
 def segment_sums(x: pd.DataFrame, weight: np.ndarray, keys: tuple[str, ...] = ()) -> dict:
-    """Mantel-Haenszel sums of each segment of `x` within STRATA (x keys), each row counted `weight` times. uid, num and den per
-    segment, and the cut-ins (each once) in strata that hold both kinds of follower."""
+    """Mantel-Haenszel sums of each segment of `x` within STRATA (x keys): uid, num and den per segment, and the recorded cut-ins
+    in strata that hold both kinds of follower. weight: how many cut-ins a recorded one stands for (cut_in_weights; 1 for rows
+    without one). Every row counts once: the cut-ins that a weight adds are taken from the stratum's rows without one, among
+    which the lost ones are. (Were the rows to grow with the weights, a stratum would count less where a cut-in ahead of a human
+    was recorded, and in strata of few rows the odds ratio would come out too high.)"""
     st = x.groupby([*STRATA, *keys], sort=False).ngroup().to_numpy()
     k = int(st.max()) + 1 if len(st) else 0
     y, s = x["y"].to_numpy(float), x["sdc"].to_numpy(float)
-    e1, n1, e0, n0 = (np.bincount(st, weights=v, minlength=k) for v in
-                      (y * s * weight, (1 - y) * s * weight, y * (1 - s) * weight, (1 - y) * (1 - s) * weight))
-    with np.errstate(invalid="ignore"):
-        num, den = e1 * n0 / (e1 + n1 + e0 + n0), e0 * n1 / (e1 + n1 + e0 + n0)
+    if not (weight >= 1.0).all() or (weight[y == 0] != 1.0).any():
+        raise ValueError("weights are for recorded cut-ins, each standing for one or more")
+    e1, n1, e0, n0 = (np.bincount(st, weights=v, minlength=k) for v in (y * s * weight, s, y * (1 - s) * weight, 1 - s))
+    num, den = e1 * (n0 - e0) / (n1 + n0), e0 * (n1 - e1) / (n1 + n0)
     code, uid = pd.factorize(x["uid"])
     of = np.zeros(k, dtype=np.int64)
     of[st] = code
-    both = ((e1 + n1 > 0) & (e0 + n0 > 0))[st] & (y == 1)
+    both = ((n1 > 0) & (n0 > 0))[st] & (y == 1)
     return {"uid": np.asarray(uid), "num": np.bincount(of, weights=num, minlength=len(uid)),
             "den": np.bincount(of, weights=den, minlength=len(uid)),
             "cut_ins": {name: int((both & (s == v)).sum()) for v, name in KINDS}}
@@ -193,6 +196,16 @@ def odds_ratio(p: dict, segments: int, n_boot: int, seed: int) -> dict:
             "cut_ins_in_those_strata": p["cut_ins"]}
 
 
+def by_cluster(p: dict, cluster: pd.Series) -> dict:
+    """The sums of segment_sums() added up by cluster of segments (`cluster`: uid -> name, e.g. of the drive): the units that
+    odds_ratio() draws when the segments of a cluster are not independent."""
+    name = cluster.reindex(p["uid"])
+    if name.isna().any():
+        raise ValueError("a segment of the rows has no cluster")
+    code, names = pd.factorize(name.to_numpy())
+    return {**p, **{k: np.bincount(code, weights=p[k], minlength=len(names)) for k in ("num", "den")}}
+
+
 # ---- the block -------------------------------------------------------------------------------------
 
 def checks(x: pd.DataFrame, since: str, curves: np.ndarray) -> dict:
@@ -211,8 +224,9 @@ def checks(x: pd.DataFrame, since: str, curves: np.ndarray) -> dict:
     return out
 
 
-def result(acc: dict, n_boot: int = 2000, seed: int = 20261213) -> dict:
-    """The block post_hoc_h1_record_loss (module docstring) from the sums of collect()."""
+def result(acc: dict, n_boot: int = 2000, seed: int = 20261213, cluster: pd.Series | None = None) -> dict:
+    """The block post_hoc_h1_record_loss (module docstring) from the sums of collect(). cluster: uid -> name for every segment
+    of the sample; the bootstrap then draws these clusters in place of the segments (by_cluster)."""
     ends = acc["ends"].reshape(len(GROUPS), len(DISTANCES), 2, N + 1)
     curves = np.stack([curve(n) for n in acc["ends"]])
     moves, x = pd.concat(acc["moves"], ignore_index=True), pd.concat(acc["rows"], ignore_index=True)
@@ -224,7 +238,10 @@ def result(acc: dict, n_boot: int = 2000, seed: int = 20261213) -> dict:
         for name, rows, weight in (("registered", m, np.ones(int(m.sum()))), ("near", m & near, np.ones(int((m & near).sum()))),
                                    ("near_weighted", m & near, w[m[near]])):
             for tail, keys in (("", ()), ("_and_sdc_distance", ("db",))):
-                odds.setdefault(who, {})[name + tail] = odds_ratio(segment_sums(x[rows], weight, keys), acc["segments"], n_boot, seed)
+                p, units = segment_sums(x[rows], weight, keys), acc["segments"]
+                if cluster is not None:
+                    p, units = by_cluster(p, cluster), cluster.nunique()
+                odds.setdefault(who, {})[name + tail] = odds_ratio(p, units, n_boot, seed)
     kind = {name: (cut["sdc"] == v).to_numpy() for v, name in KINDS if (cut["sdc"] == v).any()}
 
     def shown(n: np.ndarray) -> list[float] | None:
