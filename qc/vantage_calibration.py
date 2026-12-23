@@ -220,7 +220,6 @@ def human_followers() -> dict:
     spec = importlib.util.spec_from_file_location("s43", path)
     s43 = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(s43)
-    s43.COLS = [*s43.COLS, "sdc_dist_lag_x"]
     ev = s43.load()
     d = ev.loc[~ev["is_sdc"] & ~ev["lag_is_sdc"] & (ev["mining"] == "neither"), "sdc_dist_lag_x"].to_numpy(float)
     d = d[np.isfinite(d)]
