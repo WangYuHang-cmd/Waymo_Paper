@@ -127,4 +127,8 @@ def test_the_comparison_of_d4_is_read_as_the_deviation_says(numbers: pn.Numbers)
     assert (e["like.dev.out.beside.p"]["value"] < 0.05) == (low > 1 or high < 1) == ("frequent" in e["like.dev.out.beside.reading"]["value"])
     assert low < e["like.dev.out.beside.ci90"]["value"][0] < e["like.dev.out.beside.or"]["value"] < e["like.dev.out.beside.ci90"]["value"][1] < high
     assert "like.dev.all.beside.p" not in e                                                        # one main comparison
+    main, lane, rest = (e[f"like.dev.out.{k}.or"]["value"] for k in ("beside", "lane", "beside.overlane"))
+    assert rest == pytest.approx(main / lane, abs=2e-3)
+    low, high = e["like.dev.out.beside.overlane.ci"]["value"]
+    assert low * high == pytest.approx(rest ** 2) and math.log(high / low) ** 2 == pytest.approx(sum(math.log(b / a) ** 2 for a, b in (e[f"like.dev.out.{k}.ci"]["value"] for k in ("beside", "lane"))), rel=1e-2)
     assert numbers.entries["step.dev.all.registered.every.or"]["value"] == pytest.approx(numbers.entries["H1.dev.or"]["value"], abs=1e-4)
