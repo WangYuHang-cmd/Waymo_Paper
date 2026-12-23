@@ -103,7 +103,7 @@ def test_every_key_of_the_tables_exists(numbers: pn.Numbers) -> None:
 
 def test_figures_have_their_size_and_real_fonts_also_without_the_post_hoc_results(tmp_path: Path) -> None:
     results = tmp_path / "results"
-    shutil.copytree(pn.RESULTS, results, ignore=shutil.ignore_patterns("*.D3.json", "*.V1.json"))
+    shutil.copytree(pn.RESULTS, results, ignore=shutil.ignore_patterns("*.D3.json", "*.V1.json", "*.D4.json", "*.V2.json"))
     n = pn.build(results)
     assert not any(pn.is_post_hoc(k) and (".conf." in k or ".val." in k) for k in n.entries)
     figures.style()
@@ -114,3 +114,14 @@ def test_figures_have_their_size_and_real_fonts_also_without_the_post_hoc_result
             width = float(re.search(rb"/MediaBox \[ 0 0 ([\d.]+) ", pdf)[1])
             assert width in (252.0, 515.52), name
             assert b"/Type3" not in pdf and b"/FontFile2" in pdf, name
+
+
+def test_the_comparison_of_d4_is_read_as_the_deviation_says(numbers: pn.Numbers) -> None:
+    bounds = [0.80, 1.25]
+    assert [pn.reads(ci, bounds) for ci in ([1.01, 1.9], [0.5, 0.99], [0.85, 1.2], [0.75, 1.2], [0.9, 1.3])] == [
+        "more frequent", "less frequent", "no difference that matters", "undecided", "undecided"]
+    p = {r: numbers.entries[f"like.dev.{r}.beside.p"]["value"] for r in pn.ROADS.values()}
+    holm = {r: numbers.entries[f"like.dev.{r}.beside.pholm"]["value"] for r in p}
+    low, high = sorted(p, key=p.get)
+    assert holm[low] == min(1.0, 2 * p[low]) and holm[high] == max(holm[low], p[high])
+    assert numbers.entries["step.dev.all.registered.every.or"]["value"] == pytest.approx(numbers.entries["H1.dev.or"]["value"], abs=1e-4)

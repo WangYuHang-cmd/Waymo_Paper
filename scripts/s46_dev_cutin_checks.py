@@ -44,11 +44,10 @@ the attempts and vehicle records of scripts/s25_attempts.py (womdcut.attempts, w
                              rows when the lane changes that miss only the dwell because the cutter's record ended
                              (crossed_lost) count as cut-ins;
   post_hoc_h1_like_for_like  H1 between followers that are recorded alike (womdcut.like_for_like): the SDC against the
-                             human followers beside it, on the rows whose cutter is expected to be within 60 m of the SDC
-                             3.5 s later, with weights that make up for the records that end before the cut-in is complete
-                             (womdcut.record_loss); the same for followers at other places, within the instant and
-                             within the cutter, for attempts, and outside junctions; reads the lane changes of
-                             scripts/s20_events.py too;
+                             human followers beside it at the same instant, on the rows whose cutter is expected to be
+                             within 60 m of the SDC 3.5 s later, with weights that make up for the records that end before
+                             the cut-in is complete (womdcut.record_loss). The main comparison is the one outside
+                             junctions; the others are its companions. Reads the lane changes of scripts/s20_events.py too;
   post_hoc_h1_attempts       attempts in place of completed changes. The outcome is the onset of an attempt towards the
                              row's side in [t, t + 0.5 s), credited once, to the nearest follower; rows of a cutter
                              inside one of its attempts leave the risk set. Odds ratios in H1's strata of all attempts and
@@ -65,7 +64,8 @@ Two more of the same deviations need no other table:
                              logistic model of `near` fitted only to the rows whose segment, or whose stratum of H1,
                              holds rows of both kinds of follower (MATCHED). `near` fits every row, also of segments in
                              which no human follower comes that close to the SDC, or in which the SDC is no follower.
---d4-only leaves out everything older than these deviations: less memory, and the older results are on file.
+--d4-only leaves out everything older than these deviations: less memory, and the older results are on file. The runs of
+the confirmation part and of the validation split, which take no options, always leave it out.
 Writes results/dev/cutin_checks.json (aggregates only).
 """
 from __future__ import annotations
@@ -355,8 +355,8 @@ def lane_changes(path: str) -> pd.DataFrame:
 
 def alike(h1: pd.DataFrame, raw: pd.DataFrame, att: pd.DataFrame, rec: pd.DataFrame, ev: pd.DataFrame) -> pd.DataFrame:
     """H1's rows as womdcut.like_for_like takes them."""
-    x = h1.assign(gb=np.digitize(h1["lag_gap"], GAP_CUTS), vb=np.digitize(h1["v_c"], SPEED_CUTS))
-    return rl.columns(x, rec, ev, ar.tries(h1, raw, att))
+    x = h1.assign(gb=np.digitize(h1["lag_gap"], GAP_CUTS), vb=np.digitize(h1["v_c"], SPEED_CUTS), to_left=h1["left"])
+    return rl.columns(x, rec, ev, ar.tries(h1, raw, att)).assign(**{k: x[k] for k in lfl.COVARIATES})
 
 
 def by_kind(sdc: pd.Series | np.ndarray, mask: np.ndarray | None = None) -> np.ndarray:
@@ -563,6 +563,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--boot", type=int, default=1000)
     ap.add_argument("--d4-only", action="store_true", help="only the blocks of deviations D4 and V2")
     a = ap.parse_args(argv)
+    d4_only = a.d4_only or sample.name() != "dev"
     out_file = sample.output_file("cutin_checks.json")      # refuses before any work if a confirmation result exists
     paths_, filters = s45._paths()
     missing = [str(companion(p, t)) for p in paths_ for t in ("attempts", "records") if not companion(p, t).exists()]
@@ -572,9 +573,9 @@ def main(argv: list[str] | None = None) -> int:
     lane_strata, size, records, same, tries, tries_side, junction, near_sdc = {}, {}, {}, {}, {}, {}, {}, {}
     for path, d in zip(paths_, s45.parts(), strict=True):     # part by part (deviation D1: memory)
         fit = d.join(matches(d))
-        thinned.append(s45.thin(fit[fit[MATCH_FLAGS].any(axis=1)] if a.d4_only else fit)[[*NEAR_FIT, *MATCH_FLAGS]])
+        thinned.append(s45.thin(fit[fit[MATCH_FLAGS].any(axis=1)] if d4_only else fit)[[*NEAR_FIT, *MATCH_FLAGS]])
         h1 = bands(d[(d["sdc_dist"] <= 60) & (d["mining"] == "neither")])                      # the rows of H1
-        if not a.d4_only:
+        if not d4_only:
             older_sums(older, d, h1)
         junction_sums(junction, h1)
         estimator_sums(near_sdc, h1)
@@ -587,7 +588,7 @@ def main(argv: list[str] | None = None) -> int:
         attempt_sums(tries_side, h1, raw, att[ar.side_by_side(att)].reset_index(drop=True))
     fit_rows = pd.concat(thinned, ignore_index=True)
     res = {"note": sample.describe() + "; post hoc checks of s45",
-           **({} if a.d4_only else older_from(older, fit_rows, a.boot)),
+           **({} if d4_only else older_from(older, fit_rows, a.boot)),
            "post_hoc_h1_junction": {name: odds(ps) for name, ps in junction.items()},
            "post_hoc_h1_estimators": estimators_from(near_sdc, fit_rows),
            "post_hoc_h1_lane_strata": {name: odds(ps, LANE_STRATA[name]) for name, ps in lane_strata.items()},

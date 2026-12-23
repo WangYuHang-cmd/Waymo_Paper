@@ -164,7 +164,8 @@ def test_columns_from_the_tables() -> None:
     rec = pd.DataFrame({"uid": 1, "object_id": [1, 2, 3, 4, 10], "length": 4.5, "t_last": 19.9, "run_start": [[0.0]] * 5,
                         "run_end": [[19.9]] * 4 + [[7.2]], "grid_t": [grid] * 5, "with_sdc": [ones, ones, zeros, ones, ones],
                         "expected_dist": [np.zeros(40)] * 4 + [np.where(grid < 5, 31.0, 60.1)],
-                        "place_lon": [np.zeros(40), np.full(40, -15.0), np.full(40, 3.0), np.full(40, -15.1), np.full(40, 20.0)]})
+                        "place_lon": [np.zeros(40), np.full(40, -15.0), np.full(40, 3.0), np.full(40, -15.1), np.full(40, 20.0)],
+                        "place_lat": [np.zeros(40), np.full(40, 1.5), np.full(40, 3.5), np.full(40, -3.5), np.zeros(40)]})
     rows = pd.DataFrame({"uid": 1, "t": [2.0, 2.0, 5.0, 2.0, 5.0], "cutter_id": 10, "side": "left", "follower_id": [1, 2, 3, 4, 2],
                          "sdc": [1, 0, 0, 0, 0], "y": [0, 1, 0, 0, 0], "gb": 0, "vb": 1, "junction": 0})
     ev = pd.DataFrame({"uid": [1], "object_id": [10], "t_on": [2.2], "t_touch": [3.1], "t_x": [4.0], "valid": [True]})
@@ -172,12 +173,18 @@ def test_columns_from_the_tables() -> None:
     x = rl.columns(rows, rec, ev, none)
     assert x["group"].tolist() == [0, 1, 3, 2, 1] and x["cell"].tolist() == [2, 7, 19, 12, 9]
     assert x["near"].tolist() == [True, True, False, True, False] and x["lost"].all() and x["lon"].tolist() == [0.0, -15.0, 3.0, -15.1, -15.0]
+    assert x["lat"].tolist() == [0.0, 1.5, 3.5, -3.5, 1.5]
+    own = rec.assign(place_lat=[np.zeros(40), np.full(40, -1.49), *rec["place_lat"][2:]])                  # close along the road, but in the SDC's lane
+    assert rl.columns(rows, own, ev, none)["group"].tolist() == [0, 2, 3, 2, 2]
+    for expected, near, band in ((14.9, True, 0), (15.0, True, 1), (29.9, True, 1), (30.0, True, 2), (45.0, True, 3), (60.0, True, 3), (60.01, False, 4)):
+        q = rl.columns(rows, rec.assign(expected_dist=[np.full(40, expected)] * 5), ev, none)
+        assert (q["near"] == near).all() and (q["cell"] % len(rl.DISTANCES) == band).all()
     assert np.allclose(x["left"], [5.2, 5.2, 2.2, 5.2, 2.2]) and np.allclose(x["seg_left"], [17.9, 17.9, 14.9, 17.9, 14.9])
     assert x["need"][1] == pytest.approx(3.0) and x["line"][1] == pytest.approx(1.1) and x["need"].notna().sum() == 1
     late = rec.assign(run_end=[[19.9]] * 4 + [[19.0]])
     assert not rl.columns(rows, late, ev, none)["lost"].any()                       # ends 0.9 s before the segment: with it
     unknown = rl.columns(rows, rec.assign(expected_dist=[np.full(40, np.nan)] * 5), ev, none.assign(touch=1.0, reach=0.4, inside=True))
     assert not unknown["near"].any() and (unknown["touch"] == 1.0).all() and (unknown["reach"] == 0.4).all() and unknown["inside"].all()
-    for bad in ({"with_sdc": [zeros] * 5}, {"place_lon": [np.full(40, 1.0)] * 5}):
-        with pytest.raises(ValueError, match="not beside itself"):
+    for bad in ({"with_sdc": [zeros] * 5}, {"place_lon": [np.full(40, 1.0)] * 5}, {"place_lat": [np.full(40, 1.0)] * 5}):
+        with pytest.raises(ValueError, match="not in its own place"):
             rl.columns(rows, rec.assign(**bad), ev, none)

@@ -30,10 +30,19 @@ Keys are dotted, <subject>.<sample>.<detail>, sample = conf (confirmation part),
   dv.S, onset.S                follower's speed change from onset to crossing; medians at the onset
   thw.S.before|0|1|3|5, open.S, regain3.S, regain5.S   headway of F to the cutter, by mining status
   curve.S.b4acc|b4thw|b2acc    event-time curves (post hoc): sdc, hdv, diff at tm4.0 ... t5.0, peak of the difference
+  like.S.<road>.<design>       H1 between followers recorded alike (post hoc, deviation D4): or, ci, lo, hi, nsdc, nhdv; road = all
+                               (all rows), out (outside junctions); design = beside (the main comparison; also p, pholm, reading),
+                               beside10|20|30, instant, cutter, along, every; .plain without weights, .try attempts, .reach those
+                               0.3 m or more over the line; .logit the conditional logit
+  step.S.<road>.registered|near.every|along|beside   H1 on fewer rows and followers, every cut-in counted once
+  place.S.<road>.<place>       odds against the human followers beside the SDC: sdc, back15|30|45, front15|30|45; .try attempts
+  kept.S.<follower>.t1 ... t6  share of the cutters still on record; follower = sdc, beside, along, other
+  weight.S.<follower>          mean, max of a cut-in's weight (.try: an attempt's); need, median length of record it takes
+  near.S.<limit>.H2 ... H5     against pairs of human-driven vehicles within 15, 30, 45 m of the SDC, or all: b, ci, nsdc, nhdv
   n.S, seg.S, overlap, stitch, ooi, data, box    counts
   b0, accgap                   headways behind the SDC and accepted gaps (development subset)
   itsc                         the conference comparison: pub, centre, dedup, y05, v, closest, family, normal, pass, map
-The post hoc blocks of s46 and s48 (deviations D3 and V1) are read when they exist; until then their keys are left out
+The post hoc blocks of s46 and s48 (deviations D3, D4, V1 and V2) are read when they exist; until then their keys are left out
 and listed. Any other missing path stops the program.
 """
 from __future__ import annotations
@@ -54,23 +63,26 @@ NUMBERS = ROOT / "figs" / "numbers.json"
 TEX = ROOT / "paper" / "numbers.tex"
 
 # Result files of each sample. s45-s47 of the confirmation part were written under deviation D1, the drive block of
-# s50 under D2; the post hoc blocks of s46 and s48 come from D3 (confirmation) and V1 (validation).
+# s50 under D2; the post hoc blocks of s46 and s48 come from D3 and D4 (confirmation) and V1 and V2 (validation).
 FILES = {
     "conf": {"family": "confirm/confirmatory.json", "drives": "confirm/confirmatory.D2.json",
              "hazard": "confirm/cutin_hazard.D1.json", "checks": "confirm/cutin_checks.D1.json",
              "gap": "confirm/cutin_by_gap.D1.json", "events": "confirm/interactions.json",
              "response": "confirm/response_dynamics.json", "headway": "confirm/headway_recovery.json",
-             "post_checks": "confirm/cutin_checks.D3.json", "post_headway": "confirm/headway_recovery.D3.json"},
+             "post_checks": "confirm/cutin_checks.D3.json", "post_headway": "confirm/headway_recovery.D3.json",
+             "alike": "confirm/cutin_checks.D4.json", "near": "confirm/headway_recovery.D4.json"},
     "val": {"family": "validation/confirmatory.json", "drives": "validation/confirmatory.json",
             "hazard": "validation/cutin_hazard.json", "checks": "validation/cutin_checks.json",
             "gap": "validation/cutin_by_gap.json", "events": "validation/interactions.json",
             "response": "validation/response_dynamics.json", "headway": "validation/headway_recovery.json",
-            "post_checks": "validation/cutin_checks.V1.json", "post_headway": "validation/headway_recovery.V1.json"},
+            "post_checks": "validation/cutin_checks.V1.json", "post_headway": "validation/headway_recovery.V1.json",
+            "alike": "validation/cutin_checks.V2.json", "near": "validation/headway_recovery.V2.json"},
     "dev": {"family": "dev/confirmatory.json", "drives": "dev/confirmatory.json",
             "hazard": "dev/cutin_hazard.json", "checks": "dev/cutin_checks.json",
             "gap": "dev/cutin_by_gap.json", "events": "dev/interactions.json",
             "response": "dev/response_dynamics.json", "headway": "dev/headway_recovery.json",
-            "post_checks": "dev/cutin_checks.json", "post_headway": "dev/headway_recovery.json"},
+            "post_checks": "dev/cutin_checks.json", "post_headway": "dev/headway_recovery.json",
+            "alike": "dev/cutin_checks.json", "near": "dev/headway_recovery.json"},
 }
 HYPOTHESES = ("H1", "H2", "H3", "H4", "H5")
 MINING = ("all", "pair", "one", "neither")
@@ -96,8 +108,19 @@ BALANCE = {"lag_gap": ("laggap", 1), "lead_gap": ("leadgap", 1), "has_lead": ("h
            "left": ("left", None)}
 CURVES = {"b4acc": ("B4_follower_acceleration", "h_acceleration", 3), "b4thw": ("B4_headway", "h_headway", 2),
           "b2acc": ("B2_follower_acceleration", "h_acceleration", 3)}
-# keys that come from the post hoc blocks: extra strata, exposure and balance of H1's rows, event-time curves
-POST_HOC = re.compile(rf"H1\.\w+\.({'|'.join(EXTRA_STRATA.values())}|rate|hours|rows)\.|bal\.|curve\.")
+# deviation D4: the comparison between followers recorded alike (womdcut/like_for_like.py) and its companions
+ROADS = {"all_rows": "all", "outside_junctions": "out"}
+DESIGNS = {"beside_sdc": "beside", "beside_10_m": "beside10", "beside_20_m": "beside20", "beside_30_m": "beside30",
+           "beside_same_instant": "instant", "same_cutter": "cutter", "with_sdc": "along", "all_followers": "every"}
+OUTCOMES = {"completed": "", "completed_unweighted": ".plain", "attempts": ".try", "attempts_reach_0.3_m": ".reach"}
+ESTIMATORS = {"mantel_haenszel": "", "conditional_logit": ".logit"}
+FOLLOWERS = {"sdc": "sdc", "human_beside_sdc": "beside", "human_with_sdc": "along", "human_other_direction": "other"}
+PLACES = {"behind_more_than_45_m": "back45", "behind_30_45_m": "back30", "behind_15_30_m": "back15", "sdc": "sdc",
+          "ahead_15_30_m": "front15", "ahead_30_45_m": "front30", "ahead_more_than_45_m": "front45"}
+MAIN = "beside"                  # the main comparison of D4, on both sets of rows
+LIMITS = {"all": "all", "within_15_m": "within15", "within_30_m": "within30", "within_45_m": "within45"}
+# keys that come from the post hoc blocks: extra strata, exposure and balance of H1's rows, event-time curves, D4
+POST_HOC = re.compile(rf"H1\.\w+\.({'|'.join(EXTRA_STRATA.values())}|rate|hours|rows)\.|bal\.|curve\.|(like|step|place|kept|weight|near)\.")
 Z95 = 1.96                  # as s50 and s51
 MIN_EVENTS = 15             # as the contrasts of s43, s44 and s48
 
@@ -711,8 +734,77 @@ def conference(n: Numbers) -> None:
             n.put(f"itsc.{k}.found.{g}", rec[label]["recall_of_map_based_cut_ins"][follower]["found"], percent())
 
 
+def like_for_like(n: Numbers, s: str) -> None:
+    """s46, deviations D4 and V2: the SDC against human followers recorded alike, the steps from H1 to it, the places along
+    the road, how long records last, and the weights of the cut-ins."""
+    x = n.block(s, "alike", "post_hoc_h1_like_for_like")
+    if x is None:
+        return
+    for road, r in ROADS.items():
+        for rows in ("registered", "near"):
+            for name in ("all_followers", "with_sdc", "beside_sdc"):
+                events_or_none(n, f"step.{s}.{r}.{rows}.{DESIGNS[name]}", x["steps"][rows][road][name])
+        for name, d in DESIGNS.items():
+            for outcome, o in OUTCOMES.items():
+                for how, e in ESTIMATORS.items():
+                    events_or_none(n, f"like.{s}.{r}.{d}{o}{e}", x["designs"][road][name][outcome][how])
+        for outcome in ("completed", "attempts"):
+            for name, k in PLACES.items():
+                q = x["by_place"][road][outcome][name]
+                if q["log_odds_ratio"].value is not None:
+                    odds(n, f"place.{s}.{r}.{k}{OUTCOMES[outcome]}", q, "ci95")
+    main = {r: x["designs"][road]["beside_sdc"]["completed"]["mantel_haenszel"] for road, r in ROADS.items()}
+    p = {r: math.erfc(abs(q["log_odds_ratio"].value / q["se"].value) / math.sqrt(2)) for r, q in main.items()}
+    for r, q in main.items():
+        n.derive(f"like.{s}.{r}.{MAIN}.p", p[r], pval, f"two-sided p of log_odds_ratio / se of {q.source}")
+        least = min(1.0, 2 * min(p.values()))
+        n.derive(f"like.{s}.{r}.{MAIN}.pholm", least if p[r] == min(p.values()) else max(p[r], least), pval,
+                 "Holm over all rows and the rows outside junctions")
+        n.derive(f"like.{s}.{r}.{MAIN}.reading", reads(q["ci95"].value, n.entries["H1.bounds"]["value"]), str,
+                 f"rule of deviation D4 applied to {q['ci95'].source}")
+    for name, g in FOLLOWERS.items():
+        for i, t in enumerate(x["records"]["seconds_shown"].value):
+            n.put(f"kept.{s}.{g}.t{t}", x["records"]["still_on_record"][name]["near"][i], percent())
+        for outcome, o in (("completed", ""), ("attempts", ".try")):
+            n.put(f"weight.{s}.{g}{o}.mean", x["weight"][outcome][name]["mean"], fix(2))
+            n.put(f"weight.{s}.{g}{o}.max", x["weight"][outcome][name]["max"], fix(2))
+        n.put(f"weight.{s}.{g}.need", x["need_s"][name]["median"], fix(1))
+
+
+def reads(ci: list[float], bounds: list[float]) -> str:
+    """The reading that deviation D4 fixes for a 95% interval of its main comparison."""
+    if ci[0] > 1 or ci[1] < 1:
+        return "more frequent" if ci[0] > 1 else "less frequent"
+    return "no difference that matters" if bounds[0] <= ci[0] and ci[1] <= bounds[1] else "undecided"
+
+
+def events_or_none(n: Numbers, key: str, r: Node) -> None:
+    """An odds ratio with its interval and the events it rests on; only these where it could not be estimated."""
+    if r["log_odds_ratio"].value is not None:
+        odds(n, key, r, "ci95")
+        for i, end in enumerate(("lo", "hi")):
+            n.put(f"{key}.{end}", r["ci95"][i], fix(2))
+    for g in GROUPS:
+        n.put(f"{key}.n{g}", r["events_in_those_strata"][g], count)
+
+
+def near_sdc(n: Numbers, s: str) -> None:
+    """s48, deviations D4 and V2: H2 to H5 against pairs of human-driven vehicles whose follower is near the SDC."""
+    x = n.block(s, "near", "post_hoc_near_sdc")
+    if x is None:
+        return
+    for limit, k in LIMITS.items():
+        for h in HYPOTHESES[1:]:
+            r = x[limit][h]
+            for g in GROUPS:
+                n.put(f"near.{s}.{k}.{h}.n{g}", r[f"n_{g}"], count)
+            if "estimate" in r:
+                n.put(f"near.{s}.{k}.{h}.b", r["estimate"], fix(3))
+                n.put(f"near.{s}.{k}.{h}.ci", r["ci95"], interval(3))
+
+
 def is_post_hoc(key: str) -> bool:
-    """The key belongs to a post hoc block (deviations D3 and V1), which may not exist yet."""
+    """The key belongs to a post hoc block (deviations D3, D4, V1 and V2), which may not exist yet."""
     return POST_HOC.match(key) is not None
 
 
@@ -739,7 +831,7 @@ def build(results: Path = RESULTS) -> Numbers:
     for s in FILES:
         for part in (family, gap_bands, hazard, checks, responses, headway):
             part(n, s)
-        for part in (post_hoc_h1, curves, compare_post_hoc):       # never a reason to stop: what they miss is listed
+        for part in (post_hoc_h1, curves, like_for_like, near_sdc, compare_post_hoc):       # never a reason to stop: what they miss is listed
             try:
                 part(n, s)
             except MissingPath as e:
