@@ -1,0 +1,247 @@
+{
+ "note": "exploratory, development subset; post hoc, descriptive, for the reading of deviation D5",
+ "control": {
+  "completed": {
+   "the_sdc": {
+    "log_odds_ratio": -0.1159217278757719,
+    "se": 0.4733131756386562,
+    "odds_ratio": 0.8905,
+    "ci95": [
+     0.3522,
+     2.2519
+    ],
+    "events_in_those_strata": {
+     "in_its_lane": 12,
+     "in_other_lanes": 15
+    },
+    "segments_with_one": 25
+   },
+   "every_human_driver": {
+    "log_odds_ratio": 0.09466611712357188,
+    "se": 0.10918829020624393,
+    "odds_ratio": 1.0993,
+    "ci95": [
+     0.8875,
+     1.3616
+    ],
+    "events_in_those_strata": {
+     "in_its_lane": 119,
+     "in_other_lanes": 159
+    },
+    "segments_with_one": 126
+   },
+   "beside_the_sdc": {
+    "log_odds_ratio": 0.2338885597802525,
+    "se": 0.19935606721016894,
+    "odds_ratio": 1.2635,
+    "ci95": [
+     0.8548,
+     1.8675
+    ],
+    "events_in_those_strata": {
+     "in_its_lane": 40,
+     "in_other_lanes": 53
+    },
+    "segments_with_one": 48
+   },
+   "with_a_cutter": {
+    "log_odds_ratio": 0.359112787360492,
+    "se": 0.18585719923374572,
+    "odds_ratio": 1.4321,
+    "ci95": [
+     0.9948,
+     2.0614
+    ],
+    "events_in_those_strata": {
+     "in_its_lane": 48,
+     "in_other_lanes": 59
+    },
+    "segments_with_one": 66
+   }
+  },
+  "attempts": {
+   "the_sdc": {
+    "log_odds_ratio": 0.18562440530659083,
+    "se": 0.3433008692806949,
+    "odds_ratio": 1.204,
+    "ci95": [
+     0.6143,
+     2.3596
+    ],
+    "events_in_those_strata": {
+     "in_its_lane": 20,
+     "in_other_lanes": 21
+    },
+    "segments_with_one": 39
+   },
+   "every_human_driver": {
+    "log_odds_ratio": 0.00048681514845982314,
+    "se": 0.08364258916460227,
+    "odds_ratio": 1.0005,
+    "ci95": [
+     0.8492,
+     1.1787
+    ],
+    "events_in_those_strata": {
+     "in_its_lane": 218,
+     "in_other_lanes": 321
+    },
+    "segments_with_one": 235
+   },
+   "beside_the_sdc": {
+    "log_odds_ratio": 0.006499772827153369,
+    "se": 0.16028545546404663,
+    "odds_ratio": 1.0065,
+    "ci95": [
+     0.7352,
+     1.378
+    ],
+    "events_in_those_strata": {
+     "in_its_lane": 61,
+     "in_other_lanes": 95
+    },
+    "segments_with_one": 78
+   },
+   "with_a_cutter": {
+    "log_odds_ratio": 0.09236649208817706,
+    "se": 0.14532977983879597,
+    "odds_ratio": 1.0968,
+    "ci95": [
+     0.8249,
+     1.4582
+    ],
+    "events_in_those_strata": {
+     "in_its_lane": 83,
+     "in_other_lanes": 111
+    },
+    "segments_with_one": 117
+   }
+  }
+ },
+ "contrasts": {
+  "the_sdc_against_those_beside_it": {
+   "speed": {
+    "first": 9.808,
+    "second": 10.721,
+    "difference": -0.913,
+    "se": 0.075,
+    "ci95": [
+     -1.06,
+     -0.766
+    ],
+    "instants": 15407,
+    "segments": 1733
+   },
+   "room": {
+    "first": 18.55,
+    "second": 24.545,
+    "difference": -5.995,
+    "se": 0.948,
+    "ci95": [
+     -7.852,
+     -4.137
+    ],
+    "instants": 15407,
+    "segments": 1733
+   }
+  },
+  "its_lane_against_a_neighbours_ahead_15_40_m": {
+   "speed": {
+    "first": 8.741,
+    "second": 8.796,
+    "difference": -0.055,
+    "se": 0.08,
+    "ci95": [
+     -0.212,
+     0.101
+    ],
+    "instants": 8856,
+    "segments": 1121
+   },
+   "room": {
+    "first": 30.631,
+    "second": 17.029,
+    "difference": 13.602,
+    "se": 1.389,
+    "ci95": [
+     10.879,
+     16.325
+    ],
+    "instants": 8856,
+    "segments": 1121
+   }
+  },
+  "its_lane_against_a_neighbours_ahead_15_60_m": {
+   "speed": {
+    "first": 9.102,
+    "second": 9.112,
+    "difference": -0.01,
+    "se": 0.077,
+    "ci95": [
+     -0.161,
+     0.141
+    ],
+    "instants": 10449,
+    "segments": 1213
+   },
+   "room": {
+    "first": 34.551,
+    "second": 19.475,
+    "difference": 15.076,
+    "se": 1.356,
+    "ci95": [
+     12.417,
+     17.734
+    ],
+    "instants": 10449,
+    "segments": 1213
+   }
+  },
+  "its_lane_against_a_neighbours_behind_15_45_m": {
+   "speed": {
+    "first": 8.37,
+    "second": 8.851,
+    "difference": -0.481,
+    "se": 0.071,
+    "ci95": [
+     -0.62,
+     -0.342
+    ],
+    "instants": 13341,
+    "segments": 1706
+   },
+   "room": {
+    "first": 5.143,
+    "second": 6.823,
+    "difference": -1.68,
+    "se": 0.262,
+    "ci95": [
+     -2.192,
+     -1.167
+    ],
+    "instants": 13341,
+    "segments": 1706
+   }
+  }
+ },
+ "provenance": {
+  "sample": "dev",
+  "commit": "e5a7a41481d048ca5a089647af704614473d91aa",
+  "code_modified_since_commit": false,
+  "argv": [],
+  "deviation": null,
+  "manifest_sha256": "ab35f524f45740fc4782f56b30652db51b55382167849753eb445df805fe07a0",
+  "software": {
+   "python": "3.12.4",
+   "numpy": "2.1.1",
+   "pandas": "2.2.2",
+   "scipy": "1.17.1",
+   "statsmodels": "0.15.0",
+   "patsy": "1.0.3",
+   "pyarrow": "23.0.1"
+  },
+  "software_changed_since_freeze": [],
+  "tag": null,
+  "sample_manifest_sha256": null
+ }
+}
