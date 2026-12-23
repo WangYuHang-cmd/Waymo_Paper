@@ -25,6 +25,7 @@ Reads the tables of s20, s22 and s25. Writes results/external/nuplan_h1.json onc
 from __future__ import annotations
 
 import argparse
+import contextlib
 import importlib.util
 import json
 import math
@@ -188,6 +189,12 @@ def inputs(root: Path) -> list[Path]:
             *(p for f in folders for p in sorted(f.glob("*.parquet")))]
 
 
+def in_place_of_womd(root: Path) -> contextlib.AbstractContextManager[None]:
+    """womdcut.nuplan_h1.dataset for the nuPlan store under `root`. s46 holds the parts of attempts and records against the hashes of
+    WOMD's tables (prereg/attempt_tables.json); those of nuPlan's are in the manifest of womdcut.external, checked before a final run."""
+    return nh.dataset("nuplan_seg", root / "store", root / "derived", {(s46, "as_pinned"): lambda p: p})
+
+
 def nuplan(root: Path, blind: bool) -> dict:
     """The analysis of the nuPlan store under `root`; blind: with scrambled labels."""
     links = pq.read_table(root / "links" / "nuplan_seg.parquet", columns=["uid", "archive", "log", "drive", "city", "duration_s"]).to_pandas()
@@ -196,7 +203,7 @@ def nuplan(root: Path, blind: bool) -> dict:
     drop, use = set(links.loc[out_of, "uid"].tolist()), links[~out_of]
     cluster, city = use.set_index("uid")["drive"], use.set_index("uid")["city"]
     rng = np.random.default_rng(20261222)
-    with nh.dataset("nuplan_seg", root / "store", root / "derived"):
+    with in_place_of_womd(root):
         resp = responses(cluster, drop, rng if blind else None)
         res = analyse(nh.read_parts(s46, drop, rng if blind else None), resp, cluster, city, womd_reference(WOMD_DEV if blind else WOMD))
     data = {"segments": len(use), "logs": int(use["log"].nunique()), "drives": int(use["drive"].nunique()),

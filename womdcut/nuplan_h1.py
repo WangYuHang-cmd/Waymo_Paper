@@ -49,9 +49,10 @@ READINGS = {
 
 
 @contextlib.contextmanager
-def dataset(split: str, store_root: Path, derived_root: Path) -> Iterator[None]:
+def dataset(split: str, store_root: Path, derived_root: Path, also: dict[tuple[ModuleType, str], object] | None = None) -> Iterator[None]:
     """Inside the block the analysis scripts read the store split `split` under store_root and its derived tables under
-    derived_root (womdcut.events.default_root). Every row belongs to the sample, and check_split refuses other splits."""
+    derived_root (womdcut.events.default_root). Every row belongs to the sample, and check_split refuses other splits.
+    also: further attributes {(module, name): value} that hold inside the block only."""
 
     def check_split(uids: np.ndarray) -> None:
         bad = {split_uid(int(u))[0] for u in np.unique(np.asarray(uids, dtype=np.int64))} - {split}
@@ -60,7 +61,7 @@ def dataset(split: str, store_root: Path, derived_root: Path) -> Iterator[None]:
 
     new = {(sample, "name"): lambda: split, (sample, "split"): lambda: split,
            (sample, "keep"): lambda dev: np.ones(np.asarray(dev).shape, dtype=bool), (sample, "check_split"): check_split,
-           (paths, "STORE"): Path(store_root), (paths, "FAST_DERIVED"): Path(derived_root)}
+           (paths, "STORE"): Path(store_root), (paths, "FAST_DERIVED"): Path(derived_root), **(also or {})}
     old = {key: getattr(*key) for key in new}
     try:
         for (mod, attr), value in new.items():

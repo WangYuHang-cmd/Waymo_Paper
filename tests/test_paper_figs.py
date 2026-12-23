@@ -132,3 +132,25 @@ def test_the_comparison_of_d4_is_read_as_the_deviation_says(numbers: pn.Numbers)
     low, high = e["like.dev.out.beside.overlane.ci"]["value"]
     assert low * high == pytest.approx(rest ** 2) and math.log(high / low) ** 2 == pytest.approx(sum(math.log(b / a) ** 2 for a, b in (e[f"like.dev.out.{k}.ci"]["value"] for k in ("beside", "lane"))), rel=1e-2)
     assert numbers.entries["step.dev.all.registered.every.or"]["value"] == pytest.approx(numbers.entries["H1.dev.or"]["value"], abs=1e-4)
+
+
+@pytest.mark.parametrize("dry_run", ["nuplan_h1_womd_dev.json", "nuplan_h1_blind.json"])
+def test_the_results_on_nuplan_are_read_once_they_exist(numbers: pn.Numbers, tmp_path: Path, dry_run: str) -> None:
+    if (pn.RESULTS / pn.NUPLAN).exists():
+        assert any(k.startswith("nu.N1.") for k in numbers.entries)
+    else:
+        assert not any(re.match(r"nu\.|\w+\.nu\.", k) for k in numbers.entries) and any(pn.NUPLAN in p for p in numbers.pending)
+    results = tmp_path / "results"
+    shutil.copytree(pn.RESULTS, results)
+    shutil.copy(pn.RESULTS / "external" / "dev" / dry_run, results / pn.NUPLAN)
+    n = pn.build(results)
+    e = {k: v["value"] for k, v in n.entries.items()}
+    assert not any(pn.NUPLAN in p for p in n.pending) and not re.search(r"\bnan\b|None", " ".join(v["text"] for k, v in n.entries.items() if ".nu." in k or k.startswith("nu.")))
+    if dry_run == "nuplan_h1_womd_dev.json":                                       # the script run on the development subset: its estimates again
+        same = [k for k in e if re.match(r"(like|step|place)\.dev\..*\.(or|n|nsdc|nhdv)$", k)]
+        assert len(same) > 200 and all(e[k.replace(".dev.", ".nu.", 1)] == pytest.approx(e[k]) for k in same)
+        assert e["nu.H1.or"] == pytest.approx(e["H1.dev.or"], abs=1e-3) and e["nu.N2.or"] == 1.0 and e["nu.H4.minus.b"] == 0.0
+        assert "nu.n.segments" not in e and "like.nu.out.beside.reading" not in e   # D4's rule is for WOMD; nuPlan has the family's
+    else:
+        assert e["nu.n.segments"] == 1272 and "nu.city.lasvegas.or" in e and "nu.city.boston.or" not in e
+    assert e["nu.N1.decision"] in ("difference", "equivalent", "inconclusive")

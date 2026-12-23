@@ -123,8 +123,8 @@ TODO-T: text of the bench workflow.
 ## 5. Procedure
 
 1. Adapters, tests and structure checks (nuPlan mini, the TGSIM development site, WOMD development segments).
-2. Download and conversion of val and test, log by log; events and opportunity tables by scripts/s20 and s22. No analysis script runs on
-   them before the tag.
+2. Download and conversion of val and test, log by log; tables of events, opportunities, attempts and records by scripts/s20, s22 and
+   s25. No analysis script runs on them before the tag. The manifest holds the hash of every file that the scripts read.
 3. Analysis scripts `scripts/s62_nuplan_h1.py` and `scripts/s63_tgsim_bench.py`, tested on synthetic data, on the TGSIM development
    site and on the WOMD development subset.
 4. Independent review of plan and code; manifest (`scripts/s64_external_manifest.py`); tag `prereg-v1-external`; one run of each

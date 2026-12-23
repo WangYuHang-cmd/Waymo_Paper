@@ -9,7 +9,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from womdcut import paths
+from womdcut import paths, sample
+from womdcut.scenario import make_uid
 
 REPO = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("s62", REPO / "scripts" / "s62_nuplan_h1.py")
@@ -186,3 +187,18 @@ def test_inputs_lists_every_table(tmp_path):
         (tmp_path / f).touch()
     assert sorted(p.relative_to(tmp_path).as_posix() for p in s62.inputs(tmp_path)) == sorted(
         p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*.parquet"))
+
+
+def test_the_hashes_of_womds_tables_do_not_bind_nuplans(tmp_path, monkeypatch):
+    nup = [tmp_path / f"derived/v1/{table}/nuplan_seg/part-000.parquet" for table in ("opportunity", "attempts", "records")]
+    d = pd.DataFrame({"uid": np.array([make_uid("nuplan_seg", 0, 0)] * 2), "dev": [False, False]})
+    for p in nup:
+        p.parent.mkdir(parents=True)
+        (d.assign(**dict.fromkeys(set(s62.s46.RAW) - set(d), 0)) if p.parents[1].name == "opportunity" else d).to_parquet(p)
+    before = s62.s46.as_pinned
+    with s62.in_place_of_womd(tmp_path):
+        assert [len(x) for x in s62.s46.companions(str(nup[0]), None)] == [2, 2, 2]
+    assert s62.s46.as_pinned is before
+    monkeypatch.setattr(sample, "name", lambda: "confirm")
+    with pytest.raises(ValueError, match="attempt_tables.json"):
+        s62.s46.as_pinned(nup[1])
