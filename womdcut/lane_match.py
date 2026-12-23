@@ -3,9 +3,12 @@
 The main comparison of deviation D4 (womdcut.like_for_like) sets the SDC against the human followers beside it. It holds the instant and the
 place along the road, not the lane: drivers may prefer the lane that the SDC is in, whoever drives there. D4's control (lane_control) found
 more cut-ins in front of the human followers in the SDC's lane, 15 to 40 m ahead of it, than in front of those in all other lanes. That can hold
-around any vehicle, as a vehicle is more likely to be in a lane that many drivers enter. Of two neighbours neither is, so here the
-human followers in the SDC's lane are set against those in the lane of a vehicle beside the SDC: the main comparison moved along the
-road, to followers that are not the SDC.
+around any vehicle, as a vehicle is more likely to be in a lane that many drivers enter. Of two neighbours neither is, if the SDC is in its
+lane as any other vehicle is in its own, so here the human followers in the SDC's lane are set against those in the lane of a vehicle beside
+the SDC: the main comparison moved along the road, to followers that are not the SDC.
+
+What it cannot do: the followers ahead of the SDC are not untouched by it. Drivers who pass a slow SDC and move in well ahead of it count
+for its lane. `lane` is then too high and `beyond_the_lane` too low for an effect of the SDC that no lane has.
 
 ROWS      the near rows outside junctions of the human followers that drive with the SDC, at the places RANGES along its heading.
 LANES     the lane of such a follower F: `sdc` where it continues the SDC's lane, `neighbour` where it continues the lane of a vehicle beside
@@ -27,6 +30,11 @@ ESTIMATES conditional logit within the instant with H1's bands (womdcut.clogit),
             beyond_the_lane     the SDC against a human follower in its lane and at its place, if the lane counts alike all along the road
             sdc_vs_beside       the product of the two: the SDC against the human followers beside it
           It also learns from the instants at which one of the four kinds of follower is missing, and is more precise for that.
+          `variants` of it, with the followers ahead and lanes told by the map (VARIANTS):
+            covariates              like_for_like.COVARIATES added, as in D4's conditional_logit_adjusted
+            own_lane_within_15_m    also the human followers in the SDC's lane up to 15 m ahead of it, at the place of the SDC itself
+            lane_by_distance        the factor of the lane apart for the followers 15 to 30 m and 30 to 60 m ahead; `beyond_the_lane` goes with the first
+            never_behind_the_sdc    the followers ahead only with cutters that have not been behind the SDC before in the segment
 OUTCOMES  completed, completed_unweighted, attempts, as in like_for_like. Weights: D4's; for the followers of RANGES the curves of D4's
           control, by lane (told by place) and expected distance, from the rows of the same range.
 Checks of the main comparison itself: standard errors over drives (womdcut.drives) in place of segments, the segments that share no
@@ -58,8 +66,11 @@ WAYS = ("map", "place")
 OUTCOMES = ("completed", "completed_unweighted", "attempts")
 PAIRS = {"sdc_vs_neighbour": (1,), "sdc_vs_others": (1, 2)}               # the lanes set against that of the SDC
 ALONG = {"ahead": ("ahead_15_60_m",), "ahead_and_behind": ("ahead_15_60_m", "behind_15_45_m")}      # RANGES of the followers of `together`
-SOURCES = ("main", "ahead_15_60_m", "behind_15_45_m")                   # whose curves their weights come from
-PLACE_BINS = (-30.0, -15.0, 15.0, 30.0)                                 # m along the SDC's heading; the middle one is beside the SDC
+OWN_NEAR = "own_0_15_m"                                                  # the human followers in the SDC's lane up to BESIDE m ahead of it
+SOURCES = ("main", "ahead_15_60_m", "behind_15_45_m", OWN_NEAR)         # whose curves their weights come from
+VARIANTS = ("covariates", "own_lane_within_15_m", "lane_by_distance", "never_behind_the_sdc")
+PLACE_BINS = (-30.0, -15.0, 15.0, 30.0)                                 # m along the SDC's heading
+HERE, FARTHEST = 2, 4                                                   # the bin at the SDC itself and the one 30 to 60 m ahead
 LINKS, REACH = 4, 100.0                                                 # how far a lane is followed: links, m beyond its end
 UNTOLD = -1
 PARTS = 50                                                              # parts of the segments for the jackknife
@@ -142,6 +153,18 @@ def beside_the_sdc(records: pd.DataFrame, at: pd.DataFrame) -> pd.DataFrame:
     return d.merge(at[["uid", "step"]].drop_duplicates(), on=["uid", "step"]).reset_index(drop=True)
 
 
+def first_behind(records: pd.DataFrame, uids: np.ndarray) -> pd.Series:
+    """(uid, object_id) -> the first step (0.1 s) at which the vehicle drives with the SDC with its centre behind that of the SDC; only the
+    vehicles that do so at some instant."""
+    rec = records[records["uid"].isin(uids) & ~records["is_sdc"].to_numpy(bool)]
+    n = rec["grid_t"].map(len).to_numpy()
+    if n.sum() == 0:
+        return pd.Series(np.zeros(0, np.int64), index=pd.MultiIndex.from_arrays([np.zeros(0, np.int64)] * 2))
+    t, along, lon = (np.concatenate([np.asarray(v) for v in rec[k]]) for k in ("grid_t", "with_sdc", "place_lon"))
+    d = pd.DataFrame({"uid": np.repeat(rec["uid"].to_numpy(), n), "object_id": np.repeat(rec["object_id"].to_numpy(), n), "step": np.rint(t * 10).astype(np.int64)})
+    return d[(along == 1) & (lon < 0)].groupby(["uid", "object_id"])["step"].min()
+
+
 def by_lane(d: pd.DataFrame, limits: tuple[float, float]) -> pd.DataFrame:
     """The rows of the human followers that drive with the SDC, between `limits` m ahead of it, with the group and the cell of D4's
     control: 0 in the SDC's lane by the distance across its heading, 1 in another."""
@@ -182,17 +205,22 @@ def collect(acc: dict, x: pd.DataFrame, records: pd.DataFrame, tell: Callable[[p
         rows[name] = at_events(q[(q["near"] == 1).to_numpy()])
         if name in SOURCES:
             farther.append(q)
+    q = by_lane(d, (0.0, rl.BESIDE))
+    q = q[(q["group"] == 0).to_numpy()]
+    lasting(OWN_NEAR, q, part[q.index])
     both = at_events(pd.concat([d[near & lfl.followers(d, "beside_sdc")].assign(source=0),
-                                *(q[(q["near"] == 1).to_numpy()].assign(source=i) for i, q in enumerate(farther, 1))]))
-    far = both["source"].to_numpy() > 0
+                                *(q[(q["near"] == 1).to_numpy()].assign(source=i) for i, q in enumerate((*farther, q), 1))]))
+    far = np.isin(both["source"], (1, 2))
     every = pd.concat([*rows.values(), both[far].drop(columns="source")])
     every = every[~every.index.duplicated()]
     beside = beside_the_sdc(records, every[["uid", "step"]])
     codes = pd.DataFrame({"map": tell(every, beside), "place": tell_by_place(every, beside)}, index=every.index)
     for name, q in rows.items():
         acc.setdefault(name, []).append(q.join(codes))
-    at_hand = (both["sdc"] != 1).astype(int)                                   # the SDC is in its lane, the others beside it in a neighbour's
-    acc.setdefault("together", []).append(both.assign(**{way: np.where(far, codes[way].reindex(both.index).fillna(0), at_hand).astype(int) for way in WAYS}))
+    at_hand = ((both["sdc"] != 1) & (both["source"] == 0)).astype(int)         # the SDC is in its lane, those beside it in a neighbour's
+    since = first_behind(records, both["uid"].unique()).reindex(pd.MultiIndex.from_frame(both[["uid", "cutter_id"]])).to_numpy(float)
+    acc.setdefault("together", []).append(both.assign(was_behind=since < both["step"].to_numpy(),
+                                                      **{way: np.where(far, codes[way].reindex(both.index).fillna(0), at_hand).astype(int) for way in WAYS}))
 
 
 def parts_of(uid: np.ndarray) -> np.ndarray:
@@ -260,32 +288,44 @@ def compare(main: pd.DataFrame, lane: pd.DataFrame, way: str, against: tuple[int
     return fit(blocks), blocks[1]
 
 
-def together(d: pd.DataFrame, weigh: dict, along: tuple[str, ...], way: str, outcome: str) -> dict:
+def together(d: pd.DataFrame, weigh: dict, along: tuple[str, ...], way: str, outcome: str, variant: str | None = None) -> dict:
     """The three ratios of the followers of the main comparison and those of the ranges `along` in one model: an effect of the SDC, of the
-    lane and of the place along the road, and H1's bands, within the instant."""
-    d = d[np.isin(d["source"], [0, *(SOURCES.index(a) for a in along)]) & (d[way] != UNTOLD).to_numpy()]
+    lane and of the place along the road, and H1's bands, within the instant. variant: one of VARIANTS."""
+    use = [0, *(SOURCES.index(a) for a in along), *([SOURCES.index(OWN_NEAR)] if variant == "own_lane_within_15_m" else [])]
+    keep = np.isin(d["source"], use) & (d[way] != UNTOLD).to_numpy()
+    if variant == "never_behind_the_sdc":
+        keep &= ~(d["was_behind"].to_numpy(bool) & (d["source"] > 0).to_numpy())
+    d = d[keep]
     source, cut_in, attempt = d["source"].to_numpy(), np.ones(len(d)), np.ones(len(d))
     for i, name in enumerate(SOURCES):
         here = source == i
         if here.any():
             cut_in[here], attempt[here] = rl.weights(d[here], *weigh[name])
     event, w, risk = lfl.outcomes(d, cut_in, attempt)[outcome]
-    lane, at = d[way].to_numpy(np.int64), np.digitize(d["lon"].to_numpy(float), PLACE_BINS, right=True)
-    at = np.where(source == 0, 2, at)
-    cell = (lane * (len(PLACE_BINS) + 1) + at) * 2 + (d["sdc"] == 1).to_numpy()
-    now = d["segment"].to_numpy(np.int64) * 10_000 + d["step"].to_numpy(np.int64)
-    t = lfl.table(now[risk], cell[risk] * lfl.BANDS + d["band"].to_numpy(np.int64)[risk], cell[risk], event[risk], w[risk], d["unit"].to_numpy(np.int64)[risk])
+    lane, at, places = d[way].to_numpy(np.int64), np.digitize(d["lon"].to_numpy(float), PLACE_BINS, right=True), len(PLACE_BINS) + 1
+    cell = (lane * places + np.where(source == 0, HERE, at)) * 2 + (d["sdc"] == 1).to_numpy()
+    kind, now, unit = cell * lfl.BANDS + d["band"].to_numpy(np.int64), d["segment"].to_numpy(np.int64) * 10_000 + d["step"].to_numpy(np.int64), d["unit"].to_numpy(np.int64)
+    if variant == "covariates":                                              # every row by itself
+        i = np.flatnonzero(risk)[lfl.useful(now[risk], cell[risk], event[risk])]
+        t = {"stratum": now[i], "kind": kind[i], "unit": unit[i], "n": np.ones(len(i)), "k": event[i].astype(float), "d": (event * w)[i]}
+        more = list(d.iloc[i][list(lfl.COVARIATES)].to_numpy(float).T)
+    else:
+        t, more = lfl.table(now[risk], kind[risk], cell[risk], event[risk], w[risk], unit[risk]), []
     cell = t["kind"] // lfl.BANDS
-    is_sdc, lane, at = cell % 2 == 1, cell // 2 // (len(PLACE_BINS) + 1), cell // 2 % (len(PLACE_BINS) + 1)
+    is_sdc, lane, at = cell % 2 == 1, cell // 2 // places, cell // 2 % places
     names = {"sdc": is_sdc, "own": (lane == 0) & ~is_sdc, "neighbour": lane == 1, "other": lane == 2}
     out = {"events_in_those_strata": {k: int(t["k"][m].sum()) for k, m in names.items()}, "segments_with_one": int(len(np.unique(t["unit"][t["k"] > 0])))}
-    if not all(out["events_in_those_strata"][k] for k in ("sdc", "own", "neighbour")):
-        return {**out, "lane": {"log_odds_ratio": None}, "beyond_the_lane": {"log_odds_ratio": None}, "sdc_vs_beside": {"log_odds_ratio": None}}
-    more = [lane == 2] + [at == i for i in range(len(PLACE_BINS) + 1) if i != 2]
-    r = clogit.fit(np.column_stack([is_sdc, lane == 0, *(m for m in more if m.any()), *lfl.band_columns(t["kind"] % lfl.BANDS)]), t["n"], t["d"], t["stratum"], t["unit"])
+    ratios, needs = ["lane", "beyond_the_lane", "sdc_vs_beside"], [names[k] for k in ("sdc", "own", "neighbour")]
+    more = [m for m in (lane == 2, *(at == i for i in range(places) if i != HERE)) if m.any()] + more
+    if variant == "lane_by_distance":
+        far = names["own"] & (at == FARTHEST)
+        ratios, needs, more = [*ratios, "lane_30_60_m"], [*needs, far, names["own"] & ~far], [far, *more]
+    if not all(t["k"][m].sum() > 0 for m in needs):
+        return {**out, **{k: {"log_odds_ratio": None} for k in ratios}}
+    r = clogit.fit(np.column_stack([is_sdc, lane == 0, *more, *lfl.band_columns(t["kind"] % lfl.BANDS)]).astype(float), t["n"], t["d"], t["stratum"], t["unit"])
     b, v, good = r["beta"], r["cov"], r["converged"]
-    return {**out, "lane": odds(b[1], v[1, 1], good), "beyond_the_lane": odds(b[0], v[0, 0], good),
-            "sdc_vs_beside": odds(b[0] + b[1], v[0, 0] + v[1, 1] + 2 * v[0, 1], good)}
+    what = {"lane": (1,), "beyond_the_lane": (0,), "sdc_vs_beside": (0, 1), "lane_30_60_m": (1, 2)}
+    return {**out, **{k: odds(b[list(what[k])].sum(), v[np.ix_(what[k], what[k])].sum(), good) for k in ratios}}
 
 
 def frames(acc: dict, cluster: pd.Series | None = None) -> dict[str, pd.DataFrame]:
@@ -301,10 +341,12 @@ def frames(acc: dict, cluster: pd.Series | None = None) -> dict[str, pd.DataFram
 
 
 def estimates(acc: dict, cluster: pd.Series | None = None) -> dict:
-    """`main`, `lane` (the pairs) and `together` of the rows collected. cluster: uid -> the unit of the standard errors (default: the segment)."""
-    rows, whole = frames(acc, cluster), {k: curves(acc["records"], k) for k in ("main", *RANGES)}
+    """`main`, `lane` (the pairs), `together` and its `variants` of the rows collected. cluster: uid -> the unit of the standard errors
+    (default: the segment)."""
+    rows, whole = frames(acc, cluster), {k: curves(acc["records"], k) for k in ("main", *RANGES, OWN_NEAR)}
     out: dict = {"segments": sum(len(u) for u in acc["uids"]), "main": {o: alone(rows["main"], whole["main"], o) for o in OUTCOMES}, "lane": {}}
     out["together"] = {a: {way: {o: together(rows["together"], whole, along, way, o) for o in OUTCOMES} for way in WAYS} for a, along in ALONG.items()}
+    out["variants"] = {v: {o: together(rows["together"], whole, ALONG["ahead"], "map", o, v) for o in ("completed", "attempts")} for v in VARIANTS}
     for name in RANGES:
         lane = rows[name]
         out["lane"][name] = {}
