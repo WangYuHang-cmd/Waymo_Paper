@@ -4,7 +4,9 @@ Rows of a stratum with the same covariates x are counted together: n rows and d 
 recorded event stands for more than one; n counts every row once). With S = sum of n exp(x b) and D = sum of d over a
 stratum, the log likelihood is sum of d (x b) - sum of D log S (Breslow's form; with one event per stratum it is the exact
 conditional likelihood). Whatever is the same for all rows of a stratum drops out, and strata without an event add nothing.
-The covariance is the sandwich over clusters of strata.
+The covariance is the sandwich over clusters of strata. `influence` [clusters, p], the clusters in the order of their codes:
+what each adds to beta to first order (its score x bread; NaN where cov is, None without convergence). cov is the sum of the
+products of its rows x m / (m - 1), m clusters; the influences of a difference of two fits are the differences of theirs.
 """
 from __future__ import annotations
 
@@ -14,11 +16,9 @@ LARGEST = 12.0        # a coefficient that passes this runs away: no event, or n
 
 
 def fit(x: np.ndarray, n: np.ndarray, d: np.ndarray, stratum: np.ndarray, cluster: np.ndarray, steps: int = 60) -> dict:
-    """x [m, p], n [m], d [m]; stratum [m] and cluster [m]: any codes, one cluster per stratum. Returns beta [p], cov [p, p],
-    whether the fit converged, and influence [clusters, p] (None if it did not): what each cluster, in the order of the codes,
-    adds to beta to first order; cov is the sum of their products over the m clusters x m / (m - 1). A covariate that does not
-    differ within any stratum has beta 0, one that runs away is held at LARGEST (its rows then hardly count, or count alone)
-    while the others are fitted; both have NaN in cov and influence."""
+    """x [m, p], n [m], d [m]; stratum [m] and cluster [m]: any codes, one cluster per stratum. Returns beta [p], cov [p, p]
+    and whether the fit converged. A covariate that does not differ within any stratum has beta 0, one that runs away is
+    held at LARGEST (its rows then hardly count, or count alone) while the others are fitted; both have NaN in cov."""
     order = np.argsort(stratum, kind="stable")
     x, n, d = (np.asarray(v, dtype=float)[order] for v in (x, n, d))
     _, first, st = np.unique(np.asarray(stratum)[order], return_index=True, return_inverse=True)
@@ -31,7 +31,7 @@ def fit(x: np.ndarray, n: np.ndarray, d: np.ndarray, stratum: np.ndarray, cluste
         mean = np.add.reduceat(e[:, None] * x, first, axis=0) / s[:, None]
         return mean, (x * (e * (total / s)[st])[:, None]).T @ x - (mean * total[:, None]).T @ mean
 
-    beta, cov, influence = np.zeros(p), np.full((p, p), np.nan), None
+    beta, cov = np.zeros(p), np.full((p, p), np.nan)
     free = np.diag(at(beta)[1]) > 1e-9 * total.sum()
     done = False
     for _ in range(steps):
@@ -56,4 +56,4 @@ def fit(x: np.ndarray, n: np.ndarray, d: np.ndarray, stratum: np.ndarray, cluste
         cov[np.ix_(free, free)] = bread @ (g.T @ g) @ bread * (len(g) / max(len(g) - 1, 1))
         influence = np.full((len(g), p), np.nan)
         influence[:, free] = g @ bread
-    return {"beta": beta, "cov": cov, "converged": done, "influence": influence}
+    return {"beta": beta, "cov": cov, "converged": done, "influence": influence if done else None}
