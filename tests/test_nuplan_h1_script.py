@@ -34,129 +34,131 @@ def rows(n_seg: int, seed: int, junction_odds: float = 1.0) -> pd.DataFrame:
 
 
 GRID = np.arange(0.0, 20.0, 0.5)
+PLACE = np.array([0.0, -8.0, 8.0, -25.0, 5.0])          # m along the road from the ego: follower 0 (the ego) to 4, the last on another road
+REFERENCE = s62.womd_reference(REPO / "results" / "dev")
 
 
 def part(d: pd.DataFrame, lost: bool = False) -> s62.nh.Part:
     """The rows `d` with the tables that go with them: every row has a cutter of its own at t = 2 s, whose attempt starts 0.1 s
-    later and ends in a lane change where y = 1; one attempt in five more turns back. lost: the records of half of the
-    cutters ahead of human followers end 1 s after their row, and take the cut-ins with them."""
+    later, touches the line at 3 s and ends in a lane change where y = 1; one attempt in five more turns back. lost: the records of
+    half of the cutters ahead of human followers end 0.5 s after their row, and take cut-ins and attempts with them."""
     d = d.reset_index(drop=True)
     d = d.assign(cutter_id=100 + np.arange(len(d)), t=2.0, side="left", lane_b=1, lag_dist=d["lag_gap"] + 5.0)
     gone = lost & (d["sdc"] == 0) & (np.arange(len(d)) % 2 == 0)
     d["y"] = np.where(gone, 0, d["y"])
-    tries = d[(d["y"] == 1) | (d["cutter_id"] % 25 == 0)]
+    tries = d[(d["y"] == 1) | ((d["cutter_id"] % 25 == 0) & ~gone)]
     done = (tries["y"] == 1).to_numpy()
     att = pd.DataFrame({"uid": tries["uid"], "cutter_id": tries["cutter_id"], "side": "left", "t_on": 2.1, "t_reach": 3.0, "t_end": 5.0,
                         "corridor_b": [[1]] * len(tries), "reach_max": np.where(done, 2.0, 0.1), "outcome": np.where(done, "completed", "returned")})
-    ids = pd.concat([d[["uid", "cutter_id"]].set_axis(["uid", "object_id"], axis=1).assign(end=np.where(gone, 3.0, 19.9)),
-                     d[["uid", "follower_id"]].drop_duplicates().set_axis(["uid", "object_id"], axis=1).assign(end=19.9)], ignore_index=True)
+    ids = pd.concat([d[["uid", "cutter_id"]].set_axis(["uid", "object_id"], axis=1).assign(end=np.where(gone, 2.5, 19.9), place=0.0, along=1),
+                     d[["uid", "follower_id"]].drop_duplicates().set_axis(["uid", "object_id"], axis=1).assign(
+                         end=19.9, place=lambda z: PLACE[z["object_id"]], along=lambda z: (z["object_id"] < 4).astype(int))], ignore_index=True)
     n = len(ids)
     rec = pd.DataFrame({"uid": ids["uid"], "object_id": ids["object_id"], "length": 4.5, "t_last": 19.9, "run_start": [[0.0]] * n,
-                        "run_end": [[v] for v in ids["end"]], "grid_t": [GRID] * n, "with_sdc": [np.ones(40, int)] * n,
+                        "run_end": [[v] for v in ids["end"]], "grid_t": [GRID] * n, "with_sdc": [np.full(40, v) for v in ids["along"]],
+                        "place_lon": [np.full(40, v) for v in ids["place"]], "place_lat": [np.zeros(40)] * n,
                         "expected_dist": [np.full(40, 20.0 if i % 10 else 70.0) for i in range(n)]})
-    ev = pd.DataFrame({"uid": tries["uid"], "object_id": tries["cutter_id"], "t_on": 2.1, "t_x": 4.0, "valid": done})
-    return s62.nh.Part(d, d, att, rec, ev)
-
-
-def reference() -> dict:
-    est = {"log_odds_ratio": 0.5, "se": 0.1, "odds_ratio": 1.65}
-    names = [f"{n}{t}" for n in ("registered", "near", "near_weighted") for t in ("", "_and_sdc_distance")]
-    return {"H": {h: {"estimate": 0.5 if h == "H1" else 0.1, "se": 0.05} for h in ("H1", "H2", "H3", "H4", "H5")},
-            "gap": {b: {"log_odds_ratio": 0.5, "se": 0.1, "n_ref": 10 * (i + 1)} for i, b in enumerate(s62.nh.GAP_NAMES)},
-            "outside_junctions": est, "record_loss": {who: dict.fromkeys(names, est) for who in ("all_followers", "followers_with_sdc")},
-            "attempts": {r: dict.fromkeys(s62.ATTEMPTS, est) for r in ("all_rows", "near")}}
+    ev = pd.DataFrame({"uid": tries["uid"], "object_id": tries["cutter_id"], "t_on": 2.1, "t_touch": 3.0, "t_x": 4.0, "valid": done})
+    b = s62.s46.bands(d)
+    return s62.nh.Part(d, s62.s46.alike(b, d, att, rec, ev), d, att)
 
 
 def analysed(lost: bool) -> dict:
     d = rows(2400, 1, junction_odds=0.5)
     uid = pd.Index(range(2400))
     resp = {h: {"estimate": 0.3, "se": 0.12, "n_sdc": 5, "n_hdv": 9} for h in ("H2", "H3", "H4", "H5")}
-    return s62.analyse((part(d[(d["uid"] >= a) & (d["uid"] < a + 600)], lost) for a in range(0, 2400, 600)), resp,
-                       pd.Series(uid // 8, index=uid), pd.Series(np.where(uid % 3 == 0, "boston", "las_vegas"), index=uid), reference())
+    near = {limit: {h: {"n_sdc": 1, "n_hdv": 9} if h == "H4" else dict(r) for h, r in resp.items()} for limit in REFERENCE["near"]}
+    reference = {**REFERENCE, "H": {h: {"estimate": 0.5 if h == "H1" else 0.1, "se": 0.05} for h in ("H1", "H2", "H3", "H4", "H5")}}
+    return s62.analyse((part(d[(d["uid"] >= a) & (d["uid"] < a + 600)], lost) for a in range(0, 2400, 600)), (resp, near),
+                       pd.Series(uid // 8, index=uid), pd.Series(np.where(uid % 3 == 0, "boston", "las_vegas"), index=uid), reference)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def few_draws():
+    before, s62.nh.BOOT = s62.nh.BOOT, 200
+    yield
+    s62.nh.BOOT = before
 
 
 @pytest.fixture(scope="module")
-def result() -> dict:
+def result(few_draws) -> dict:
     return analysed(lost=False)
 
 
 def test_every_planned_block_is_there(result):
-    assert set(result) == {"family", "registered", "secondary"}
-    assert set(result["family"]) == {"estimate", "N1", "N2", "reading"}
-    sec = result["secondary"]
-    assert set(sec["attempts"]) == {"all_rows", "near"} and set(sec["record_loss"]["odds_ratio"]) == {"all_followers", "followers_with_sdc"}
-    assert set(sec["extra_strata"]) == {"sdc_distance", "room_ahead", "own_headway", "sdc_distance_and_room_ahead", "all_three"}
-    assert list(sec["by_lag_gap"]) == list(s62.nh.GAP_NAMES) and set(sec["by_city"]) == {"boston", "las_vegas"}
-    assert {"cutter_within_30_m", "outside_junctions", "rows", "responses", "ratio_to_womd_with_womd_gap_mix"} <= set(sec)
+    assert list(result) == ["family", "registered", "like_for_like", "by_city", "attempts", "rows", "responses", "responses_near_the_ego"]
+    assert list(result["family"]["tests"]) == ["all_rows", "outside_junctions"]
+    assert all(set(x) == {"N1", "N2", "reading"} for x in result["family"]["tests"].values())
+    assert set(result["by_city"]) == {"boston", "las_vegas"} and set(result["responses"]) == {"H2", "H3", "H4", "H5"}
     json.dumps(result)
 
 
-def test_the_family_is_about_the_estimate_that_makes_up_for_the_lost_records(result):
-    who, name = s62.nh.PRIMARY
-    r = result["secondary"]["record_loss"]["odds_ratio"][who][name]
-    fam = result["family"]
-    assert fam["estimate"] == "all_followers: near_weighted" and fam["N1"]["log_odds_ratio"] == r["log_odds_ratio"] and fam["N1"]["se"] == r["se"]
-    assert fam["N2"]["log_ratio"] == r["over_womd"]["log_ratio"] == pytest.approx(r["log_odds_ratio"] - 0.5)
+def test_the_family_is_the_main_comparison_of_deviation_d4(result):
+    assert s62.nh.PRIMARY == ("beside_sdc", "completed", "mantel_haenszel") and result["family"]["estimate"] == "beside_sdc / completed / mantel_haenszel"
+    for road, tests in result["family"]["tests"].items():
+        r = result["like_for_like"]["designs"][road]["beside_sdc"]["completed"]["mantel_haenszel"]
+        womd = REFERENCE["like_for_like"]["designs"][road]["beside_sdc"]["completed"]["mantel_haenszel"]
+        assert (tests["N1"]["log_odds_ratio"], tests["N1"]["se"]) == (r["log_odds_ratio"], r["se"])
+        assert tests["N2"]["log_ratio"] == r["over_womd"]["log_ratio"] == pytest.approx(r["log_odds_ratio"] - womd["log_odds_ratio"])
+        assert tests["N2"]["womd"]["log_odds_ratio"] == womd["log_odds_ratio"]
     assert result["registered"]["over_womd"]["log_ratio"] == pytest.approx(result["registered"]["log_odds_ratio"] - 0.5)
+
+
+def test_every_odds_ratio_is_set_beside_womds(result):
+    ours = s62.every_odds_ratio(result["like_for_like"])
+    assert len(ours) == 2 * 2 * 3 + 2 * 8 * 4 * 2 and ours.keys() == s62.every_odds_ratio(REFERENCE["like_for_like"]).keys()
+    assert all("over_womd" in r for r in ours.values()) and sum(r["over_womd"] is not None for r in ours.values()) > 60
+
+
+def test_the_planted_odds_ratios_come_out_where_they_were_planted(result):
+    main = {road: x["N1"] for road, x in result["family"]["tests"].items()}
+    assert main["outside_junctions"]["ci95"][0] < 2.0 < main["outside_junctions"]["ci95"][1]
+    assert result["registered"]["odds_ratio"] < result["like_for_like"]["steps"]["registered"]["outside_junctions"]["all_followers"]["odds_ratio"]
+    assert result["registered"]["events_in_those_strata"]["hdv"] > main["all_rows"]["events_in_those_strata"]["hdv"]      # two of four followers
 
 
 def test_lost_records_raise_the_registered_estimate_and_are_made_up_for(result):
     bad = analysed(lost=True)
-    who, name = s62.nh.PRIMARY
-    truth, seen = result["secondary"]["record_loss"]["odds_ratio"][who], bad["secondary"]["record_loss"]["odds_ratio"][who]
-    assert truth["near_weighted"]["log_odds_ratio"] == truth["near"]["log_odds_ratio"]                      # nothing lost, nothing to make up for
-    assert seen["near"]["log_odds_ratio"] > truth["near"]["log_odds_ratio"] + 0.5
-    assert abs(seen[name]["log_odds_ratio"] - truth[name]["log_odds_ratio"]) < 0.15
-    assert bad["registered"]["log_odds_ratio"] == pytest.approx(seen["registered"]["log_odds_ratio"], abs=1e-12)
+    design, _, how = s62.nh.PRIMARY
+    truth, seen = (r["like_for_like"]["designs"]["all_rows"][design] for r in (result, bad))
+    assert truth["completed"][how]["log_odds_ratio"] == truth["completed_unweighted"][how]["log_odds_ratio"]       # nothing lost, nothing to make up for
+    assert seen["completed_unweighted"][how]["log_odds_ratio"] > truth["completed"][how]["log_odds_ratio"] + 0.5
+    assert abs(seen["completed"][how]["log_odds_ratio"] - truth["completed"][how]["log_odds_ratio"]) < 0.15
+    assert bad["registered"]["log_odds_ratio"] > result["registered"]["log_odds_ratio"] + 0.5
 
 
-def test_attempts_in_place_of_cut_ins(result):
-    tries, h1 = result["secondary"]["attempts"], result["registered"]
-    assert tries["all_rows"]["completed"]["log_odds_ratio"] == pytest.approx(h1["log_odds_ratio"], abs=1e-12)      # here every cut-in is one
-    assert tries["all_rows"]["completed"]["se"] == pytest.approx(h1["se"], abs=1e-12)                              # and drives are drawn
-    assert tries["all_rows"]["attempts"]["log_odds_ratio"] < h1["log_odds_ratio"]                                    # the others come at random
-    assert tries["near"]["rows"]["sdc"] < tries["all_rows"]["rows"]["sdc"]
-    assert tries["all_rows"]["attempts"]["over_womd"]["log_ratio"] == pytest.approx(tries["all_rows"]["attempts"]["log_odds_ratio"] - 0.5)
-
-
-def test_parts_of_h1_add_up(result):
-    whole, sec = result["registered"], result["secondary"]
-    for split in ("by_lag_gap", "by_city"):                              # the strata of H1 lie within lag-gap bands and within segments
-        assert sum(r["n_ref"] for r in sec[split].values()) == whole["n_ref"]
-        assert sum(r["n_human"] for r in sec[split].values()) == whole["n_human"]
-    assert whole["clusters"] == 300 and sec["rows"]["sdc"]["rows"] + sec["rows"]["hdv"]["rows"] == 2400 * 60
-    assert sec["outside_junctions"]["segments"] < whole["segments"]
-
-
-def test_the_planted_odds_ratios_come_out_where_they_were_planted(result):
-    out = result["secondary"]["outside_junctions"]
-    assert out["ci95"][0] < 2.0 < out["ci95"][1]
-    assert result["registered"]["odds_ratio"] < out["odds_ratio"]        # 1 inside junctions pulls the pooled ratio down
+def test_cities_add_up_and_use_the_records_of_all(result):
+    for road, whole in result["family"]["tests"].items():
+        n = [c[road]["events_in_those_strata"] for c in result["by_city"].values()]
+        assert {k: sum(x[k] for x in n) for k in ("sdc", "hdv")} == whole["N1"]["events_in_those_strata"]
+    logs = [c["all_rows"]["log_odds_ratio"] for c in result["by_city"].values()]
+    assert min(logs) < result["family"]["tests"]["all_rows"]["N1"]["log_odds_ratio"] < max(logs)
 
 
 def test_difference_from_womd(result):
-    r = result["secondary"]["responses"]["H2"]["minus_womd"]
+    r = result["responses"]["H2"]["minus_womd"]
     assert r["estimate"] == pytest.approx(0.2) and r["se"] == pytest.approx(0.13)
     assert r["ci95"] == [round(0.2 - 1.96 * 0.13, 4), round(0.2 + 1.96 * 0.13, 4)]
+    near = result["responses_near_the_ego"]["within_15_m"]
+    assert near["H4"]["minus_womd"] is None
+    assert near["H2"]["minus_womd"]["estimate"] == pytest.approx(0.3 - REFERENCE["near"]["within_15_m"]["H2"]["estimate"])
 
 
 def test_womd_reference_reads_the_results_as_they_are_stored():
-    ref = s62.womd_reference(REPO / "results" / "dev")
     d = json.loads((REPO / "results" / "dev" / "cutin_checks.json").read_text())
-    assert ref["H"]["H1"]["estimate"] == pytest.approx(ref["record_loss"]["all_followers"]["registered"]["log_odds_ratio"], abs=1e-9)
-    assert ref["record_loss"]["all_followers"]["near_weighted"]["se"] == d["post_hoc_h1_record_loss"]["odds_ratio"]["all_followers"]["near_weighted"]["se"]
-    assert ref["attempts"]["near"]["attempts"]["log_odds_ratio"] == d["post_hoc_h1_attempts"]["near"]["attempts"]["log_odds_ratio"]
-    assert set(ref["H"]) == {"H1", "H2", "H3", "H4", "H5"} and list(ref["gap"]) == list(s62.nh.GAP_NAMES)
-    assert all(0.03 < g["se"] < 1.0 for g in ref["gap"].values())
+    registered = REFERENCE["like_for_like"]["steps"]["registered"]["all_rows"]["all_followers"]
+    assert REFERENCE["H"]["H1"]["estimate"] == pytest.approx(registered["log_odds_ratio"], abs=1e-9)
+    assert REFERENCE["like_for_like"] == d["post_hoc_h1_like_for_like"] and set(REFERENCE["H"]) == {"H1", "H2", "H3", "H4", "H5"}
+    assert list(REFERENCE["near"]) == ["all", "within_15_m", "within_30_m", "within_45_m"]
 
 
 def test_womd_results_under_a_deviation_come_first(tmp_path):
-    for name in ("confirmatory.json", "cutin_by_gap.json", "cutin_by_gap.D1.json", "cutin_checks.D3.json"):
+    for name in ("confirmatory.json", "cutin_checks.D3.json", "headway_recovery.json", "headway_recovery.D4.json"):
         (tmp_path / name).touch()
     with pytest.raises(FileNotFoundError, match="cutin_checks.D4.json"):
         s62.womd_files(tmp_path)
     (tmp_path / "cutin_checks.D4.json").touch()
-    assert [p.name for p in s62.womd_files(tmp_path).values()] == ["confirmatory.json", "cutin_by_gap.D1.json", "cutin_checks.D4.json"]
+    assert [p.name for p in s62.womd_files(tmp_path).values()] == ["confirmatory.json", "cutin_checks.D4.json", "headway_recovery.D4.json"]
 
 
 def test_logs_shared_with_mini_are_pinned_by_name():

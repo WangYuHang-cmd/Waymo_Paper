@@ -1,13 +1,15 @@
-"""H1 and its companions on nuPlan, whose sensor vehicle (the ego) is driven by a human (prereg/EXTERNAL_PLAN.md, section 3).
+"""H1 between followers that are recorded alike, and its companions, on nuPlan, whose sensor vehicle (the ego) is driven by a
+human (prereg/EXTERNAL_PLAN.md, section 3).
 
 The rows, strata, estimators and response measures are those of the WOMD scripts (s43-s46, s48, s50) and of
-womdcut.record_loss, called here unchanged; the ego takes the place of the SDC. What differs, and is written in this module:
+womdcut.like_for_like, called here unchanged; the ego takes the place of the SDC. What differs, and is written in this module:
   - dataset()     points the sample switch of those scripts (womdcut.sample) and the store and table roots to a store split
                   of another dataset while a `with` block runs;
-  - clustered()   makes every interval of s46's blocks one of a bootstrap over drives while a `with` block runs: a nuPlan
-                  drive holds many consecutive 20 s segments;
-  - family()      the two planned tests on the odds ratio PRIMARY, against 1 (N1) and against WOMD's confirmation part (N2);
-  - reading()     the row of the plan's table of readings that the two decisions select.
+  - family()      the planned tests on the odds ratio PRIMARY, against 1 (N1) and against WOMD's confirmation part (N2), on each of the
+                  two sets of rows of womdcut.like_for_like (all, and outside junctions);
+  - reading()     the row of the plan's table of readings that the two decisions select;
+  - scramble()    the labels of a dry run that shows nothing about the ego.
+Every interval is one over drives: a nuPlan drive holds many consecutive 20 s segments.
 Run by scripts/s62_nuplan_h1.py.
 """
 from __future__ import annotations
@@ -23,26 +25,28 @@ import numpy as np
 import pandas as pd
 from scipy.stats import norm
 
-from womdcut import attempt_rows as ar
 from womdcut import paths, sample
+from womdcut import record_loss as rl
 from womdcut.scenario import split_uid
 
 ALPHA = 0.05
 BOOT = 2000
 BOUNDS = (0.80, 1.25)          # equivalence bounds of the odds ratio, as H1's
 NEAR = 60.0                    # m, the cutter's distance from the reference vehicle, as H1
-NEAR_SENSITIVITY = 30.0        # m
-PRIMARY = ("all_followers", "near_weighted")     # entry of womdcut.record_loss's odds ratios: H1 with the lost records made up for
-GAP_NAMES = ("0-5 m", "5-10 m", "10-20 m", "20-40 m", ">40 m")      # lag-gap bands of H1's strata
+PRIMARY = ("beside_sdc", "completed", "mantel_haenszel")     # design, outcome and estimator of womdcut.like_for_like
 Z95, Z90 = 1.96, 1.645
 
 READINGS = {
-    "not_with_look_or_viewpoint": "N1 equivalent and N2 different: the look and the viewpoint of a sensor vehicle do not go with "
-                                  "the excess when a professional drives it by hand",
+    "none_unlike_womd": "N1 equivalent and N2 different: the look and the viewpoint of a sensor vehicle do not go with an excess when a "
+                        "professional drives it by hand",
+    "none_womd_no_different": "N1 equivalent and N2 not different: no excess ahead of this sensor vehicle, and none shown ahead of the Waymo "
+                              "vehicle beyond it",
     "not_specific_to_the_sdc": "N1 different, above 1, and N2 not different: the excess is not specific to the Waymo vehicle",
-    "part_with_look_or_viewpoint": "N1 different, above 1, and N2 different: part of the excess goes with look, viewpoint or "
+    "part_with_look_or_viewpoint": "N1 different, above 1, and N2 different, below WOMD: part of the excess goes with look, viewpoint or "
                                    "professional driving",
-    "inconclusive_or_opposite": "any other outcome: inconclusive, or an odds ratio below 1"}
+    "larger_than_womd": "N1 different, above 1, and N2 different, above WOMD: an excess that needs no Waymo vehicle",
+    "below_one": "N1 different, below 1: fewer cut-ins ahead of the ego than ahead of the cars beside it",
+    "undecided": "N1 inconclusive: these data do not tell"}
 
 
 @contextlib.contextmanager
@@ -68,63 +72,6 @@ def dataset(split: str, store_root: Path, derived_root: Path) -> Iterator[None]:
             setattr(mod, attr, value)
 
 
-@contextlib.contextmanager
-def clustered(s46: ModuleType, cluster_of_uid: pd.Series) -> Iterator[None]:
-    """Inside the block the odds ratios of s46's blocks get intervals of a bootstrap over the clusters of `cluster_of_uid`
-    (uid -> drive): mh_segments keeps the uids of its sums and mh_combine adds them up by cluster before it draws. The
-    estimates do not change."""
-    segments, combine = s46.mh_segments, s46.mh_combine
-
-    def with_uids(d: pd.DataFrame, keys: tuple[str, ...] = ()) -> dict:
-        return {**segments(d, keys), "uids": pd.unique(d["uid"]).astype(np.int64)}
-
-    def by_cluster(parts: list[dict], n_boot: int, *args: object, **kwargs: object) -> dict:
-        return combine([joined(parts, cluster_of_uid)], n_boot, *args, **kwargs)
-
-    s46.mh_segments, s46.mh_combine = with_uids, by_cluster
-    try:
-        yield
-    finally:
-        s46.mh_segments, s46.mh_combine = segments, combine
-
-
-def joined(parts: list[dict], cluster_of_uid: pd.Series) -> dict:
-    """The sums of segment_sums over all parts as one part whose units are the clusters, in order of first appearance."""
-    uids = np.concatenate([p["uids"] for p in parts]) if parts else np.zeros(0, np.int64)
-    if np.unique(uids).size != uids.size:
-        raise ValueError("a segment is spread over two parts")
-    cluster = cluster_of_uid.reindex(uids)
-    if cluster.isna().any():
-        raise ValueError("a segment of the rows has no cluster")
-    code, names = pd.factorize(cluster.to_numpy())
-    return {**{k: sum(p[k] for p in parts) for k in ("strata_with_both", "segments_with_both", "e1_both", "e0_both")},
-            **{k: np.bincount(code, weights=np.concatenate([np.zeros(0), *(p[k] for p in parts)]), minlength=len(names))
-               for k in ("num", "den")}}
-
-
-def segment_sums(s46: ModuleType, rows: pd.DataFrame, keys: tuple[str, ...] = ()) -> dict:
-    """s46.mh_segments with the segments' uids, in the order of its sums (first appearance in `rows`)."""
-    return {**s46.mh_segments(rows, keys), "uids": pd.unique(rows["uid"]).astype(np.int64)}
-
-
-def odds_ratio(s46: ModuleType, parts: list[dict], cluster_of_uid: pd.Series, n_boot: int = BOOT) -> dict:
-    """Mantel-Haenszel odds ratio from the sums of segment_sums over all parts; its standard error (log scale) from a bootstrap
-    that draws clusters of segments. With one cluster per segment this is H1 of s50 draw for draw."""
-    whole = joined(parts, cluster_of_uid)
-    n = {"n_ref": int(whole["e1_both"]), "n_human": int(whole["e0_both"]), "strata": int(whole["strata_with_both"]),
-         "segments": int(whole["segments_with_both"]), "clusters": whole["num"].size}
-    if not (whole["num"].sum() > 0 and whole["den"].sum() > 0):
-        return {**n, "log_odds_ratio": None, "se": None, "odds_ratio": None}
-    draws: list[float] = []
-    with np.errstate(invalid="ignore", divide="ignore"):
-        r = s46.mh_combine([whole], n_boot, draws_out=draws)
-        lb = np.log(np.asarray(draws))
-    ok = np.isfinite(lb)
-    est, se = r["log_odds_ratio"], float(np.std(lb[ok], ddof=1))
-    return {**n, "log_odds_ratio": est, "se": se, "odds_ratio": round(math.exp(est), 4), "ci95": _exp_ci(est, se, Z95),
-            "ci90": _exp_ci(est, se, Z90), "percentile_ci": r["ci"], "draws_not_finite": int((~ok).sum())}
-
-
 def _exp_ci(b: float, se: float, z: float) -> list[float]:
     return [round(math.exp(b - z * se), 4), round(math.exp(b + z * se), 4)]
 
@@ -143,52 +90,45 @@ def ratio(a: dict, b: dict) -> dict:
     two-sided p of equality."""
     d, se = a["log_odds_ratio"] - b["log_odds_ratio"], math.hypot(a["se"], b["se"])
     return {"log_ratio": d, "se": se, "ratio": round(math.exp(d), 4), "ci95": _exp_ci(d, se, Z95), "ci90": _exp_ci(d, se, Z90),
-            "p": float(2 * norm.sf(abs(d / se)))}
+            "p": two_sided(d / se)}
 
 
-def family(nuplan: dict, womd: dict) -> dict:
-    """N1: the odds ratio of nuPlan is 1. N2: it is that of WOMD's confirmation part. Two-sided, Holm over the two at ALPHA.
-    N1 is "equivalent" when it is not different and its 90% interval lies strictly inside BOUNDS."""
-    p1 = float(2 * norm.sf(abs(nuplan["log_odds_ratio"] / nuplan["se"])))
-    n2 = ratio(nuplan, womd)
-    h1, h2 = holm([p1, n2["p"]])
-    inside = BOUNDS[0] < math.exp(nuplan["log_odds_ratio"] - Z90 * nuplan["se"]) and \
-        math.exp(nuplan["log_odds_ratio"] + Z90 * nuplan["se"]) < BOUNDS[1]
-    out = {"N1": {"what": "odds ratio of nuPlan against 1", **nuplan, "p": p1, "p_holm": h1, "bounds": list(BOUNDS),
-                  "decision": "difference" if h1 < ALPHA else ("equivalent" if inside else "inconclusive")},
-           "N2": {"what": "odds ratio of nuPlan over that of WOMD's confirmation part", **n2, "womd": womd, "p_holm": h2,
-                  "decision": "difference" if h2 < ALPHA else "no difference shown"}}
-    out["reading"] = reading(out)
-    return out
+def two_sided(z: float) -> float:
+    return float(2 * norm.sf(abs(z)))
 
 
-def reading(fam: dict) -> dict:
+def family(nuplan: dict[str, dict], womd: dict[str, dict]) -> dict:
+    """The planned tests for each set of rows (key of both arguments; values log_odds_ratio, se). N1: the odds ratio of nuPlan is 1.
+    N2: it is that of WOMD's confirmation part. Two-sided, Holm over all of them at ALPHA. N1 is "equivalent" when it is not
+    different and its 90% interval lies strictly inside BOUNDS."""
+    out: dict = {}
+    for rows, r in nuplan.items():
+        ci90 = _exp_ci(r["log_odds_ratio"], r["se"], Z90)
+        out[rows] = {"N1": {"what": "odds ratio of nuPlan against 1", **r, "ci90": ci90, "p": two_sided(r["log_odds_ratio"] / r["se"]),
+                            "bounds": list(BOUNDS), "inside": BOUNDS[0] < ci90[0] and ci90[1] < BOUNDS[1]},
+                     "N2": {"what": "odds ratio of nuPlan over that of WOMD's confirmation part", **ratio(r, womd[rows]), "womd": womd[rows]}}
+    tests = [t for x in out.values() for t in x.values()]
+    for t, p in zip(tests, holm([t["p"] for t in tests]), strict=True):
+        t["p_holm"] = p
+        other = "no difference shown" if "inside" not in t else ("equivalent" if t["inside"] else "inconclusive")
+        t["decision"] = "difference" if p < ALPHA else other
+    return {rows: {**x, "reading": reading(x)} for rows, x in out.items()}
+
+
+def reading(tests: dict) -> dict:
     """The row of the plan's table that the decisions on N1 and N2 select."""
-    n1, n2, above = fam["N1"]["decision"], fam["N2"]["decision"], fam["N1"]["log_odds_ratio"] > 0
-    if n1 == "equivalent" and n2 == "difference":
-        key = "not_with_look_or_viewpoint"
-    elif n1 == "difference" and above:
-        key = "part_with_look_or_viewpoint" if n2 == "difference" else "not_specific_to_the_sdc"
+    n1, n2, differs = tests["N1"], tests["N2"], tests["N2"]["decision"] == "difference"
+    if n1["decision"] == "inconclusive":
+        key = "undecided"
+    elif n1["decision"] == "equivalent":
+        key = "none_unlike_womd" if differs else "none_womd_no_different"
+    elif n1["log_odds_ratio"] < 0:
+        key = "below_one"
+    elif not differs:
+        key = "not_specific_to_the_sdc"
     else:
-        key = "inconclusive_or_opposite"
+        key = "part_with_look_or_viewpoint" if n2["log_ratio"] < 0 else "larger_than_womd"
     return {"row": key, "text": READINGS[key]}
-
-
-def standardised_ratio(nuplan: dict[str, dict], womd: dict[str, dict]) -> dict:
-    """nuPlan's odds ratio over WOMD's with the lag-gap mix of WOMD: the log ratios within lag-gap bands, averaged with WOMD's share
-    of the cut-ins ahead of the SDC in each band. Both arguments: band -> log_odds_ratio, se, n_ref. Bands without an estimate in either
-    dataset are left out and named."""
-    use = [b for b in womd if womd[b].get("se") and nuplan.get(b, {}).get("se")]
-    left_out = [b for b in womd if b not in use]
-    if not use:
-        return {"bands": [], "left_out": left_out}
-    w = np.array([womd[b]["n_ref"] for b in use], float)
-    w /= w.sum()
-    d = np.array([nuplan[b]["log_odds_ratio"] - womd[b]["log_odds_ratio"] for b in use])
-    v = np.array([nuplan[b]["se"] ** 2 + womd[b]["se"] ** 2 for b in use])
-    est, se = float(w @ d), float(math.sqrt((w ** 2) @ v))
-    return {"bands": use, "left_out": left_out, "weights": [round(float(x), 4) for x in w], "log_ratio": est, "se": se,
-            "ratio": round(math.exp(est), 4), "ci95": _exp_ci(est, se, Z95), "p": float(2 * norm.sf(abs(est / se)))}
 
 
 def scramble(rows: pd.DataFrame, rng: np.random.Generator, eligible: np.ndarray | None = None) -> pd.DataFrame:
@@ -213,21 +153,27 @@ def h1_rows(d: pd.DataFrame, drop: set[int]) -> pd.DataFrame:
 
 
 class Part(NamedTuple):
-    """One stored part of the opportunity table and the tables that go with it."""
+    """One stored part of the opportunity table and what goes with it."""
     h1: pd.DataFrame          # the rows of H1 (h1_rows)
+    alike: pd.DataFrame       # the same rows as womdcut.like_for_like takes them (s46.alike)
     raw: pd.DataFrame         # the rows as stored: every follower and target lane (s46.companions)
     attempts: pd.DataFrame    # scripts/s25_attempts.py
-    records: pd.DataFrame     # scripts/s25_attempts.py
-    changes: pd.DataFrame     # lane changes, scripts/s20_events.py
 
 
 def read_parts(s46: ModuleType, drop: set[int], blind: np.random.Generator | None = None) -> Iterator[Part]:
-    """The parts of the sample's opportunity table without the segments `drop`. blind: with scrambled labels (scramble), the
-    follower that stands in for the reference vehicle one that drives in its direction."""
+    """The parts of the sample's opportunity table without the segments `drop`. blind: with scrambled labels (relabelled)."""
     paths_, filters = s46.s45._paths()
     for path, d in zip(paths_, s46.s45.parts(), strict=True):
         raw, att, rec = s46.companions(path, filters)
-        d = h1_rows(d, drop)
-        if blind is not None:
-            d = scramble(d, blind, ar.with_sdc(d, rec))
-        yield Part(d, raw, att, rec, s46.lane_changes(path))
+        d = h1_rows(d, drop).reset_index(drop=True)
+        x = s46.alike(d, raw, att, rec, s46.lane_changes(path))
+        yield Part(*((d, x) if blind is None else relabelled(d, x, blind)), raw, att)
+
+
+def relabelled(d: pd.DataFrame, x: pd.DataFrame, rng: np.random.Generator) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """The rows d and x (Part) with scrambled labels: in the place of the reference vehicle a follower that is beside it in all of its
+    rows (scramble)."""
+    d = scramble(d, rng, x["group"].to_numpy() == 1)
+    x = x.loc[d.index]
+    group = np.where(d["sdc"] == 1, 0, x["group"])
+    return d, x.assign(sdc=d["sdc"], group=group, cell=group * len(rl.DISTANCES) + x["cell"] % len(rl.DISTANCES))
