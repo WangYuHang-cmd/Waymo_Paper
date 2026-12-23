@@ -54,6 +54,7 @@ def world(tmp_path, monkeypatch) -> Path:
     repo, data = tmp_path / "repo", tmp_path / "data"
     files = {repo / "scripts/a.py": "x = 1\n", repo / "womdcut/b.py": "y = 2\n", repo / "womdcut/external.py": "# guard\n",
              repo / "womdcut/sample.py": "# guard\n", repo / "womdcut/manifest.py": "# hashes\n", repo / "results/old.json": "{}\n",
+             repo / "prereg/EXTERNAL_PLAN.md": "# The plan\n",
              repo / "prereg/DEVIATIONS.md": "# Deviations\n\n## D1\nOf WOMD.\n\n## X12\nA documented change.\n",
              data / "tables/one.parquet": "rows", data / "parts/p-0.parquet": "a", data / "parts/p-1.parquet": "b"}
     for p, text in files.items():

@@ -42,7 +42,7 @@ TAG = "prereg-v1-external"
 MODES = ("dev", "final")
 MANIFEST_REL = "prereg/data_manifest_external.json"
 STARTS = "final_starts.jsonl"           # in results/external/: when a final run was started, and what it was to write
-GUARD = (MANIFEST_REL, "womdcut/external.py", "womdcut/sample.py", "womdcut/manifest.py")     # never excused by a deviation
+GUARD = (MANIFEST_REL, "prereg/EXTERNAL_PLAN.md", "womdcut/external.py", "womdcut/sample.py", "womdcut/manifest.py")     # never excused by a deviation
 DEVIATION_ID = re.compile(r"X[1-9][0-9]*")
 
 INPUTS: tuple[tuple[str, str], ...] = (
