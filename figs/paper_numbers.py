@@ -1075,6 +1075,8 @@ def nuplan(n: Numbers) -> None:
         if "by_its_own_track" in q:
             plain_interval(n, f"nu.{h}.own", q["by_its_own_track"])
             n.put(f"nu.{h}.own.reading", q["by_its_own_track"]["row"], str)
+            n.put(f"nu.{h}.own.minus.b", q["by_its_own_track"]["minus_womd"]["estimate"], fix(3))
+            n.put(f"nu.{h}.own.minus.ci", q["by_its_own_track"]["minus_womd"]["ci95"], interval(3))
     difference(n, "nu.H5", x["responses"]["H5"])
     for h in HYPOTHESES[1:]:
         for limit, k in LIMITS.items():

@@ -250,6 +250,7 @@ def test_the_second_question_reads_the_responses(result):
     assert q["H3"]["by_its_own_track"]["estimate"] == result["responses"]["H3"]["estimate"] and q["H3"]["by_its_own_track"]["row"] == "other_sign"
     assert q["H3"]["row"] == "undecided" and q["H3"]["adds"] == s62.nh.OWN_TRACK and q["H3"]["detection"] == {"ego": 5} and "by_its_own_track" not in q["H2"]
     assert q["H3"]["minus_womd"]["estimate"] == pytest.approx(0.0) and q["H2"]["minus_womd"]["estimate"] == pytest.approx(0.2)
+    assert q["H3"]["by_its_own_track"]["minus_womd"] == result["responses"]["H3"]["minus_womd"]                 # as the SDC's on WOMD
 
 
 def test_every_odds_ratio_is_set_beside_womds(result):

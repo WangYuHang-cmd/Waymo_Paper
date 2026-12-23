@@ -84,25 +84,35 @@ def resp(**k: tuple[float, float]) -> dict:
     return {h: {"estimate": b, "se": se} for h, (b, se) in k.items()}
 
 
+WOMD_H = resp(H2=(-0.106, 0.02), H3=(-0.090, 0.02), H4=(0.137, 0.04), H5=(0.149, 0.06))
+
+
 def test_second_question():
-    r = nh.second_question(resp(H2=(-0.12, 0.03), H3=(0.09, 0.03), H4=(0.01, 0.03), H5=(9.0, 0.1)))
+    r = nh.second_question(resp(H2=(-0.12, 0.03), H3=(0.09, 0.03), H4=(0.01, 0.03), H5=(9.0, 0.1)), WOMD_H)
     assert list(r) == ["H2", "H3", "H4"]
     assert [(v["decision"], v["row"]) for v in r.values()] == [("difference", "also_by_hand"), ("difference", "other_sign"), ("equivalent", "none_of_relevant_size")]
     p = [2 * norm.sf(z) for z in (4.0, 3.0, 1 / 3)]
     assert [v["p_holm"] for v in r.values()] == pytest.approx([3 * p[0], 2 * p[1], p[2]])
-    r = nh.second_question(resp(H2=(-0.07, 0.03), H3=(-0.06, 0.03), H4=(0.12, 0.03)))         # H2: p 0.0196, 0.039 after Holm; H3: 0.0455 beside it
+    r = nh.second_question(resp(H2=(-0.07, 0.03), H3=(-0.06, 0.03), H4=(0.12, 0.03)), WOMD_H)         # H2: p 0.0196, 0.039 after Holm; H3: 0.0455 beside it
     assert [(v["decision"], v["row"]) for v in r.values()] == [("difference", "also_by_hand"), ("difference", "also_by_hand"), ("difference", "also_by_hand")]
-    r = nh.second_question(resp(H2=(-0.07, 0.035), H3=(-0.06, 0.03), H4=(-0.12, 0.03)))
+    r = nh.second_question(resp(H2=(-0.07, 0.035), H3=(-0.06, 0.03), H4=(-0.12, 0.03)), WOMD_H)
     assert [(v["decision"], v["row"]) for v in r.values()] == [("inconclusive", "undecided"), ("inconclusive", "undecided"), ("difference", "other_sign")]
+
+
+def test_no_relevant_difference_tells_nothing_about_womds_where_the_interval_holds_it():
+    # H3 of WOMD lies inside the bound of 0.10: an estimate can be "equivalent" and still agree with it
+    r = nh.second_question(resp(H2=(-0.02, 0.03), H3=(-0.045, 0.025), H4=(0.01, 0.03)), WOMD_H)
+    assert [(v["decision"], v["row"]) for v in r.values()] == [("equivalent", "none_of_relevant_size"), ("equivalent", "womds_not_left_out"), ("equivalent", "none_of_relevant_size")]
+    assert nh.second_question(resp(H2=(-0.02, 0.03), H3=(-0.035, 0.025), H4=(0.01, 0.03)), WOMD_H)["H3"]["row"] == "none_of_relevant_size"       # it ends at -0.084
 
 
 def test_h3_is_decided_with_the_ego_detected_like_the_others():
     r = resp(H2=(-0.12, 0.03), H3=(0.09, 0.03), H4=(0.01, 0.03))
-    same = nh.second_question(r, {"estimate": 0.08, "se": 0.03})["H3"]
+    same = nh.second_question(r, WOMD_H, {"estimate": 0.08, "se": 0.03})["H3"]
     assert same["estimate"] == 0.08 and same["decision"] == "difference" and "adds" not in same and same["by_its_own_track"]["estimate"] == 0.09
-    other = nh.second_question(r, {"estimate": 0.02, "se": 0.03})["H3"]
+    other = nh.second_question(r, WOMD_H, {"estimate": 0.02, "se": 0.03})["H3"]
     assert other["row"] == "none_of_relevant_size" and other["by_its_own_track"]["row"] == "other_sign" and other["adds"] == nh.OWN_TRACK
-    assert "by_its_own_track" not in nh.second_question(r)["H3"] and nh.second_question(r)["H3"]["estimate"] == 0.09
+    assert "by_its_own_track" not in nh.second_question(r, WOMD_H)["H3"] and nh.second_question(r, WOMD_H)["H3"]["estimate"] == 0.09
 
 
 def scenario(xyz: np.ndarray, valid: np.ndarray | None = None, vehicle: np.ndarray | None = None) -> ScenarioArrays:

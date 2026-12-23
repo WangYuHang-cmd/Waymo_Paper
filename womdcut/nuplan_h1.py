@@ -59,12 +59,14 @@ READINGS = {
     "no_estimate": "undecided. The fit gave no estimate"}
 SMALL = "The difference is smaller than the smallest one that the plan of WOMD calls relevant"
 RESPONSE_READINGS = {
-    "also_by_hand": "a recording vehicle that a professional drives by hand shows it too. Measuring one's own motion or professional driving can produce it, "
-                    "and the abstract and the conclusion no longer give it as something particular to the Waymo vehicle",
-    "other_sign": "the recording vehicle differs from the others in the other direction. Measuring one's own motion and professional driving do not produce "
-                  "the difference found on WOMD here",
-    "none_of_relevant_size": "no difference of a relevant size. Measuring one's own motion and professional driving do not produce the difference found on "
-                             "WOMD here",
+    "also_by_hand": "a recording vehicle that a professional drives by hand shows it too, so it needs neither the Waymo vehicle nor an automated driver. The "
+                    "abstract and the conclusion no longer give it as something particular to the Waymo vehicle",
+    "other_sign": "the recording vehicle differs from the others in the other direction. Being a recording vehicle with a professional driver does not "
+                  "produce the difference found on WOMD here",
+    "none_of_relevant_size": "no difference of a relevant size. Being a recording vehicle with a professional driver does not produce the difference found "
+                             "on WOMD here",
+    "womds_not_left_out": "no difference as large as the bound. The 95% interval also holds the estimate from WOMD, so these data do not tell whether being a "
+                          "recording vehicle with a professional driver produces the difference found there",
     "undecided": "undecided; no statement"}
 OWN_TRACK = "By the ego's own exact track the outcome is another one, so here the noise of detected tracks is as large as the effect in question"
 
@@ -145,21 +147,21 @@ def reading(n1: dict, womd: dict) -> dict:
     return {"row": key, "text": READINGS[key], **({"adds": SMALL} if n1["decision"] == "difference" and n1["inside"] else {})}
 
 
-def second_question(r: dict[str, dict], alike: dict | None = None) -> dict:
+def second_question(r: dict[str, dict], womd: dict[str, dict], alike: dict | None = None) -> dict:
     """H2 to H4 (estimate, se): two-sided, Holm over the three at ALPHA; "equivalent" if not different and the 90% interval lies strictly
-    inside -RESPONSE_BOUND to RESPONSE_BOUND; with the row of the plan's second table for each. alike: H3 with the ego's values as they would have
-    come out, had it been detected like the other followers (womdcut.seen_twice). It then decides on H3; H3 of r, by the ego's own track, is put
-    beside it, and OWN_TRACK is added to the reading if that leads to another row."""
-    out = decisions({**r, "H3": alike} if alike else r)
+    inside -RESPONSE_BOUND to RESPONSE_BOUND; with the row of the plan's second table for each, for which WOMD's estimates `womd` are needed.
+    alike: H3 with the ego's values as they would have come out, had it been detected like the other followers (womdcut.seen_twice). It then
+    decides on H3; H3 of r, by the ego's own track, is put beside it, and OWN_TRACK is added to the reading if that leads to another row."""
+    out = decisions({**r, "H3": alike} if alike else r, womd)
     if alike:
-        own = decisions(r)["H3"]
+        own = decisions(r, womd)["H3"]
         out["H3"]["by_its_own_track"] = {k: own[k] for k in ("estimate", "se", "ci90", "p_holm", "decision", "row")}
         if own["row"] != out["H3"]["row"]:
             out["H3"]["adds"] = OWN_TRACK
     return out
 
 
-def decisions(r: dict[str, dict]) -> dict:
+def decisions(r: dict[str, dict], womd: dict[str, dict]) -> dict:
     """The decision and the reading of each of H2 to H4 (second_question)."""
     p = holm([two_sided(r[h]["estimate"] / r[h]["se"]) for h in WOMD_SIGN])
     out = {}
@@ -169,6 +171,8 @@ def decisions(r: dict[str, dict]) -> dict:
         inside = -RESPONSE_BOUND < ci90[0] and ci90[1] < RESPONSE_BOUND
         decision = "difference" if adjusted < ALPHA else ("equivalent" if inside else "inconclusive")
         row = {"difference": "also_by_hand" if b * sign > 0 else "other_sign", "equivalent": "none_of_relevant_size", "inconclusive": "undecided"}[decision]
+        if decision == "equivalent" and abs(b - womd[h]["estimate"]) <= Z95 * se:
+            row = "womds_not_left_out"
         out[h] = {"estimate": b, "se": se, "ci90": ci90, "p_holm": adjusted, "decision": decision, "row": row, "text": RESPONSE_READINGS[row]}
     return out
 

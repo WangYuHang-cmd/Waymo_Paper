@@ -65,7 +65,7 @@ SEEN_TWICE = ROOT / "derived" / "v1" / "cars_seen_twice.parquet"        # s58
 WOMD, WOMD_DEV = paths.RESULTS / "confirm", paths.RESULTS / "dev"       # results the final run and the dry runs are set beside
 WOMD_ALSO = paths.RESULTS / "validation" / "cutin_checks.V2.json"       # WOMD's other sample (deviation V2), for the mean of both
 LEAST = 15                                                             # cut-ins ahead of either kind of follower for an estimate that is shown
-LATE_S = 0.045                                                         # s, how late nuPlan's boxes are (review of the conversion, mini)
+LATE_S = 0.03                                                          # s, how late nuPlan's boxes are (s58: 0.027 for cars that went the same way, 0.037 for others)
 WOMD_FILES = {"hypotheses": ("confirmatory.json",), "checks": ("cutin_checks.D4.json", "cutin_checks.json"),
               "headway": ("headway_recovery.D4.json", "headway_recovery.json"),
               "lane": ("lane_match.D5.json", "lane_match.json")}     # the first that exists is read; `lane` only if there is one
@@ -282,9 +282,10 @@ def analyse(parts: Iterable[nh.Part], resp: tuple[dict, dict, dict | None], clus
     for path, r in lane_ratios(lane).items():
         r["over_womd"] = beside_womd(r, theirs.get(path, {}))["over_womd"]
     hyp, near, alike = resp
-    second = {h: {**r, "minus_womd": difference(r, womd["H"][h])} for h, r in nh.second_question(hyp, alike).items()}
+    second = {h: {**r, "minus_womd": difference(r, womd["H"][h])} for h, r in nh.second_question(hyp, womd["H"], alike).items()}
     if alike:
         second["H3"]["detection"] = alike["detection"]
+        second["H3"]["by_its_own_track"]["minus_womd"] = difference(hyp["H3"], womd["H"]["H3"])
     registered = same["steps"]["registered"]["all_rows"]["all_followers"]
     ends = s46.attempts_from(sums.tries)
     res = {"first_question": {"estimate": nh.PRIMARY, **first}, "second_question": second, "attempts_by_the_same_rule": tries,
