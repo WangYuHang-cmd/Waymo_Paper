@@ -1,4 +1,4 @@
-"""Tables I-IV and A1 of the manuscript as LaTeX. Every number is a macro \\nv{key} of paper/numbers.tex.
+"""Tables I-IV of the manuscript and S1-S3 of its supplement as LaTeX. Every number is a macro \\nv{key} of paper/numbers.tex.
 
     python figs/make_tables.py            # write paper/tables/*.tex
     python figs/make_tables.py --check    # write nothing; exit 1 if a table is stale or uses an unknown key
@@ -6,7 +6,7 @@
 This file holds which numbers a table shows: keys of figs/paper_numbers.py, written <key>, with {s} for the sample. The
 wording (captions, row labels, notes and all of Table I) belongs to the manuscript, which is not part of this
 repository, and is read from paper/tables/table_text.toml; without that file there is nothing to do.
-A key must be an entry of paper_numbers.build(). The only exception are the post hoc keys (deviations D3 and V1) whose
+A key must be an entry of paper_numbers.build(). The only exception are the post hoc keys (deviations D3, D4, V1, V2) whose
 results do not exist yet: they are listed, print as ??key?? in the PDF, and need no new run of this script once
 paper_numbers.py has found them. The tables need the packages booktabs and array.
 """
@@ -66,7 +66,7 @@ THREATS = (
     ("detector", ()),
 )
 
-# Table A1: (row, criterion or None, published, cell of each reading); {r} = reading
+# Table S1: (row, criterion or None, published, cell of each reading); {r} = reading
 READINGS = ("centre", "y05", "v")
 CONFERENCE = (
     ("events", None, "<itsc.pub.nsdc> / <itsc.pub.nhdv>", "<itsc.{r}.nsdc> / <itsc.{r}.nhdv>"),
@@ -83,6 +83,26 @@ CONFERENCE = (
     ("passed", None, "", "<itsc.{r}.passed>"),
     ("real", None, "", "<itsc.{r}.real.sdc> / <itsc.{r}.real.hdv>"),
 )
+
+# Table S2: H1 between followers recorded alike (deviations D4 and V2), once outside junctions and once for all rows ({r}): (row, key);
+# the steps from H1 to the main comparison have Mantel-Haenszel only
+ALIKE = (
+    ("registered", "step.{s}.{r}.registered.every"),
+    ("near", "step.{s}.{r}.near.every"),
+    ("near_along", "step.{s}.{r}.near.along"),
+    ("near_beside", "step.{s}.{r}.near.beside"),
+    ("main", "like.{s}.{r}.beside"),
+    RULE,
+    ("adjusted", "like.{s}.{r}.beside.adj"),
+    *((name, f"like.{{s}}.{{r}}.{name}") for name in ("beside10", "beside20", "beside30", "notlane")),
+    *((name, f"like.{{s}}.{{r}}.beside.{name}") for name in ("plain", "twice", "try", "reach")),
+    RULE,
+    *((name, f"like.{{s}}.{{r}}.{name}") for name in ("cutter", "along", "every", "lane")),
+)
+ALIKE_CELLS = ("<{k}.or> <{k}.ci>", "<{k}.nsdc> / <{k}.nhdv>", "<{k}.mh.or> <{k}.mh.ci>")      # within the instant, H1's estimator
+
+# Table S3: H2 to H5 against the pairs of human-driven vehicles whose follower is near the SDC, one row per limit
+NEAR = ("all", "within45", "within30", "within15")
 
 
 def nv(cell: str, **names: str) -> str:
@@ -162,8 +182,38 @@ def table_conference(text: dict) -> str:
     return table(text, "@{}lllclclc@{}", head, body)
 
 
+def alike_cells(key: str, s: str, r: str) -> list[str]:
+    """The cells of one sample: the odds ratio within the instant, the cut-ins (SDC / human) it rests on, H1's estimator."""
+    k = key.format(s=s, r=r)
+    if key.startswith("step."):
+        return ["", nv(ALIKE_CELLS[1].replace("{k}", k)), nv(ALIKE_CELLS[0].replace("{k}", k))]
+    return [nv(c.replace("{k}", k)) if not (key.endswith(".adj") and ".mh" in c) else "" for c in ALIKE_CELLS]
+
+
+def table_alike(text: dict) -> str:
+    head = [row(["", *(rf"\multicolumn{{3}}{{c}}{{{c}}}" for c in text["samples"])]), r"\cmidrule(lr){2-4}\cmidrule(l){5-7}",
+            row(["", *(text["columns"] * 2)])]
+    body = []
+    for r, title in text["roads"].items():
+        body += ([r"\midrule"] if body else []) + [rf"\multicolumn{{7}}{{@{{}}l}}{{\emph{{{title}}}}} \\"]
+        for x in ALIKE:
+            body.append(r"\addlinespace[2pt]" if x is RULE else row([text["rows"][x[0]], *(c for s in ("conf", "val") for c in alike_cells(x[1], s, r))]))
+    return table(text, "@{}lclcclc@{}", head, body)
+
+
+def table_near(text: dict) -> str:
+    """One row per limit and sample: H2 to H5 with the numbers of human pairs they rest on."""
+    body = []
+    for s, title in zip(("conf", "val"), text["samples"], strict=True):
+        body += ([r"\midrule"] if body else []) + [rf"\multicolumn{{5}}{{@{{}}l}}{{\emph{{{title}}}}} \\"]
+        for k in NEAR:
+            body.append(row([text["rows"][k], *(nv(f"<near.{s}.{k}.{h}.b> <near.{s}.{k}.{h}.ci>") for h in pn.HYPOTHESES[1:])]))
+            body.append(row([text["pairs"], *(nv(f"<near.{s}.{k}.{h}.nsdc> / <near.{s}.{k}.{h}.nhdv>") for h in pn.HYPOTHESES[1:])]))
+    return table(text, "@{}lcccc@{}", [row(["", *text["columns"]])], body)
+
+
 BUILD = {"table1_behaviours": table_behaviours, "table2_samples": table_samples, "table3_family": table_family,
-         "table4_threats": table_threats, "tableA1_conference": table_conference}
+         "table4_threats": table_threats, "tableA1_conference": table_conference, "tableS2_alike": table_alike, "tableS3_near": table_near}
 
 
 def build(path: Path = TEXT) -> dict[str, str]:
@@ -183,7 +233,9 @@ def keys_in_code() -> set[str]:
         if r is not RULE:
             cells += [(r[2], {})] + [(r[3], {"r": k}) for k in READINGS]
             cells += [(f"<itsc.{{r}}.{r[1]}>", {"r": k}) for k in READINGS if r[1]]
-    return {k for c, names in cells for k in KEY.findall(nv(c, **names))}
+    cells += [(c, {}) for x in ALIKE if x is not RULE for s in ("conf", "val") for r in pn.ROADS.values() for c in alike_cells(x[1], s, r)]
+    cells += [(f"<near.{s}.{k}.{h}.{e}>", {}) for s in ("conf", "val") for k in NEAR for h in pn.HYPOTHESES[1:] for e in ("b", "ci", "nsdc", "nhdv")]
+    return {k for c, names in cells for k in KEY.findall(nv(c, **names) if "<" in c else c)}
 
 
 def unknown(keys: set[str], n: pn.Numbers) -> tuple[list[str], list[str]]:

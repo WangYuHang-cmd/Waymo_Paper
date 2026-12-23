@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 import importlib
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -118,10 +119,12 @@ def test_figures_have_their_size_and_real_fonts_also_without_the_post_hoc_result
 
 def test_the_comparison_of_d4_is_read_as_the_deviation_says(numbers: pn.Numbers) -> None:
     bounds = [0.80, 1.25]
-    assert [pn.reads(ci, bounds) for ci in ([1.01, 1.9], [0.5, 0.99], [0.85, 1.2], [0.75, 1.2], [0.9, 1.3])] == [
-        "more frequent", "less frequent", "no difference that matters", "undecided", "undecided"]
-    p = {r: numbers.entries[f"like.dev.{r}.beside.p"]["value"] for r in pn.ROADS.values()}
-    holm = {r: numbers.entries[f"like.dev.{r}.beside.pholm"]["value"] for r in p}
-    low, high = sorted(p, key=p.get)
-    assert holm[low] == min(1.0, 2 * p[low]) and holm[high] == max(holm[low], p[high])
+    cases = {(1.4, 0.10): "more frequent", (0.7, 0.10): "less frequent", (1.1, 0.04): "more frequent, by less than matters", (0.93, 0.03): "less frequent, by less than matters",
+             (1.0, 0.13): "no difference that matters", (1.0, 0.14): "undecided", (1.2, 0.10): "undecided", (1.05, 0.10): "no difference that matters", (1.3, 0.14): "undecided"}
+    assert {k: pn.reads(math.log(k[0]), k[1], bounds) for k in cases} == cases
+    e = numbers.entries
+    low, high = e["like.dev.out.beside.ci"]["value"]
+    assert (e["like.dev.out.beside.p"]["value"] < 0.05) == (low > 1 or high < 1) == ("frequent" in e["like.dev.out.beside.reading"]["value"])
+    assert low < e["like.dev.out.beside.ci90"]["value"][0] < e["like.dev.out.beside.or"]["value"] < e["like.dev.out.beside.ci90"]["value"][1] < high
+    assert "like.dev.all.beside.p" not in e                                                        # one main comparison
     assert numbers.entries["step.dev.all.registered.every.or"]["value"] == pytest.approx(numbers.entries["H1.dev.or"]["value"], abs=1e-4)

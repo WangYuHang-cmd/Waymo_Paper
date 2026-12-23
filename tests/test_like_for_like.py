@@ -220,7 +220,7 @@ def check(got: dict, q: pd.DataFrame, event: str, w: str, cutter: bool) -> None:
 
 @pytest.mark.parametrize("seed", [0, 1])
 def test_every_design_equals_plain_loops(seed: int) -> None:
-    x = some(seed, n=4000)
+    x = some(seed, n=6000)
     r = run(x, n_boot=100)
     assert r["draws"] == 100 and tuple(r["designs"]["all_rows"]) == tuple(lfl.DESIGNS)
     fitted = 0

@@ -192,6 +192,11 @@ H1's. In all other cases it says that H1 describes the cut-ins on record in fron
 possible cutter. It says nothing of the SDC without a car beside it. It includes the effect of how the SDC is driven,
 and it is a relative rate: a driver may cut in in front of the one instead of the other.
 
+**What the data can tell.** At the size of the confirmation part the standard error of the log odds ratio will be about
+0.12 (simulation with the cut-ins of the development subset). If the true factor were 1.25, 1.40 or 1.67, the run would
+end in case (a) with probability 0.38, 0.75 and 0.98; if it were 1, in case (b) with probability 0.14 only. Case (c) is
+therefore a likely outcome unless the difference is large.
+
 **H2 to H5** stay as registered. Where the estimate for human pairs within 15 m of the SDC has the other sign, or its
 95% interval leaves out the registered estimate, the paper says so beside the registered one.
 
@@ -207,8 +212,8 @@ estimate, which they move in different directions:
 - weights from rows of the same kind of road;
 - the estimator.
 For the followers of the first version the new estimator gives 1.21 [0.77, 1.89] on all rows and 1.25 [0.69, 2.26]
-outside junctions. The value of the main comparison as it now stands had not been computed when this section was
-committed; it is added below. Other designs looked at on the development subset and not used as the main one: near
+outside junctions. The value of the main comparison as it now stands was not known when the design was committed
+(f6967a6); it is at the end of this section. Other designs looked at on the development subset and not used as the main one: near
 rows and weights with all followers (1.04) or those that drive with the SDC (1.09); only cutters ahead of the SDC
 (0.92, 0.97); the same cutter (Mantel-Haenszel over all its rows, too high for the same reason: 1.33 [0.99, 1.79],
 outside junctions 1.66 [1.15, 2.40]); the conditional logit within the segment, too high as well (1.16 [0.81, 1.65];
@@ -216,6 +221,13 @@ outside junctions 1.77 [1.11, 2.84]); with vehicles of a mined pair included (1.
 ahead, the closing speed, the lane's place across the road and its end as covariates change little on all rows;
 outside junctions the logit within the segment falls from 1.74 to about 1.55. H2 and H3 against human pairs within 15
 m of the SDC: 0.00 [-0.20, 0.20] and -0.23 [-0.43, -0.04], against -0.09 and -0.18 over all human pairs.
+
+**On the development subset** the main comparison gives 1.28 [0.70, 2.34] (25 cut-ins in front of the SDC and 33 in
+front of a human beside it at the instants with both; p = 0.42), which is case (c). Its companions outside junctions:
+Mantel-Haenszel 1.01 [0.57, 1.80]; more covariates 1.30 [0.67, 2.49]; no weights 1.40 [0.77, 2.56], weights squared
+1.17 [0.64, 2.14]; attempts 1.40 [0.91, 2.16]; the same cutter 1.31 [0.55, 3.09]; without cutters from the SDC's lane
+1.31 [0.63, 2.71]; all human followers 1.45 [1.08, 1.95]; the control, the SDC's lane without the SDC, 0.80 [0.31,
+2.03]. With junctions: 1.15 [0.73, 1.82]. Nothing was changed after these numbers were seen.
 
 **Results affected.** None of the earlier results. Confirmation part: run once from the branch `confirm-d4` (that of
 D3 with these changes) with `WOMD_ALLOW_DEVIATION=D4`, writing `results/confirm/cutin_checks.D4.json` and
@@ -226,4 +238,6 @@ D3 with these changes) with `WOMD_ALLOW_DEVIATION=D4`, writing `results/confirm/
 2026-12-23. The changes of D4 applied to the validation split: `s25 --split validation_seg`, then the same two scripts
 at the main branch with `WOMD_SAMPLE=validation WOMD_ALLOW_DEVIATION=V2`, writing
 `results/validation/cutin_checks.V2.json` and `headway_recovery.V2.json`. The same main comparison and reading; with
-about a quarter of the events its intervals are twice as wide, so it serves as a check of direction.
+about a quarter of the events its intervals are twice as wide, so it serves as a check of direction. The mean of the
+two main estimates weighted by their inverse variances is given beside them as a summary of both samples; it has no
+reading of its own.
