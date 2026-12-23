@@ -13,6 +13,28 @@
    ]
   }
  },
+ "near": {
+  "within_15_m": {
+   "followers": 53,
+   "by_roughness": 0.087,
+   "by_place": 0.039
+  },
+  "within_30_m": {
+   "followers": 125,
+   "by_roughness": 0.093,
+   "by_place": 0.067
+  },
+  "within_45_m": {
+   "followers": 208,
+   "by_roughness": 0.139,
+   "by_place": 0.116
+  },
+  "all": {
+   "followers": 268,
+   "by_roughness": 0.151,
+   "by_place": 0.133
+  }
+ },
  "left_over": {
   "driving x 1, errors x 0.9": {
    "rougher": 0.9024,
@@ -109,8 +131,8 @@
   "external": "dev",
   "tag": null,
   "tag_commit": null,
-  "commit": "bfa373d170f48b599cfbd25852cd4fdabd88f6ec",
-  "code_modified_since_commit": false,
+  "commit": "c4bb43722e311fd7bc55a8ce1e78e14cd3dc8928",
+  "code_modified_since_commit": true,
   "argv": [
    "/home/henry/Desktop/Drive/Waymo/fast/external/nuplan/variant_m5"
   ],

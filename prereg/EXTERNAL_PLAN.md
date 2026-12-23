@@ -1,13 +1,21 @@
 # External checks on nuPlan and TGSIM
 
-**Status: DRAFT 9, 2026-12-23. Not frozen. No comparison of cut-ins or of responses between a reference vehicle and other vehicles
-has been computed on nuPlan, and none on TGSIM outside the development site** (section 2 says what was looked at). The plan is frozen by the git tag `prereg-v1-external` together with
-the code and a manifest of the inputs (`prereg/data_manifest_external.json`, checked by `womdcut/external.py`). Each analysis
-script is then run once, as section 5 says.
+**Status: DRAFT 9, 2026-12-23. Not frozen. No comparison of cut-ins or of responses between a reference vehicle and other vehicles has been
+computed on nuPlan, and none on TGSIM outside the development site** (section 2 says what was looked at). The plan is frozen by the git tag
+`prereg-v1-external` together with the code and a manifest of the inputs (`prereg/data_manifest_external.json`, checked by
+`womdcut/external.py`). Each analysis script is then run once, as section 5 says.
 
 ## 1. Purpose
 
-**Terms** (definitions: `prereg/ANALYSIS_PLAN.md`, sections 2, 4 and 5, and deviation D4 in `prereg/DEVIATIONS.md`). The SDC is Waymo's data-collection vehicle. A cut-in is a lane change into the gap ahead of a follower. H1: drivers begin a cut-in more readily ahead of the SDC than ahead of human followers. H2: how much the follower slows while the cut-in happens, its mean acceleration from the start to the crossing of the line minus that over as long a time before. H3: its lowest acceleration in the 3 s after the crossing. H4: the growth of its time headway in these 3 s. H5: the measure of H2 for human followers when the SDC changes lanes. The confirmation part is the 85% of WOMD's training segments that were analysed once after that plan was frozen, the development subset the other 15%, the validation split WOMD's own. H1's bands are 0-5, 5-10, 10-20, 20-40 and over 40 m of lag gap (from the follower's front to the cutter's rear) and below 8, 8-15 and over 15 m/s of the cutter's speed. A vehicle is mined if WOMD lists it as an object of interest, which its interactions decide. An attempt is a move in which the cutter's body reaches the line or comes over it, completed or not.
+**Terms** (definitions: `prereg/ANALYSIS_PLAN.md`, sections 2, 4 and 5, and deviation D4 in `prereg/DEVIATIONS.md`). The SDC is Waymo's
+data-collection vehicle. A cut-in is a lane change into the gap ahead of a follower. H1: drivers begin a cut-in more readily ahead of the
+SDC than ahead of human followers. H2: how much the follower slows while the cut-in happens, its mean acceleration from the start to the
+crossing of the line minus that over as long a time before. H3: its lowest acceleration in the 3 s after the crossing. H4: the growth of its
+time headway in these 3 s. H5: the measure of H2 for human followers when the SDC changes lanes. The confirmation part is the 85% of WOMD's
+training segments that were analysed once after that plan was frozen, the development subset the other 15%, the validation split WOMD's own.
+H1's bands are 0-5, 5-10, 10-20, 20-40 and over 40 m of lag gap (from the follower's front to the cutter's rear) and below 8, 8-15 and over
+15 m/s of the cutter's speed. A vehicle is mined if WOMD lists it as an object of interest, which its interactions decide. An attempt is a
+move in which the cutter's body reaches the line or comes over it, completed or not.
 
 The pattern confirmed on the Waymo Open Motion Dataset (WOMD) has four groups of explanations that WOMD cannot separate:
 (a) **viewpoint**: the data-collection vehicle (SDC) measures itself exactly and everyone else through its sensors, so events around
@@ -34,25 +42,31 @@ drivers all differ, and WOMD mixes manual and automated driving of the SDC witho
 - **nuPlan, the mini split** (64 logs, 7.2 h; none of them is among the logs analysed below). Documentation, sizes, terms (accepted by an
   author on 2026-12-21, before any download); structure, lane and track checks; single counts for the ego: its opportunity rows, by lane and
   by whether a human follower is beside it at the same instant, the cut-ins ahead of it (43), the events of H2 to H4 with it as follower
-  (37), and lane changes in total. Pictures of some of these cut-ins were looked at, and the kinds of lane they used. No cut-in and no response was compared between the ego and other followers (the counts of both are on
-  file, so that a crude comparison could be made; none was). The lanes, sides, gaps, speeds and places in the ego's rows were compared with
-  those of its neighbours, because the form of the first question depends on them. The analysis script ran on mini only with scrambled
-  labels: the ego's rows dropped, and in its place in each segment a human follower drawn at random among those that were beside it, with
-  the rows in which they were; for H2 to H5 one event in ten got the label of each kind at random.
-- **Comparisons among human followers of mini** were computed with their true labels (in the scrambled runs without the rows of the followers that took the ego's place). By the ego's lane against
-  others: the control of deviation D4 gave 0.12 [0.02, 0.69] for completed cut-ins outside junctions (4 and 8 cut-ins) and 0.59 [0.23, 1.52]
-  for attempts (15 and 16); the lane model of D5 gave `lane` 0.49 [0.12, 1.95], with attempts 0.75 [0.34, 1.65]. By their place along the
-  road, by the side of the ego, by the direction of the move, by drive, by stretch of road, and by the number of lanes between them and the
-  kerb: this last comparison, with the exposure of the ego and without its outcomes, and simulated cut-ins on these rows decided the form of
-  the first question and of its standard errors (section 3; `scripts/s57_nuplan_design.py`).
+  (37), and lane changes in total. Pictures of some of these cut-ins were looked at, and the kinds of lane they used. No cut-in and no
+  response was compared between the ego and other followers (the counts of both are on file, so that a crude comparison could be made; none
+  was). The lanes, sides, gaps, speeds and places in the ego's rows were compared with those of its neighbours, because the form of the
+  first question depends on them. The analysis script ran on mini only with scrambled labels: the ego's rows dropped, and in its place in
+  each segment a human follower drawn at random among those that were beside it, with the rows in which they were; for H2 to H5 one event in
+  ten got the label of each kind at random.
+- **Comparisons among human followers of mini** were computed with their true labels (in the scrambled runs without the rows of the
+  followers that took the ego's place). By the ego's lane against others: the control of deviation D4 gave 0.12 [0.02, 0.69] for completed
+  cut-ins outside junctions (4 and 8 cut-ins) and 0.59 [0.23, 1.52] for attempts (15 and 16); the lane model of D5 gave `lane` 0.49 [0.12,
+  1.95], with attempts 0.75 [0.34, 1.65]. By their place along the road, by the side of the ego, by the direction of the move, by drive, by
+  stretch of road, and by the number of lanes between them and the kerb: this last comparison, with the exposure of the ego and without its
+  outcomes, and simulated cut-ins on these rows decided the form of the first question and of its standard errors (section 3;
+  `scripts/s57_nuplan_design.py`).
 - **The rule for connectors** (section 3) was fixed after its effect on the count of mini was seen: without neighbours for connectors mini
-  held 10 cut-ins ahead of the ego (218 projected to val and test), with them 43 (937), 6 of them in junctions; about 500 will enter the first question (Power, below). The first draft of this plan
-  had asked for about 370. The limits of the rule (4.25 m, 30 degrees) were taken from WOMD's maps.
+  held 10 cut-ins ahead of the ego (218 projected to val and test), with them 43 (937), 6 of them in junctions; about 500 will enter the
+  first question (Power, below). The first draft of this plan had asked for about 370. The limits of the rule (4.25 m, 30 degrees) were
+  taken from WOMD's maps.
 - **nuPlan, val and test:** file names and sizes, then the converted segments, whose tables were built but not analysed. The logs of these
   jobs give the numbers of segments, lane changes, opportunity rows, lane-change attempts by how they ended, and vehicles of each part,
   never by kind of vehicle. The positions of the recording cars were read, to find where two came near each other
   (`qc/nuplan_cars_that_met.py`), and the tracks of such cars as the others detected them, to measure what detection does to a lowest
-  acceleration (`scripts/s58_nuplan_errors.py`). For lane changes between human-driven cars, selected as the events of H3 are (also by the gap), their number (6,723), the distance of the follower from the ego and its speed were tabulated, to size the effect of detection on H3 (section 3). The form of the correction of H3 and its classes were chosen on the cars seen twice and on the tracks of human-driven cars of mini. The check of section 5, step 2, reads all of these tables without the ego's events and shows only how many parts it read.
+  acceleration (`scripts/s58_nuplan_errors.py`). For lane changes between human-driven cars, selected as the events of H3 are (also by the
+  gap), their number (about 6,700), the distance of the follower from the ego and its speed were tabulated, to size the effect of detection
+  on H3 (section 3). The form of the correction of H3 and its classes were chosen on the cars seen twice and on the tracks of human-driven
+  cars of mini. The check of section 5, step 2, reads all of these tables without the ego's events and shows only how many parts it read.
 - **TGSIM.** All five sites: loading, row counts, lane geometry, sizes of the vehicle boxes by run. The development site 6a6e-vfvi
   (I-90/I-94 moving): everything in section 4; its results (`results/external/dev/tgsim_bench.json`) were known when the statements
   below were chosen. From published server-side aggregates, a rough count of human lane entries ahead of the ACC cars on I-294
@@ -92,30 +106,39 @@ well.
 (human cutters, follower fully behind, cutter within 60 m of the ego) outside junctions whose cutter is expected to be within 60 m of the ego
 3.5 s later. nuPlan segments are cut from continuous logs without regard to interactions, so no vehicle is mined.
 
-**Why the lane is held constant.** D4 sets the reference vehicle against its neighbours, who are by definition in other lanes. On WOMD that does little harm. The SDC and its neighbours are not spread alike over the lanes there either (@@SHARES@@ of the SDC's rows with 0, 1, 2 and 3 or more lanes between it and the kerb against @@SHARES0@@, development subset), but the effects nearly cancel: with the lane odds given below and no effect of the SDC, D4's comparison would give @@ALONE@@ (@@ALONEP@@ if the odds of the lanes differ beside the SDC and farther along the road; `qc/external_side_numbers.py`). On nuPlan it does harm, because the ego keeps near the kerb: on mini 26%, 56%, 18% and 0% of its rows at the instants with a human beside it had 0, 1, 2 and 3 or more lanes to the kerb, against 12%, 17%, 38% and 33% of its neighbours'. And
-drivers cut in more often there, whoever drives: among human followers alone (186 cut-ins in 35 drives) the odds against two lanes to the
-kerb were 3.70 [2.11, 6.50] in the lane next to the kerb, 1.87 [1.13, 3.11] with one lane in between and 1.87 [1.12, 3.12] with three or
-more. With these odds and no effect of the ego, D4's comparison would give 1.28 on nuPlan (1.44 if the odds of the lanes differ beside the
-ego and farther along the road, as mini suggests).
+**Why the lane is held constant.** D4 sets the reference vehicle against its neighbours, who are by definition in other lanes. On WOMD that
+does little harm. The SDC and its neighbours are not spread alike over the lanes there either (23%, 29%, 36% and 12% of the SDC's rows with
+0, 1, 2 and 3 or more lanes between it and the kerb against 18%, 36%, 27% and 18%, development subset), but the effects nearly cancel: with
+the lane odds given below and no effect of the SDC, D4's comparison would give 0.99 (1.04 if the odds of the lanes differ beside the SDC and
+farther along the road; `qc/external_side_numbers.py`). On nuPlan it does harm, because the ego keeps near the kerb: on mini 26%, 56%, 18%
+and 0% of its rows at the instants with a human beside it had 0, 1, 2 and 3 or more lanes to the kerb, against 12%, 17%, 38% and 33% of its
+neighbours'. And drivers cut in more often there, whoever drives: among human followers alone (186 cut-ins in 35 drives) the odds against
+two lanes to the kerb were 3.70 [2.11, 6.50] in the lane next to the kerb, 1.87 [1.13, 3.11] with one lane in between and 1.87 [1.12, 3.12]
+with three or more. With these odds and no effect of the ego, D4's comparison would give 1.28 on nuPlan (1.44 if the odds of the lanes
+differ beside the ego and farther along the road, as mini suggests).
 
 **Estimate.** `womdcut/beside.py`, estimator "along_the_road, lanes by place" (`scripts/s62_nuplan_h1.py`): a conditional logit within
 segment and instant over all human followers that drive with the ego, with H1's bands of the lag gap and of the cutter's speed, the place of
 the follower along the road (beside the ego; in its lane within 15 m; behind and ahead by distance) and the number of lanes between its lane
-and the kerb (0, 1, 2, 3 or more; to the right, in Singapore to the left). The effect of the lane is estimated twice, once for the ego and the followers beside it and once for the followers farther along the road. The odds ratio is that of the ego against the human followers beside it (same direction, centre 1.5 m or
-more to the side and within 15 m along the ego's heading) in lanes with as many lanes to the kerb. Every completed cut-in is weighted for
-the records that end early, with curves estimated on nuPlan. The standard error of the log odds ratio allows for cut-ins that go together
-within a drive and for cut-ins that go together at one stretch of road, a square of 250 m by 250 m together with one of four directions of travel; a segment belongs to the stretch where the ego is in its middle. Its square is the variance over drives plus that over stretches less that over both at once,
-and never less than that over drives (Cameron, Gelbach and Miller 2011). Drivers like the lanes of one street more than those of another, on
-every day, and the drives share their streets; errors over drives alone would be too small (WOMD clusters by segment; its segments share no
-coordinates). The form was chosen on mini without the ego's outcomes, among five (`womdcut/beside.py`, ESTIMATORS): the simulated studies of
-`scripts/s57_nuplan_design.py` centre it at the true value with lanes that count differently along the road, with a smaller standard
-error than the instants with a human beside the ego alone. WOMD's counterpart is `by_place` on the confirmation part, 1.33 [1.13, 1.58]: the
-same rows, places and weights without the lanes, which make no difference on WOMD's development subset (1.32 without them, 1.30 with them).
+and the kerb (0, 1, 2, 3 or more; to the right, in Singapore to the left). The effect of the lane is estimated twice, once for the ego and
+the followers beside it and once for the followers farther along the road. The odds ratio is that of the ego against the human followers
+beside it (same direction, centre 1.5 m or more to the side and within 15 m along the ego's heading) in lanes with as many lanes to the
+kerb. Every completed cut-in is weighted for the records that end early, with curves estimated on nuPlan. The standard error of the log odds
+ratio allows for cut-ins that go together within a drive and for cut-ins that go together at one stretch of road, a square of 250 m by 250 m
+together with one of four directions of travel; a segment belongs to the stretch where the ego is in its middle. Its square is the variance
+over drives plus that over stretches less that over both at once, and never less than that over drives (Cameron, Gelbach and Miller 2011).
+Drivers like the lanes of one street more than those of another, on every day, and the drives share their streets; errors over drives alone
+would be too small (WOMD clusters by segment; its segments share no coordinates). The form was chosen on mini without the ego's outcomes,
+among five (`womdcut/beside.py`, ESTIMATORS): the simulated studies of `scripts/s57_nuplan_design.py` centre it at the true value with lanes
+that count differently along the road, with a smaller standard error than the instants with a human beside the ego alone. WOMD's counterpart
+is `by_place` on the confirmation part, 1.33 [1.13, 1.58]: the same rows, places and weights without the lanes, which make no difference on
+WOMD's development subset (1.32 without them, 1.30 with them).
 
 **Decision, N1** (one two-sided test at the level 0.05, the rule of deviation D4): the odds ratio of nuPlan equals 1. "Difference" if p <
 0.05; "equivalent" if not and the 90% interval lies inside 0.80-1.25; "inconclusive" otherwise. The **ratio to WOMD's counterpart**, and to
 the mean of its two samples (confirmation part and validation split, weighted by their precision: 1.35 [1.16, 1.58]), is an estimate with a
-95% interval, not a test, and "not different from WOMD" is not used as a finding. In the table, WOMD's estimate is this counterpart on the confirmation part, 1.33.
+95% interval, not a test, and "not different from WOMD" is not used as a finding. In the table, WOMD's estimate is this counterpart on the
+confirmation part, 1.33.
 
 **Reading, fixed in advance**
 
@@ -139,37 +162,76 @@ add to it. The cities, roads and label pipelines differ too. WOMD's segments wer
 is documented for nuPlan, whose splits were balanced across days, cities and driving scenarios and which leaves out night and heavy rain.
 This is said wherever N1 is read.
 
-**Power.** `scripts/s57_nuplan_design.py` (`results/external/nuplan_design.json`) simulated studies of the size of val and test (Las Vegas, 117.5 h) on the rows of mini, with the
-lane odds of its human followers, drives that differ in how often anybody cuts in (standard deviation 0.7 of the log rate), and cut-ins as
-frequent as on mini: about 500 ahead of the ego that enter this question (drawn without an effect of it), 830 ahead of the followers beside it and 3,300 elsewhere. The standard error is then 0.076.
-A true odds ratio of 1.33 comes out as a difference in 98% of the studies and one of 0.75 in 95%; a true 1 ends as "equivalent" in 82% and
-as a difference in 3%. It is less with cut-ins as rare as on WOMD (standard error 0.098; 1.33 found in 86%, 1 "equivalent" in 48%) and with
-streets whose lanes are liked more or less than their place says (log odds with a standard deviation of 0.45: 0.105, 76% and 37%). In this
-last case, with the few streets of mini for all drives, the 95% interval holds the truth in 90% of the studies and a true 1 comes out as a
-difference in 10%; with errors over drives alone it would in 24%. If the effect of the ego differs between drives (log odds ratio with mean 0 and standard deviation 0.5), the estimate centres at 1.13, the mean of the odds ratios, and comes out as a difference above 1 in 38% of the studies: the first question is about the average over cut-ins, not about the typical drive. By the normal approximation a true odds ratio of 1.1 ends as "equivalent" in 51% of studies with a standard error of 0.076, as a difference in 24% and as "inconclusive" in 25%, one of 1.2 in 13%, 67% and 19%; with cut-ins as rare as on WOMD about half of such studies end as "inconclusive".
+**Power.** `scripts/s57_nuplan_design.py` (`results/external/nuplan_design.json`) simulated studies of the size of val and test (Las Vegas,
+117.5 h) on the rows of mini, with the lane odds of its human followers, drives that differ in how often anybody cuts in (standard deviation
+0.7 of the log rate), and cut-ins as frequent as on mini: about 500 ahead of the ego that enter this question (drawn without an effect of
+it), 830 ahead of the followers beside it and 3,300 elsewhere. The standard error is then 0.076. A true odds ratio of 1.33 comes out as a
+difference in 98% of the studies and one of 0.75 in 95%; a true 1 ends as "equivalent" in 82% and as a difference in 3%. It is less with
+cut-ins as rare as on WOMD (standard error 0.098; 1.33 found in 86%, 1 "equivalent" in 48%) and with streets whose lanes are liked more or
+less than their place says (log odds with a standard deviation of 0.45: 0.105, 76% and 37%). In this last case, with the few streets of mini
+for all drives, the 95% interval holds the truth in 90% of the studies and a true 1 comes out as a difference in 10%; with errors over
+drives alone it would in 24%. If the effect of the ego differs between drives (log odds ratio with mean 0 and standard deviation 0.5), the
+estimate centres at 1.13, the mean of the odds ratios, and comes out as a difference above 1 in 38% of the studies: the first question is
+about the average over cut-ins, not about the typical drive. By the normal approximation a true odds ratio of 1.1 ends as "equivalent" in
+51% of studies with a standard error of 0.076, as a difference in 24% and as "inconclusive" in 25%, one of 1.2 in 13%, 67% and 19%; with
+cut-ins as rare as on WOMD about half of such studies end as "inconclusive".
 
 ### Second question: do the responses of H2 to H4 come out for the ego as well?
 
 H2, H3 and H4 with the models of `scripts/s50_confirmatory.py`, standard errors as for the first question: the ego against human followers
 after a cut-in. A question of its own, with Holm's correction over the three two-sided tests at the level 0.05; none between the two
 questions. "Equivalent" if not different and the 90% interval lies inside 0.10 m/s² (H2, H3) or 0.10 s (H4) to either side of 0, as for
-WOMD. On nuPlan as on WOMD one vehicle measures itself and the others are tracked, and here a professional drives it. The difference from WOMD's estimate is given with its interval, for H3 in both versions (below); it is not read as an effect of automated driving. The 37 events of this kind on mini project to
-about 830 in val and test (580 to 1,140 from the chance of the count alone; 498 on WOMD's confirmation part), with a standard error of 0.03
-or less for H2 and H3 and of about 0.05 s for H4, which needs a follower faster than 5 m/s. With these errors a true 0 ends as "equivalent" in about 91% of the cases for H2 and H3. For H4, whose error is a rough guess (0.045 to 0.065 s), it does so in 28% at 0.05 s and in 44% at best, so that "inconclusive" is the expected end of no effect there. A difference of WOMD's size is found in about 87%, 73% and 64% at the strictest step of Holm's correction.
+WOMD. On nuPlan as on WOMD one vehicle measures itself and the others are tracked, and here a professional drives it. The difference from
+WOMD's estimate is given with its interval, for H3 in both versions (below); it is not read as an effect of automated driving. The 37 events
+of this kind on mini project to about 830 in val and test (580 to 1,140 from the chance of the count alone; 498 on WOMD's confirmation
+part), with a standard error of 0.03 or less for H2 and H3 and of about 0.05 s for H4, which needs a follower faster than 5 m/s. With these
+errors a true 0 ends as "equivalent" in about 91% of the cases for H2 and H3. For H4, whose error is a rough guess (0.045 to 0.065 s), it
+does so in 28% at 0.05 s and in 44% at best, so that "inconclusive" is the expected end of no effect there. A difference of WOMD's size is
+found in about 87%, 73% and 64% at the strictest step of Holm's correction.
 
 | Outcome (each of H2, H3, H4) | Reading in the paper |
 |---|---|
 | difference with WOMD's sign (H2 and H3 below 0, H4 above) | a recording vehicle that a professional drives by hand shows it too, so it needs neither the Waymo vehicle nor an automated driver. The abstract and the conclusion no longer give it as something particular to the Waymo vehicle |
 | difference with the other sign | the recording vehicle differs from the others in the other direction. Being a recording vehicle with a professional driver does not produce the difference found on WOMD here |
-| equivalent, 95% interval without WOMD's estimate | no difference of a relevant size. Being a recording vehicle with a professional driver does not produce the difference found on WOMD here |
+| equivalent, 95% interval without WOMD's estimate | no difference of a relevant size, and the 95% interval leaves out the estimate from WOMD, taken as exact. Being a recording vehicle with a professional driver does not produce the difference found on WOMD here |
 | equivalent, 95% interval with WOMD's estimate | no difference as large as the bound. The 95% interval also holds the estimate from WOMD, so these data do not tell whether being a recording vehicle with a professional driver produces the difference found there |
 | inconclusive | undecided; no statement |
 
-**Detection and H3.** The ego's track is exact, those of the others are detections, and noise lowers a lowest acceleration, the measure of H3. How much was measured on nuPlan itself: several of its cars recorded in one city at the same time, and 22 of them were detected by others, the same car at the same time measured twice (3,501 pairs of segments, 2,699 of them with moving cars; `scripts/s58_nuplan_errors.py`, `results/external/nuplan_cars_seen_twice.json`). By detection the lowest acceleration in 3 s of a car faster than 0.5 m/s came out lower by 0.09 m/s² on average: by 0.02 within 15 m, by 0.04, 0.13 and 0.16 at 15 to 30, 30 to 45 and 45 to 60 m and by 0.24 beyond, more for cars that came the other way or crossed (0.23) than for those that drove the same way (0.05), and less for cars that braked (0.03 below -1 m/s²) than for those that did not (0.11). It depends most of all on how rough the detected track is: on its acceleration by the kernel of 0.25 s less that by the one of 0.5 s (`womdcut/kinematics.py`), root mean square over the 3 s. Below 0.2 m/s² of roughness the change is at most 0.02, above 1 m/s² it is 0.68. Foretold from the other half of the pairs by roughness and direction alone, it comes out at 0.04, 0.06, 0.13, 0.16 and 0.19 in the five bands of distance. The tracks of mini's human followers are 1.20 [1.10, 1.30] times as rough as those of recording cars at like places and speeds. Detection would thus make the ego and human followers who brake alike differ by 0.13 to 0.16 m/s², more than WOMD's estimate of H3 (-0.09) and than the bound (`qc/nuplan_detection_check.py`).
+**Detection and H3.** The ego's track is exact, those of the others are detections, and noise lowers a lowest acceleration, the measure of
+H3. How much was measured on nuPlan itself: several of its cars recorded in one city at the same time, and 22 of them were detected by
+others, the same car at the same time measured twice (3,501 pairs of segments, 2,699 of them with moving cars;
+`scripts/s58_nuplan_errors.py`, `results/external/nuplan_cars_seen_twice.json`). By detection the lowest acceleration in 3 s of a car faster
+than 0.5 m/s came out lower by 0.09 m/s² on average: by 0.02 within 15 m, by 0.04, 0.13 and 0.16 at 15 to 30, 30 to 45 and 45 to 60 m and by
+0.24 beyond, more for cars that came the other way or crossed (0.23) than for those that drove the same way (0.05), and less for cars that
+braked (0.03 below -1 m/s²) than for those that did not (0.10). It depends most of all on how rough the detected track is: on its
+acceleration by the kernel of 0.25 s less that by the one of 0.5 s (`womdcut/kinematics.py`), root mean square over the 3 s. Below 0.2 m/s²
+of roughness the change is at most 0.02, above 1 m/s² it is 0.68. Foretold from the other half of the pairs by roughness and direction
+alone, it comes out at 0.04, 0.06, 0.13, 0.16 and 0.19 in the five bands of distance. The tracks of mini's human followers are 1.20 [1.10,
+1.30] times as rough as those of recording cars at like places and speeds. Detection would thus make the ego and human followers who brake
+alike differ by 0.11 to 0.16 m/s², more than WOMD's estimate of H3 (-0.09) and than the bound (`qc/nuplan_detection_check.py`).
 
-H3 is therefore decided with the ego's values as they would have come out, had it been detected like the others (`womdcut/seen_twice.py`): to each is added the mean change of cars seen twice that braked as hard (the 25 windows next below and the 25 next above) and whose detected track was as rough (nine classes) and went the same way as the detecting car or not, averaged over the tracks of the human followers of its speed (below 0.5, 0.5 to 6, above 6 m/s). This takes a track of the same roughness to be lowered as much, whoever drives. The same script tests it on followers with a known answer, made of the cars seen twice, with driving 1 to 1.6 times as lively and errors of detection 0.9 to 1.3 times as large. Between groups that brake alike the correction left -0.016 to +0.017 m/s² in these 15 cases, and -0.009 to +0.010 in the three that come nearest to the roughness of mini's followers, against a standard error of about 0.03. By classes of distance, direction and speed in place of the roughness it would have left -0.033 to +0.048. The change is taken as known; its own standard error is about 0.004 m/s² (0.003 over pairs of drives, the rest from the number of followers). The corrected H3 is also the one in Holm's correction.
+H3 is therefore decided with the ego's values as they would have come out, had it been detected like the others (`womdcut/seen_twice.py`):
+to each is added the mean change of cars seen twice that braked as hard (the 25 windows next below and the 25 next above) and whose detected
+track was as rough (nine classes) and went the same way as the detecting car or not, averaged over the tracks of the human followers of its
+speed (below 0.5, 0.5 to 6, above 6 m/s). This takes a track of the same roughness to be lowered as much, whoever drives. The same script
+tests it on followers with a known answer, made of the cars seen twice, with driving 1 to 1.6 times as lively and errors of detection 0.9 to
+1.3 times as large. Between groups that brake alike the correction left -0.016 to +0.017 m/s² in these 15 cases, and -0.012 to +0.010 in the
+six with errors 1.1 and 1.2 times as large, the ones most like mini's followers, against a standard error of about 0.03. By classes of
+distance, direction and speed in place of the roughness it would have left -0.033 to +0.048. The change is taken as known; its own standard
+error is about 0.004 m/s² (0.003 over pairs of drives, the rest from the number of followers). The corrected H3 is also the one in Holm's
+correction.
 
-Why H3 is corrected here and not on WOMD: the correction was measured on the same cars recorded twice, whatever they were doing, and fixed before any response of the ego was looked at. WOMD has no such cars, and there the noise works against the finding, by about 0.03 m/s² with the errors of the bench in section 4. H3 by the ego's own track, as on WOMD, is given beside the corrected one, and the difference from WOMD's estimate for both. Neither difference is clean: detection raises "ego minus human" by about 0.14 m/s² on nuPlan and by about 0.03 on WOMD. The two versions of H3 are expected to lead to different rows of the table. Where they do, the paper adds: "By the ego's own exact track the outcome is another one, so here the noise of detected tracks is as large as the effect in question". H2 is a mean and has no such bias (0.002 m/s² on the same cars). H4, a difference of headways, should have none (below 0.002 s, worked out from the offsets and speeds of these cars). In item 8 below H3 is by the ego's own track.
+Why H3 is corrected here and not on WOMD: without the correction an exact track would be set against noisy ones. The correction was measured
+on the same cars recorded twice, whatever they were doing, and fixed before any response of the ego was looked at. It lowers the ego's
+values and so moves H3 towards WOMD's sign, that is, towards the reading that costs the paper its claim. WOMD has no such cars, and there
+the noise works against the finding, by about 0.03 m/s² with the errors of the bench in section 4. H3 by the ego's own track, as on WOMD, is
+given beside the corrected one, and the difference from WOMD's estimate for both. Neither difference is clean: detection raises "ego minus
+human" by about 0.14 m/s² on nuPlan and by about 0.03 on WOMD. The two versions of H3 are expected to lead to different rows of the table.
+Where they do, the paper adds: "By the ego's own exact track the outcome is another one, so here the noise of detected tracks is as large as
+the effect in question". H2 is a mean and has no such bias (0.002 m/s² on the same cars). H4, a difference of headways, should have none
+(below 0.002 s, worked out from the offsets and speeds of these cars). In item 8 below H3 is by the ego's own track, which detection alone
+raises by about 0.04 to 0.09, 0.07 to 0.09 and 0.12 to 0.14 m/s² against the followers within 15, 30 and 45 m (by their places and by the
+roughness of their tracks), so a trend over the three limits is not read as behaviour.
 
 ### Secondary (no correction for multiple tests, labelled as such)
 
@@ -178,12 +240,19 @@ only. The standard errors are those of the first question in 1 to 4 and for H5, 
 1. Attempts in place of completed cut-ins in the first question, read by the rule of N1 and given beside it whatever N1 gives. If the two
    disagree, N1 decides.
 2. The first question by each of the five estimators of `womdcut/beside.py`: with and without the lanes, and from the instants with a human
-   beside the ego alone. The one from these instants and without the lanes is D4's main comparison. Each with its ratio to WOMD's where that exists.
+   beside the ego alone. The one from these instants and without the lanes is D4's main comparison. Each with its ratio to WOMD's where that
+   exists.
 3. The first question taken apart: by the cutter's speed and by the lag gap; with followers of a car's length (4 to 6 m) alone; the largest
-   change from leaving out one drive; the lanes, speeds and gaps ahead of the ego and of those beside it at the instants with a cut-in or an attempt in front of the ego or of any human follower that drives with it, with errors over drives alone (these instants are chosen by the outcome, so the numbers are not comparable with the shares of lanes above, which are over all instants with both). Without the segments in which two
-   recording cars met: several drove in one city at the same time; in 14% of the segments another one came within 60 m of the ego, in 7%
-   within 15 m, and it is then among the human-driven vehicles, and one cut-in can be in two drives (`prereg/nuplan_cars_that_met.json`).
-   And with the drives of such cars taken as one, with the number of clusters that remain. With the lateness of the released boxes corrected: against the ego's poses they come 0.027 s late for detected recording cars that went the same way and 0.037 s for the others (`scripts/s58_nuplan_errors.py`), so that at 10 m/s the gap behind a cutter comes out 0.3 m too short ahead of the ego and not between two other cars (on WOMD's development subset a delay of 0.03 s raises the odds ratio by @@LATE@@); here 0.03 s times the cutter's speed is added to the ego's lag gaps before the bands are formed.
+   change from leaving out one drive; the lanes, speeds and gaps ahead of the ego and of those beside it at the instants with a cut-in or an
+   attempt in front of the ego or of any human follower that drives with it, with errors over drives alone (these instants are chosen by the
+   outcome, so the numbers are not comparable with the shares of lanes above, which are over all instants with both). Without the segments
+   in which two recording cars met: several drove in one city at the same time; in 14% of the segments another one came within 60 m of the
+   ego, in 7% within 15 m, and it is then among the human-driven vehicles, and one cut-in can be in two drives
+   (`prereg/nuplan_cars_that_met.json`). And with the drives of such cars taken as one, with the number of clusters that remain. With the
+   lateness of the released boxes corrected: against the ego's poses they come 0.027 s late for detected recording cars that went the same
+   way and 0.037 s for the others (`scripts/s58_nuplan_errors.py`), so that at 10 m/s the gap behind a cutter comes out 0.3 m too short
+   ahead of the ego and not between two other cars (on WOMD's development subset a delay of 0.03 s raises an odds ratio of 1 to 1.008,
+   `qc/external_side_numbers.py`); here 0.03 s times the cutter's speed is added to the ego's lag gaps before the bands are formed.
 4. The first question within each city, with the weights of all cities.
 5. The lane model of deviation D5 (`womdcut/lane_match.py`), which asks the same of the ego's own lane: `lane`, a human follower 15 to 60 m
    ahead of the ego in the ego's lane against one in the lane of a vehicle beside it, and `beyond_the_lane`, the ego against a human
@@ -288,11 +357,17 @@ is in simulated views, not that none is left in WOMD.
 
 1. Adapters, tests and structure checks (nuPlan mini, the TGSIM development site, WOMD development segments).
 2. Download and conversion of val and test, log by log; tables of events, opportunities, attempts and records by scripts/s20, s22 and s25,
-   and of the recording cars that others detected by scripts/s58. No lane change, gap or response of the ego is analysed on them before the tag; what was read is in section 2. One check reads the parts and measures the lane changes behind H2 to H5 the way the analysis does (`scripts/s62_nuplan_h1.py --check`), with the ego's rows and events dropped, to find errors that only these tables can cause; it estimates nothing and prints how many parts were read (342 on 2026-12-23). The manifest holds the hash of every file that the scripts read.
+   and of the recording cars that others detected by scripts/s58. No lane change, gap or response of the ego is analysed on them before the
+   tag; what was read is in section 2. One check reads the parts and measures the lane changes behind H2 to H5 the way the analysis does
+   (`scripts/s62_nuplan_h1.py --check`), with the ego's rows and events dropped, to find errors that only these tables can cause; it
+   estimates nothing and prints how many parts were read (342 on 2026-12-23). The manifest holds the hash of every file that the scripts
+   read.
 3. Analysis scripts `scripts/s62_nuplan_h1.py` and `scripts/s63_tgsim_bench.py`, tested on synthetic data, on the TGSIM development
    site, on the WOMD development subset and, with scrambled labels, on nuPlan mini.
-4. Independent review of plan and code. If deviation D5 has been run on WOMD's confirmation part by then, its result and its entry in the list of inputs (`womdcut/external.py`) are merged first. The dry runs of s62 and s63 again from a clean commit, after which no code changes, and a trial of the final mode on stand-in tables; manifest
-   (`scripts/s64_external_manifest.py`); tag `prereg-v1-external`, set and pushed before the first start.
+4. Independent review of plan and code. If deviation D5 has been run on WOMD's confirmation part by then, its result and its entry in the
+   list of inputs (`womdcut/external.py`) are merged first. The dry runs of s62 and s63 again from a clean commit, after which no code
+   changes, and a trial of the final mode on stand-in tables; manifest (`scripts/s64_external_manifest.py`); tag `prereg-v1-external`, set
+   and pushed before the first start.
 5. One run of each script, that is, until its result file exists (`results/external/nuplan_h1.json`, `results/external/tgsim_bench.json`),
    all starts from one checkout of its own at the tag, where the results are committed at once. Neither script shows or writes an estimate
    before its end. A start that ends without the result file (refused, not started by the queue, stopped for memory, killed, or an error)
@@ -302,6 +377,9 @@ is in simulated views, not that none is left in WOMD.
    `docs/EXTERNAL.md` with how it ended. If an error can only be removed by a change of the code, the change and the error message get an
    entry `X<n>` in `prereg/DEVIATIONS.md`, both committed, before the next start. Such a change concerns memory or the error only, no
    estimand, sample, statistic or setting; the dry runs give the same results with it, and `<name>.X<n>.json` is then the result of the
-   script. The guard compares all scripts at once: if the other script has no result yet, it is started with the same id, although nothing in it changed, and its result carries the id too. No entry excuses a changed input: if an input turns out to be wrong, the repaired inputs get a new manifest and a new tag, `prereg-v2-external`, whose name is set in `womdcut/external.py` in the same commit, before the next start, with the reason in `prereg/DEVIATIONS.md`. Once the result file exists the script is not started again; a later change is
-   an entry `X<n>`, and its result is reported beside the first one.
+   script. The guard compares all scripts at once: if the other script has no result yet, it is started with the same id, although nothing
+   in it changed, and its result carries the id too. No entry excuses a changed input: if an input turns out to be wrong, the repaired
+   inputs get a new manifest and a new tag, `prereg-v2-external`, whose name is set in `womdcut/external.py` in the same commit, before the
+   next start, with the reason in `prereg/DEVIATIONS.md`. Once the result file exists the script is not started again; a later change is an
+   entry `X<n>`, and its result is reported beside the first one.
 6. After the runs the inputs are compared with the manifest again; `docs/EXTERNAL.md` gives the commit of the tag and all results.

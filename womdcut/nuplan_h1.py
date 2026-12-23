@@ -63,8 +63,8 @@ RESPONSE_READINGS = {
                     "abstract and the conclusion no longer give it as something particular to the Waymo vehicle",
     "other_sign": "the recording vehicle differs from the others in the other direction. Being a recording vehicle with a professional driver does not "
                   "produce the difference found on WOMD here",
-    "none_of_relevant_size": "no difference of a relevant size. Being a recording vehicle with a professional driver does not produce the difference found "
-                             "on WOMD here",
+    "none_of_relevant_size": "no difference of a relevant size, and the 95% interval leaves out the estimate from WOMD, taken as exact. Being a recording "
+                             "vehicle with a professional driver does not produce the difference found on WOMD here",
     "womds_not_left_out": "no difference as large as the bound. The 95% interval also holds the estimate from WOMD, so these data do not tell whether being a "
                           "recording vehicle with a professional driver produces the difference found there",
     "undecided": "undecided; no statement"}

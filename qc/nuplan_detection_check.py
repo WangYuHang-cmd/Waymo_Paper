@@ -12,6 +12,8 @@ twice of the other half of the pairs of drives, sees only their tracks, as it do
                   direction, as the analysis does it, and `by_place` instead: classes of distance, direction and speed
   rougher         the roughness of the tracks against that of the cars seen twice as they are, at like places and speeds (ratio of geometric means): of the
                   made followers, and of the real followers of mini. It tells which rows of `left_over` are like nuPlan
+  near            what detection adds to H3 by the ego's own track if nobody brakes differently, from the tracks of mini's followers within some distances of
+                  the ego, both ways
 No outcome of the ego and no lane change of val + test is read.
 """
 from __future__ import annotations
@@ -84,6 +86,16 @@ def like(d: pd.DataFrame, f: pd.DataFrame) -> np.ndarray:
     return w / w.sum()
 
 
+def by_place(table: pd.DataFrame) -> st.Detection:
+    """The correction by classes of distance, direction and speed."""
+    return st.Detection(table, around=10, classes=(where(table) * SPEEDS + speed(table), WHERE * SPEEDS))
+
+
+def of_places(share: np.ndarray, v: np.ndarray) -> np.ndarray:
+    """[len(v), classes of by_place()]: the shares of distance and direction for cars in the classes of speed v."""
+    return np.stack([(share[:, None] * (np.arange(SPEEDS) == s)).ravel() for s in range(SPEEDS)])[v]
+
+
 def left_over(d: pd.DataFrame, series: np.ndarray, half: np.ndarray, f: pd.DataFrame, driving: float, errors: float) -> dict:
     """One row of the table: followers made of the windows of each half, corrected by the other half."""
     own, own_more, seen, seen_more = (series[:, k].astype(float) for k in range(4))
@@ -96,10 +108,8 @@ def left_over(d: pd.DataFrame, series: np.ndarray, half: np.ndarray, f: pd.DataF
         x, w = d[i], like(d[i], f)
         lowered, v = w @ (detected[i] - low[i]), speed(x)
         by_rough = st.Detection(others).change(low[i], st.shares(st.kinds(track[i], x["same_way"]), x["speed"].to_numpy(), x["speed"].to_numpy(), w))
-        share = np.bincount(where(x), w, minlength=WHERE)
-        by_place = st.Detection(others, around=10, classes=(where(others) * SPEEDS + speed(others), WHERE * SPEEDS)).change(
-            low[i], np.stack([(share[:, None] * (np.arange(SPEEDS) == s)).ravel() for s in range(SPEEDS)])[v])
-        out.append((np.exp(w @ np.log(track[i] / twice["rough"].to_numpy()[i])), lowered, w @ by_rough - lowered, w @ by_place - lowered))
+        placed = by_place(others).change(low[i], of_places(np.bincount(where(x), w, minlength=WHERE), v))
+        out.append((np.exp(w @ np.log(track[i] / twice["rough"].to_numpy()[i])), lowered, w @ by_rough - lowered, w @ placed - lowered))
     return dict(zip(("rougher", "detection_does", "by_roughness", "by_place"), (round(float(x), 4) for x in np.mean(out, axis=0)), strict=True))
 
 
@@ -112,6 +122,19 @@ def rougher(d: pd.DataFrame, track: np.ndarray, f: pd.DataFrame) -> dict:
     return {"followers": len(v), "ratio": round(float(np.exp(v.mean())), 3), "ci95": [round(float(np.exp(v.mean() + z * se)), 3) for z in (-1.96, 1.96)]}
 
 
+def near(d: pd.DataFrame, series: np.ndarray, f: pd.DataFrame) -> dict:
+    """The mean change() of cars that brake as the cars seen twice do at the places and speeds of the followers f within 15, 30, 45 m and of all, with these
+    followers' roughness and with their places."""
+    twice, out = d.assign(own=series[:, 0].min(1).astype(float), seen=series[:, 2].min(1).astype(float), rough=rough(series[:, 3])), {}
+    for limit in (15.0, 30.0, 45.0, np.inf):
+        x = f[f["distance"] <= limit] if np.isfinite(limit) else f
+        w, own = like(d, x), twice["own"].to_numpy()
+        rough_way = st.Detection(twice).change(own, st.shares(st.kinds(x["rough"], x["same_way"]), x["speed"].to_numpy(), d["speed"].to_numpy()))
+        placed = by_place(twice).change(own, of_places(np.bincount(where(x), minlength=WHERE) / len(x), speed(d)))
+        out["all" if np.isinf(limit) else f"within_{limit:g}_m"] = {"followers": len(x), "by_roughness": round(-float(w @ rough_way), 3), "by_place": round(-float(w @ placed), 3)}
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("root", type=Path)
@@ -120,6 +143,7 @@ def main(argv: list[str] | None = None) -> int:
     f, half = followers(a.root), pd.factorize(d["drives"])[0] % 2
     out = {"note": "nuPlan: cars seen twice on val + test, followers of human cutters on mini", "windows": len(d), "pairs_of_drives": int(d["drives"].nunique()),
            "followers_of_mini": {"same_way": round(float(f["same_way"].mean()), 3), "rougher": rougher(d, rough(series[:, 3]), f)},
+           "near": near(d, series, f),
            "left_over": {f"driving x {k:g}, errors x {e:g}": left_over(d, series, half, f, k, e) for k in DRIVING for e in ERRORS}}
     print(json.dumps(out, indent=1))
     OUT.write_text(json.dumps(external.stamp(out), indent=1) + "\n")

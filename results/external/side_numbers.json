@@ -1,0 +1,81 @@
+{
+ "note": "WOMD development subset, outside junctions",
+ "instants_with_both": 15407,
+ "segments": 1733,
+ "rows": {
+  "sdc": 18529,
+  "beside_it": 28886
+ },
+ "lanes": {
+  "none": {
+   "sdc": 0.2312,
+   "beside_it": 0.1838,
+   "difference": 0.0474,
+   "se": 0.0185
+  },
+  "one": {
+   "sdc": 0.2855,
+   "beside_it": 0.3603,
+   "difference": -0.0748,
+   "se": 0.0202
+  },
+  "two": {
+   "sdc": 0.3589,
+   "beside_it": 0.2716,
+   "difference": 0.0873,
+   "se": 0.0203
+  },
+  "three_or_more": {
+   "sdc": 0.1244,
+   "beside_it": 0.1843,
+   "difference": -0.0599,
+   "se": 0.0144
+  }
+ },
+ "without_an_effect_of_the_sdc": {
+  "alike": {
+   "beside": 0.9926,
+   "beside, lanes": 1.0,
+   "along_the_road": 0.9908,
+   "along_the_road, lanes": 1.0,
+   "along_the_road, lanes by place": 1.0
+  },
+  "by_place": {
+   "beside": 1.0433,
+   "beside, lanes": 1.0,
+   "along_the_road": 1.0416,
+   "along_the_road, lanes": 1.0504,
+   "along_the_road, lanes by place": 1.0
+  }
+ },
+ "late_boxes": {
+  "0.03 s": {
+   "odds_ratio": 1.0075,
+   "cut_ins": 744
+  },
+  "0.045 s": {
+   "odds_ratio": 1.0139,
+   "cut_ins": 744
+  }
+ },
+ "provenance": {
+  "external": "dev",
+  "tag": null,
+  "tag_commit": null,
+  "commit": "c4bb43722e311fd7bc55a8ce1e78e14cd3dc8928",
+  "code_modified_since_commit": true,
+  "argv": [],
+  "deviation": null,
+  "manifest_sha256": null,
+  "software": {
+   "python": "3.12.4",
+   "numpy": "2.1.1",
+   "pandas": "2.2.2",
+   "scipy": "1.17.1",
+   "statsmodels": "0.15.0",
+   "patsy": "1.0.3",
+   "pyarrow": "23.0.1"
+  },
+  "software_changed_since_freeze": []
+ }
+}

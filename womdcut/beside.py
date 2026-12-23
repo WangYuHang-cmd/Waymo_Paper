@@ -3,7 +3,8 @@
 As in womdcut.like_for_like the reference vehicle (WOMD's SDC, nuPlan's ego) is set against the human followers beside it, outside junctions,
 within the instant. These are at the same place along the road, but not in the same lane, and drivers enter some lanes more often than others,
 whoever drives there. If the reference vehicle keeps to such lanes the comparison lies above 1 for that reason alone. That is so on nuPlan, whose
-ego keeps to the lanes near the kerb; on WOMD's development subset the SDC and the vehicles beside it are spread alike over the lanes.
+ego keeps to the lanes near the kerb. On WOMD's development subset the lanes of the SDC and of the vehicles beside it differ too, but the effects
+nearly cancel (qc/external_side_numbers.py).
 
 ROWS        the near rows outside junctions of the reference vehicle and of the human followers that drive with it, at the instants with a cut-in or an
             attempt in front of one of them. A row whose lane the map does not have is left out.
