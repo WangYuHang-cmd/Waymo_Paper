@@ -417,8 +417,9 @@ def vehicle_records(s: ScenarioArrays, k: km.Kinematics) -> list[dict]:
     """One row per vehicle track with a valid state: median box length and width (m) and the runs of its valid states
     with gaps shorter than GAP_S bridged (run_start, run_end: times of their first and last valid state, s), with the
     segment's last time; at the opportunity instants grid_t (s, every STEP_EVERY steps) with_sdc is 1 where the vehicle
-    drives with the SDC (WITH_SDC), 0 where it does not, -1 where either has no valid state, and expected_dist (m) its
-    distance from the SDC AHEAD_S later at the present velocities of both, NaN where either is not estimated."""
+    drives with the SDC (WITH_SDC), 0 where it does not, -1 where either has no valid state; place_lon and place_lat (m) are
+    the place of its centre from the SDC's, along the SDC's heading and to its left, and expected_dist (m) its distance from
+    the SDC AHEAD_S later at the present velocities of both, all three NaN where either is not estimated."""
     t = s.timestamps.astype(np.float64)
     grid = np.arange(0, t.size, STEP_EVERY)
     e = s.sdc_track_index
@@ -428,6 +429,8 @@ def vehicle_records(s: ScenarioArrays, k: km.Kinematics) -> list[dict]:
     with_sdc = np.where(both, aligned, -1).astype(np.int8)
     later = k.pos[:, grid] + AHEAD_S * k.vel[:, grid]
     expected = np.hypot(*np.moveaxis(later - later[e], -1, 0)).astype(np.float32)
+    (dx, dy), c, sn = np.moveaxis(k.pos[:, grid] - k.pos[e, grid], -1, 0), np.cos(heading[e]), np.sin(heading[e])
+    lon, lat = (dx * c + dy * sn).astype(np.float32), (dy * c - dx * sn).astype(np.float32)
     out = []
     for i in np.flatnonzero(s.is_vehicle):
         v = np.flatnonzero(s.valid[i])
@@ -438,5 +441,5 @@ def vehicle_records(s: ScenarioArrays, k: km.Kinematics) -> list[dict]:
                     "length": float(k.length[i]), "width": float(k.width[i]), "n_valid": int(v.size),
                     "run_start": t[v[np.r_[0, cut + 1]]].tolist(), "run_end": t[v[np.r_[cut, v.size - 1]]].tolist(),
                     "t_last": float(t[-1]), "grid_t": t[grid].tolist(), "with_sdc": with_sdc[i].tolist(),
-                    "expected_dist": expected[i].tolist()})
+                    "expected_dist": expected[i].tolist(), "place_lon": lon[i].tolist(), "place_lat": lat[i].tolist()})
     return out

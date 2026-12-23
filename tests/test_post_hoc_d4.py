@@ -351,6 +351,24 @@ def test_the_regression_is_that_of_s50() -> None:
         assert r["ci95"] == [round(ref["estimate"] - 1.96 * ref["se"], 4), round(ref["estimate"] + 1.96 * ref["se"], 4)]
 
 
+def test_near_the_sdc_are_the_regressions_of_s50_over_fewer_human_pairs() -> None:
+    d = _dynamics(4)
+    rng = np.random.default_rng(5)
+    d = d.assign(sdc_dist_lag_x=np.where(d["lag_is_sdc"], 0.0, rng.uniform(5, 90, len(d))), thw_0=rng.uniform(0.5, 4.0, len(d)),
+                 open_3=rng.normal(0, 0.4, len(d)) + 0.2 * d["lag_is_sdc"])
+    d.loc[rng.random(len(d)) < 0.1, "thw_0"] = np.nan
+    out = s48.near_sdc(d[d["mining"] == "neither"], d[~d["is_sdc"]])
+    assert list(out) == ["all", "within_15_m", "within_30_m", "within_45_m"]
+    for name, limit in (("all", 1e9), ("within_15_m", 15), ("within_30_m", 30), ("within_45_m", 45)):
+        x = d[d["is_sdc"] | d["lag_is_sdc"] | (d["sdc_dist_lag_x"] <= limit)]
+        f, c = x[~x["is_sdc"]], x[~x["lag_is_sdc"]]
+        for h, ref in (("H2", s50.ols(f, "lag_is_sdc", "response")), ("H3", s50.ols(f, "lag_is_sdc", "f_min_after")),
+                       ("H4", s50.ols(f, "lag_is_sdc", "open_3", "thw_0")), ("H5", s50.ols(c, "is_sdc", "response"))):
+            assert {k: out[name][h][k] for k in ref} == ref
+    assert out["within_15_m"]["H2"]["n_hdv"] < out["within_30_m"]["H2"]["n_hdv"] < out["all"]["H2"]["n_hdv"]
+    assert out["within_15_m"]["H2"]["n_sdc"] == out["all"]["H2"]["n_sdc"]
+
+
 def test_complete_records_split_the_events_and_lose_none() -> None:
     d = _dynamics(1)
     acc = [f"acc_{h}" for h in s48.ACC_H]
