@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import sys
+from decimal import ROUND_HALF_UP, Decimal
 
 from womdcut import paths
 
@@ -18,18 +19,27 @@ ESTIMATORS = {"conditional_logit": "same instant", "conditional_logit_adjusted":
 ROADS = {"outside_junctions": "Outside junctions", "all_rows": "All rows"}
 
 
+def dec(v: float, nd: int = 2) -> str:
+    """v to nd decimals, halves away from zero, as in the paper (figs/paper_numbers.py)."""
+    return f"{Decimal(repr(float(v))).quantize(Decimal(1).scaleb(-nd), ROUND_HALF_UP):f}"
+
+
+def signed(v: float) -> str:
+    return ("" if v < 0 else "+") + dec(v, 3)
+
+
 def ratio(r: dict, events: bool = True) -> str:
     if r.get("odds_ratio") is None:
         return "no estimate"
     lo, hi = r.get("ci95") or r["ci"]
     n = next((v for k, v in r.items() if k.startswith(("events_in", "cut_ins_in", "attempts_in", "lost_rows_in"))), None) if events else None
     n = n if n is not None else {"sdc": r["events_sdc"], "hdv": r["events"] - r["events_sdc"]} if events and "events_sdc" in r else None
-    return f"{r['odds_ratio']:.2f} [{lo:.2f}, {hi:.2f}]" + (f" ({n['sdc']:,} / {n['hdv']:,})" if n else "")
+    return f"{dec(r['odds_ratio'])} [{dec(lo)}, {dec(hi)}]" + (f" ({n['sdc']:,} / {n['hdv']:,})" if n else "")
 
 
 def slope(r: dict) -> str:
     n = f" ({r['n_sdc']:,} / {r['n_hdv']:,})"
-    return "too few" + n if "estimate" not in r else f"{r['estimate']:+.3f} [{r['ci95'][0]:+.3f}, {r['ci95'][1]:+.3f}]" + n
+    return "too few" + n if "estimate" not in r else f"{signed(r['estimate'])} [{signed(r['ci95'][0])}, {signed(r['ci95'][1])}]" + n
 
 
 def table(head: list[str], rows: list[list[str]]) -> None:

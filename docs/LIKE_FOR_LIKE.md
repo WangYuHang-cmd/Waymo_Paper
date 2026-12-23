@@ -31,13 +31,17 @@ reading of its own, is 1.27 [1.02, 1.58].
 
 **The control is above 1 as well.** Among human followers 15 to 40 m ahead of the SDC, those in its lane had more cut-ins in front of
 them than those in other lanes: 1.74 [1.27, 2.39] on the confirmation part, 1.16 [0.59, 2.26] on the validation split. The SDC is not
-a follower there. By the rule of D4 part of the main estimate may therefore belong to the lane in which the SDC drives. It may be all
-of it: if the lane adds as much in front of the SDC, 0.76 [0.51, 1.13] is left for the SDC itself (the main estimate divided by the
-control, the two taken as independent; this ratio was added after the control was known). Human followers in the SDC's lane within 15 m
-of it had nearly the same odds as the SDC, 1.28 [0.84, 1.94] and 1.33 [1.13, 1.58], both against the humans beside it (`by_place`).
-Within the same target lane H1 as registered is still 1.56 [1.29, 1.89], but with followers at any distance along the lane and without
-weights for lost records. **These data do not show that drivers prefer the space in front of the SDC to that in front of a human driver
-in the same lane.**
+a follower there. By the rule of D4 part of the main estimate may therefore belong to the lane in which the SDC drives. How much is
+open:
+- The main estimate divided by the control is 0.76 [0.51, 1.13] (the two taken as independent; added after the control was known):
+  if the lane adds as much in front of the SDC, nothing is left for the SDC itself.
+- That may go too far. Any vehicle is more likely to be found in a lane that many drivers enter, so the control can lie above 1 around
+  ordinary vehicles too; of two neighbours, neither is more likely to be in the busier lane, so the main comparison is free of this.
+- Within the SDC's lane the comparisons point both ways. Human followers within 15 m of the SDC had nearly its odds, 1.28 [0.85, 1.94]
+  against 1.33 [1.13, 1.58], both relative to the humans beside it (`by_place`). H1 as registered is still 1.56 [1.29, 1.89] within the
+  same target lane, but with followers at any distance along the lane and without weights for lost records.
+
+**These data do not settle whether drivers prefer the space in front of the SDC to that in front of a human driver in the same lane.**
 
 **From H1 to the main comparison** (outside junctions, H1's estimator): 2.20 for every human follower, 1.72 without the cutters that
 would soon be far from the SDC, 1.71 for the followers that drive with the SDC, 1.45 for those beside it, 1.35 with the weights;
@@ -46,6 +50,12 @@ would soon be far from the SDC, 1.71 for the followers that drive with the SDC, 
 **Companions outside junctions** run from 1.15 [0.86, 1.55] (the same cutter, with the SDC on one side) to 1.52 [1.27, 1.82] (human
 followers within 30 m). Attempts, completed or not: 1.30 [1.08, 1.58]. Of the attempts whose end is on record, 78% were completed in
 front of the SDC and 73% in front of humans (odds ratio 1.23 [1.06, 1.43], all human followers).
+
+**H2 to H5 near the SDC.** Against only those human pairs whose follower is near the SDC, every estimate of both samples keeps the sign of
+the registered one, and no interval of the estimates within 15 m leaves out the registered estimate, so by the rule of D4 the registered
+results stand as they were reported. Confirmation part, within 15 m: H2 -0.148 [-0.226, -0.070] m/s², H3 -0.175 [-0.260, -0.090] m/s²,
+H4 +0.147 [+0.050, +0.244] s; H5 +0.098 [-0.027, +0.222] m/s², which holds zero, as it does within 30 m (+0.115 [-0.002, +0.231]). H3 is
+larger near the SDC: within 30 m its interval, -0.170 [-0.235, -0.104], leaves out the registered -0.090.
 
 ## Confirmation part (D4)
 
@@ -56,11 +66,11 @@ Human followers compared with the SDC; every cut-in weighted for the records tha
 | Human followers | same instant | same instant, more covariates | H1's estimator |
 |---|---|---|---|
 | **humans beside it, in another lane, within 15 m** | 1.33 [1.04, 1.69] (154 / 159) | 1.46 [1.13, 1.90] (154 / 159) | 1.35 [1.06, 1.72] (200 / 163) |
-| within 10 m | 1.19 [0.89, 1.58] (107 / 110) | 1.28 [0.94, 1.73] (107 / 110) | 1.25 [0.95, 1.65] (165 / 113) |
+| within 10 m | 1.19 [0.89, 1.58] (107 / 110) | 1.28 [0.94, 1.73] (107 / 110) | 1.25 [0.96, 1.65] (165 / 113) |
 | within 20 m | 1.46 [1.18, 1.80] (195 / 195) | 1.56 [1.23, 1.97] (195 / 195) | 1.46 [1.18, 1.82] (242 / 203) |
 | within 30 m | 1.52 [1.27, 1.82] (259 / 279) | 1.53 [1.26, 1.86] (259 / 279) | 1.50 [1.24, 1.82] (290 / 277) |
 | within 15 m, no cutters from the SDC's lane | 1.17 [0.87, 1.56] (100 / 109) | 1.27 [0.93, 1.74] (100 / 109) | 1.12 [0.83, 1.50] (112 / 111) |
-| the same cutter, human on its other side | 1.15 [0.86, 1.55] (102 / 83) | 1.26 [0.92, 1.74] (102 / 83) | 1.15 [0.86, 1.55] (102 / 83) |
+| the same cutter, human on its other side | 1.15 [0.86, 1.55] (102 / 83) | 1.26 [0.92, 1.74] (102 / 83) | 1.15 [0.86, 1.56] (102 / 83) |
 | all humans driving with the SDC | 1.44 [1.26, 1.65] (401 / 720) | 1.42 [1.24, 1.63] (401 / 720) | 1.61 [1.39, 1.87] (426 / 711) |
 | all human followers | 1.47 [1.29, 1.67] (436 / 828) | 1.47 [1.29, 1.68] (436 / 828) | 1.58 [1.39, 1.81] (470 / 855) |
 
@@ -78,7 +88,7 @@ Control without the SDC (humans 15 to 40 m ahead of it, those in its lane agains
 |---|---|---|
 | human beside sdc | 1 | 1 |
 | sdc | 1.33 [1.13, 1.58] | 1.23 [1.08, 1.40] |
-| in the sdcs lane within 15 m | 1.28 [0.84, 1.94] | 1.32 [1.00, 1.76] |
+| in the sdcs lane within 15 m | 1.28 [0.85, 1.94] | 1.32 [1.00, 1.76] |
 | behind more than 45 m | 0.88 [0.75, 1.03] | 0.72 [0.64, 0.81] |
 | behind 30 45 m | 0.81 [0.69, 0.97] | 0.62 [0.54, 0.70] |
 | behind 15 30 m | 0.75 [0.62, 0.90] | 0.66 [0.58, 0.76] |
@@ -163,12 +173,24 @@ Cutter lost within 5 s: 16% (SDC) against 45% (human). H1 with the changes cut s
 | cutter within 60 m: logistic model, segments with both kinds | 1.54 [1.44, 1.66] (938 / 6,055) |
 | cutter within 60 m: logistic model, strata with both kinds | 1.63 [1.50, 1.77] (841 / 2,231) |
 | cutter within 30 m: H1's estimator | 1.68 [1.48, 1.91] (481 / 903) |
-| cutter within 30 m: logistic model, segments with both kinds | 1.41 [1.28, 1.54] (606 / 2,531) |
+| cutter within 30 m: logistic model, segments with both kinds | 1.41 [1.28, 1.55] (606 / 2,531) |
 | cutter within 30 m: logistic model, strata with both kinds | 1.53 [1.35, 1.72] (481 / 903) |
 
 Attempts completed, among those whose end is on record: 78% (SDC) and 73% (human), odds ratio 1.23 [1.06, 1.43].
 
-H2 to H5 near the SDC: the run of `s48` is under way.
+#### H2 to H5 near the SDC and by completeness of the record
+
+| Pairs of human-driven vehicles | H2 | H3 | H4 | H5 |
+|---|---|---|---|---|
+| all | -0.106 [-0.162, -0.050] (498 / 2,935) | -0.090 [-0.149, -0.032] (545 / 3,244) | +0.137 [+0.073, +0.201] (187 / 721) | +0.149 [+0.036, +0.262] (128 / 2,935) |
+| within 15 m | -0.148 [-0.226, -0.070] (498 / 550) | -0.175 [-0.260, -0.090] (545 / 634) | +0.147 [+0.050, +0.244] (187 / 130) | +0.098 [-0.027, +0.222] (128 / 550) |
+| within 30 m | -0.139 [-0.202, -0.076] (498 / 1,426) | -0.170 [-0.235, -0.104] (545 / 1,710) | +0.118 [+0.045, +0.191] (187 / 374) | +0.115 [-0.002, +0.231] (128 / 1,426) |
+| within 45 m | -0.113 [-0.171, -0.056] (498 / 2,302) | -0.122 [-0.182, -0.062] (545 / 2,675) | +0.131 [+0.062, +0.199] (187 / 598) | +0.140 [+0.026, +0.254] (128 / 2,302) |
+
+| Follower on record | H2 | H3 | H5 |
+|---|---|---|---|
+| complete | -0.128 [-0.197, -0.060] (341 / 1,488) | -0.080 [-0.147, -0.013] (421 / 1,832) | +0.163 [-0.017, +0.343] (60 / 1,488) |
+| other | -0.061 [-0.162, +0.040] (157 / 1,447) | -0.072 [-0.198, +0.054] (124 / 1,412) | +0.136 [-0.004, +0.277] (68 / 1,447) |
 
 ## Validation split (V2)
 
@@ -296,11 +318,11 @@ Attempts completed, among those whose end is on record: 79% (SDC) and 75% (human
 | Pairs of human-driven vehicles | H2 | H3 | H4 | H5 |
 |---|---|---|---|---|
 | all | -0.161 [-0.294, -0.027] (121 / 648) | -0.095 [-0.206, +0.016] (133 / 740) | +0.125 [+0.024, +0.227] (43 / 147) | +0.140 [-0.088, +0.368] (36 / 648) |
-| within 15 m | -0.199 [-0.373, -0.026] (121 / 136) | -0.181 [-0.336, -0.027] (133 / 158) | +0.170 [-0.002, +0.341] (43 / 33) | +0.146 [-0.126, +0.417] (36 / 136) |
+| within 15 m | -0.199 [-0.373, -0.026] (121 / 136) | -0.181 [-0.336, -0.027] (133 / 158) | +0.170 [-0.002, +0.341] (43 / 33) | +0.146 [-0.126, +0.418] (36 / 136) |
 | within 30 m | -0.188 [-0.331, -0.046] (121 / 326) | -0.210 [-0.332, -0.087] (133 / 396) | +0.094 [-0.030, +0.218] (43 / 78) | +0.137 [-0.098, +0.373] (36 / 326) |
-| within 45 m | -0.165 [-0.303, -0.026] (121 / 501) | -0.149 [-0.262, -0.036] (133 / 594) | +0.145 [+0.034, +0.257] (43 / 108) | +0.141 [-0.092, +0.374] (36 / 501) |
+| within 45 m | -0.165 [-0.303, -0.026] (121 / 501) | -0.149 [-0.262, -0.036] (133 / 594) | +0.145 [+0.034, +0.257] (43 / 108) | +0.141 [-0.092, +0.375] (36 / 501) |
 
 | Follower on record | H2 | H3 | H5 |
 |---|---|---|---|
-| complete | -0.285 [-0.438, -0.132] (86 / 293) | -0.086 [-0.214, +0.042] (99 / 374) | +0.082 [-0.204, +0.368] (18 / 293) |
+| complete | -0.285 [-0.438, -0.132] (86 / 293) | -0.086 [-0.214, +0.042] (99 / 374) | +0.082 [-0.205, +0.368] (18 / 293) |
 | other | +0.004 [-0.248, +0.255] (35 / 355) | -0.158 [-0.377, +0.060] (34 / 366) | +0.145 [-0.205, +0.495] (18 / 355) |

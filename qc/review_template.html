@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lane-change review</title>
+<style>
+  :root { --ink:#1d2433; --soft:#5b6477; --line:#d5dae4; --bg:#f4f6fa; --panel:#fff; --c:#d9720b; --f:#2358a6; --hit:#e8eefb; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 system-ui,"Noto Sans CJK SC","Microsoft YaHei",sans-serif; }
+  main { max-width:1240px; margin:0 auto; padding:14px 18px 30px; }
+  header { display:flex; gap:16px; align-items:baseline; flex-wrap:wrap; }
+  h1 { font-size:18px; margin:0; }
+  .soft { color:var(--soft); }
+  canvas { display:block; width:100%; background:#fbfcfe; border:1px solid var(--line); border-radius:6px; }
+  #bar { height:34px; margin-top:6px; cursor:pointer; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:10px; }
+  button { font:inherit; padding:6px 12px; border:1px solid var(--line); background:var(--panel); border-radius:6px; cursor:pointer; }
+  button:hover { border-color:var(--soft); }
+  button.on { background:var(--hit); border-color:var(--f); box-shadow:inset 0 0 0 1px var(--f); }
+  button:focus-visible { outline:3px solid #8fb1ea; outline-offset:1px; }
+  fieldset { border:1px solid var(--line); border-radius:6px; background:var(--panel); margin:10px 0 0; padding:8px 12px 12px; }
+  legend { font-weight:600; padding:0 6px; }
+  .key { display:inline-block; min-width:18px; text-align:center; border:1px solid var(--line); border-radius:4px; font-size:12px; margin-right:6px; color:var(--soft); }
+  .sw { display:inline-block; width:13px; height:13px; border-radius:3px; margin:0 5px -2px 10px; }
+  #note { width:min(560px,100%); font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:6px; }
+  details { margin:8px 0; } details p { margin:6px 0; max-width:90ch; }
+</style>
+</head>
+<body>
+<main>
+<header><h1>Lane-change review <span class="soft">变道人工审查</span></h1>
+  <span id="where" class="soft"></span><span id="done" class="soft"></span></header>
+<details id="help" open><summary>How to label / 怎么标</summary>
+<p>Judge what the cars really do, not what the program may have thought. The view moves with car C; the mark on the time bar is the instant in question.
+  按车辆的真实动作判断，不用猜程序的结论。画面跟随 C 车；时间条上的标记是要判断的时刻。</p>
+<p><span class="sw" style="background:var(--c)"></span>C: the car under review 被审查的车
+  <span class="sw" style="background:var(--f)"></span>F: follower in the target lane 目标车道的后车
+  <span class="sw" style="background:#aeb6c4"></span>others 其他车</p>
+<p>Keys 快捷键: <b>space</b> play/pause 播放/暂停 · <b>← →</b> one step 逐帧 · <b>S</b> slow 慢放 · <b>P</b> path of C 显示轨迹 · <b>M</b> lane centres 车道中心线 ·
+  <b>1–4</b> question 1 · <b>Q W E</b> question 2 · <b>A Z X V</b> question 3 · <b>Enter</b> next 下一个 · <b>Backspace</b> back 上一个</p></details>
+<canvas id="view" width="2400" height="940" aria-label="top view of the vehicles"></canvas>
+<canvas id="bar" width="2400" height="68" aria-label="time bar"></canvas>
+<div class="row"><button id="play">Play 播放</button><button id="slow">½ speed 慢放</button><span id="clock" class="soft"></span></div>
+<fieldset><legend>1. What does C do after the mark? 标记之后 C 车做了什么？</legend><div class="row" id="q1"></div></fieldset>
+<fieldset><legend>2. Is F the next vehicle behind C in the lane C moves (or would move) to? F 是不是 C 目标车道上紧跟其后的车？</legend><div class="row" id="q2"></div></fieldset>
+<fieldset><legend>3. Does C start to move sideways at the mark? 标记处是不是 C 开始横移的时刻？</legend><div class="row" id="q3"></div></fieldset>
+<div class="row"><input id="note" placeholder="Note (optional) 备注（可不填）"></div>
+<div class="row"><button id="prev">← Back 上一个</button><button id="next">Next 下一个 →</button><button id="open">Next unlabelled 下一个未标</button>
+  <button id="save">Download labels 导出标注 (CSV)</button><input id="who" placeholder="Your initials 姓名缩写" size="18" style="font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px"></div>
+</main>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("data").textContent), N = D.items.length, KEY = "review-" + D.packet;
+const Q = {
+  q1: [["1", "changed", "Changes completely into the next lane 完整变道"], ["2", "returned", "Starts to move over, then returns 开始横移后返回"],
+       ["3", "none", "Neither (keeps its lane, drifts, swerves) 都不是（保持车道、漂移、绕行）"], ["4", "unsure", "Cannot tell 看不出"]],
+  q2: [["Q", "yes", "Yes 是"], ["W", "no", "No 不是"], ["E", "unsure", "Cannot tell 看不出"]],
+  q3: [["A", "yes", "Yes, within about ½ s 是（约半秒内）"], ["Z", "early", "The mark is too early 标早了"], ["X", "late", "The mark is too late 标晚了"],
+       ["V", "unsure", "Cannot tell / does not apply 看不出或不适用"]]};
+let store = {};
+try { store = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { store = {}; }
+store.labels = store.labels || {};
+let i = Math.min(store.at || 0, N - 1), k = 0, playing = false, slow = false, path = false, lanes = false, last = 0;
+const $ = id => document.getElementById(id), view = $("view"), g = view.getContext("2d"), bar = $("bar"), b = bar.getContext("2d");
+const persist = () => { store.at = i; try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* private window: export still works */ } };
+
+for (const [q, opts] of Object.entries(Q)) for (const [key, val, text] of opts) {
+  const e = document.createElement("button");
+  e.innerHTML = `<span class="key">${key}</span>`; e.append(text); e.dataset.val = val; e.onclick = () => answer(q, val); $(q).append(e);
+}
+function answer(q, val) {
+  const id = D.items[i].id, a = store.labels[id] = store.labels[id] || {};
+  a[q] = a[q] === val ? undefined : val; a.at = new Date().toISOString(); persist(); marks();
+}
+const complete = a => a && a.q1 && a.q2 && a.q3;
+function marks() {
+  const a = store.labels[D.items[i].id] || {};
+  for (const q of Object.keys(Q)) for (const e of $(q).children) { e.classList.toggle("on", a[q] === e.dataset.val); e.setAttribute("aria-pressed", a[q] === e.dataset.val); }
+  $("where").textContent = `Item ${i + 1} of ${N}`;
+  $("done").textContent = `labelled 已标 ${D.items.filter(x => complete(store.labels[x.id])).length}`;
+}
+function go(j) { i = Math.max(0, Math.min(N - 1, j)); k = 0; playing = true; $("note").value = (store.labels[D.items[i].id] || {}).note || ""; persist(); marks(); }
+
+// positions are integers: 0.05 m for x and y, 0.01 rad for the heading; null where the vehicle is not recorded
+const PX = 17, U = 0.05;
+function pose(v, j) { const p = v.p[j]; return p ? [p[0] * U, p[1] * U, p[2] / 100] : null; }
+function draw() {
+  const it = D.items[i], W = view.width, H = view.height, c = it.cam[k];
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+  g.setTransform(PX, 0, 0, -PX, W * 0.46 - c[0] * U * PX, H / 2 + c[1] * U * PX);
+  g.lineCap = "round";
+  for (const [kind, pts] of it.map) {
+    if (kind === 1 && !lanes) continue;
+    g.beginPath(); for (let m = 0; m < pts.length; m += 2) m ? g.lineTo(pts[m] * U, pts[m + 1] * U) : g.moveTo(pts[m] * U, pts[m + 1] * U);
+    g.setLineDash(kind === 2 ? [2.2, 2.2] : kind === 1 ? [0.3, 0.9] : []);
+    g.lineWidth = kind === 3 ? 0.28 : 0.14; g.strokeStyle = kind === 3 ? "#5d6678" : kind === 1 ? "#93a4c4" : "#a9b1c0"; g.stroke();
+  }
+  g.setLineDash([]);
+  if (path) { const v = it.v[0]; g.beginPath(); let pen = false; for (const p of v.p) { if (!p) { pen = false; continue; } pen ? g.lineTo(p[0] * U, p[1] * U) : g.moveTo(p[0] * U, p[1] * U); pen = true; }
+    g.lineWidth = 0.14; g.strokeStyle = "#d9720b"; g.stroke(); }
+  const css = getComputedStyle(document.documentElement), col = {C: css.getPropertyValue("--c"), F: css.getPropertyValue("--f")};
+  for (let m = it.v.length - 1; m >= 0; m--) {
+    const v = it.v[m], p = pose(v, k); if (!p) continue;
+    g.save(); g.translate(p[0], p[1]); g.rotate(p[2]);
+    g.fillStyle = col[v.r] || "#aeb6c4"; g.strokeStyle = "#39404f"; g.lineWidth = 0.1;
+    g.beginPath(); g.rect(-v.l / 2, -v.w / 2, v.l, v.w); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(v.l / 2 - 1.1, -v.w / 2 + 0.2); g.lineTo(v.l / 2 - 0.3, 0); g.lineTo(v.l / 2 - 1.1, v.w / 2 - 0.2); g.strokeStyle = v.r ? "#fff" : "#39404f"; g.stroke();
+    if (v.r) { g.rotate(-p[2]); g.scale(1, -1); g.fillStyle = "#fff"; g.font = "bold 1.7px system-ui"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(v.r, 0, 0.05); }
+    g.restore();
+  }
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = "#5b6477"; g.fillRect(40, H - 42, 10 * PX, 5); g.font = "26px system-ui"; g.fillText("10 m", 40, H - 54);
+  const w = bar.width, x = j => 20 + (w - 40) * j / (it.n - 1);
+  b.clearRect(0, 0, w, 68); b.fillStyle = "#dfe4ee"; b.fillRect(20, 30, w - 40, 8);
+  b.fillStyle = "#1d2433"; b.fillRect(x(it.m) - 3, 10, 6, 48);
+  b.beginPath(); b.arc(x(k), 34, 13, 0, 7); b.fillStyle = "#d9720b"; b.fill();
+  $("clock").textContent = `${((k - it.m) / 10).toFixed(1)} s from the mark 距标记`;
+  $("play").textContent = playing ? "Pause 暂停" : "Play 播放"; $("slow").classList.toggle("on", slow);
+}
+function tick(now) {
+  const n = D.items[i].n;
+  if (playing && now - last >= (slow ? 200 : 100)) { last = now; k++; if (k >= n) { k = n - 1; playing = false; } }
+  draw(); requestAnimationFrame(tick);
+}
+function toggle() { if (!playing && k >= D.items[i].n - 1) k = 0; playing = !playing; }
+bar.onpointerdown = e => { bar.setPointerCapture(e.pointerId); playing = false; seek(e); }; bar.onpointermove = e => { if (e.buttons) seek(e); };
+function seek(e) { const r = bar.getBoundingClientRect(), n = D.items[i].n; k = Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) / r.width * bar.width - 20) / (bar.width - 40) * (n - 1)))); }
+$("play").onclick = toggle; $("slow").onclick = () => { slow = !slow; }; $("prev").onclick = () => go(i - 1); $("next").onclick = () => go(i + 1);
+$("open").onclick = () => { for (let m = 1; m <= N; m++) { const j = (i + m) % N; if (!complete(store.labels[D.items[j].id])) return go(j); } };
+$("note").oninput = () => { const id = D.items[i].id; (store.labels[id] = store.labels[id] || {}).note = $("note").value; persist(); };
+$("who").value = store.who || ""; $("who").oninput = () => { store.who = $("who").value; persist(); };
+$("save").onclick = () => {
+  const cell = s => `"${String(s ?? "").replaceAll('"', '""')}"`;
+  const out = ["packet,item,rater,q1,q2,q3,note,time"].concat(D.items.map(x => { const a = store.labels[x.id] || {}; return [D.packet, x.id, store.who || "", a.q1, a.q2, a.q3, a.note, a.at].map(cell).join(","); })).join("\n");
+  const e = document.createElement("a"); e.href = URL.createObjectURL(new Blob([out + "\n"], {type: "text/csv"})); e.download = `labels_${D.packet}_${(store.who || "rater").replace(/\W+/g, "")}.csv`; e.click();
+};
+document.onkeydown = e => {
+  if (e.target.tagName === "INPUT") { if (e.key === "Enter") e.target.blur(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const key = e.key.length === 1 ? e.key.toUpperCase() : e.key;
+  for (const [q, opts] of Object.entries(Q)) for (const [h, val] of opts) if (h === key) { answer(q, val); e.preventDefault(); return; }
+  const act = {" ": toggle, ArrowLeft: () => { playing = false; k = Math.max(0, k - 1); }, ArrowRight: () => { playing = false; k = Math.min(D.items[i].n - 1, k + 1); },
+    Enter: () => go(i + 1), Backspace: () => go(i - 1), S: () => { slow = !slow; }, P: () => { path = !path; }, M: () => { lanes = !lanes; }}[key];
+  if (act) { act(); e.preventDefault(); }
+};
+go(i); requestAnimationFrame(tick);
+</script>
+</body>
+</html>

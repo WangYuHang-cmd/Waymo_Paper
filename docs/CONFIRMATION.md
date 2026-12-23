@@ -169,3 +169,7 @@ and with weights for the records that end early, the odds ratio is **1.33 [1.04,
 `results/confirm/cutin_checks.D4.json`). By the reading fixed before the run, H1 stays evidence of more frequent cut-ins in
 front of the SDC, with this factor and not 1.67. A control without the SDC is above 1 too (1.74 [1.27, 2.39], humans in its lane
 against humans in other lanes), so part of the factor, or all of it, may belong to the lane it drives in. `docs/LIKE_FOR_LIKE.md`.
+
+H2 to H5 against only the human pairs near the SDC (`results/confirm/headway_recovery.D4.json`, run once on 2026-12-23) keep their signs
+at every distance. Within 15 m: H2 -0.148 [-0.226, -0.070], H3 -0.175 [-0.260, -0.090], H4 +0.147 [+0.050, +0.244], H5 +0.098 [-0.027,
++0.222]; the interval of H5 holds zero there.
