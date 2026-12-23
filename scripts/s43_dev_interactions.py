@@ -36,7 +36,8 @@ from womdcut import events, sample
 
 COLS = ["uid", "dev", "valid", "junction", "is_sdc", "lag_is_sdc", "lag_track", "lag_id", "lag_id_on", "t_on", "t_x",
         "t_on_censored", "lag_gap_path_on", "lag_gap_path_x", "lag_v_rear_on", "lag_v_rear_x", "lag_closing_on",
-        "peak_v_lat", "side", "lane_type_to", "cutter_in_ooi", "lag_in_ooi", "cutter_v_on", "object_id"]
+        "peak_v_lat", "side", "lane_type_to", "cutter_in_ooi", "lag_in_ooi", "cutter_v_on", "object_id",
+        "sdc_dist_lag_x"]
 GAP_BINS = ((0, 10), (10, 20), (20, 40))
 
 
