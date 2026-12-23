@@ -149,7 +149,7 @@ def test_the_versions_of_the_first_question(comparison, result):
 
 
 def test_the_check_reads_and_shows_nothing_else(monkeypatch, capsys):
-    d, seen = rows(200, 5), []
+    d, seen, asked = rows(200, 5), [], []
 
     def parts(s46, drop, blind):
         assert drop == {7} and blind is not None                                # without the logs of mini, with scrambled labels
@@ -162,6 +162,8 @@ def test_the_check_reads_and_shows_nothing_else(monkeypatch, capsys):
     monkeypatch.setattr(s62, "segments", lambda root: (link[link["uid"] != 7], link[link["uid"] == 7]))
     monkeypatch.setattr(s62, "in_place_of_womd", lambda root: contextlib.nullcontext())
     monkeypatch.setattr(s62.nh, "read_parts", parts)
+    monkeypatch.setattr(s62, "cars_seen_twice", lambda: "detection")
+    monkeypatch.setattr(s62, "measured", lambda drop, scramble, detection: asked.append((drop, scramble is not None, detection)))
     monkeypatch.setattr(s62.store, "read_index", lambda split: None)
     monkeypatch.setattr(s62.lane_match, "from_store", lambda index: lanes)
     monkeypatch.setattr(s62.kerb, "from_store", lambda index, left: kerb_lanes)
@@ -171,6 +173,22 @@ def test_the_check_reads_and_shows_nothing_else(monkeypatch, capsys):
         s62.main(["--check"])
     d = d[d["uid"] != 7]
     assert s62.main(["--check"]) == 0 and seen[-2:] == [0, 100] and capsys.readouterr().out == "2 parts read\n"
+    assert asked[-1] == ({7}, True, "detection")                                    # the events of H2 to H5 as well, without the ego's
+
+
+def test_a_scrambled_run_measures_no_event_of_the_ego(monkeypatch):
+    ev = pd.DataFrame({"uid": np.arange(400) % 40, "is_sdc": np.arange(400) % 10 == 0, "lag_is_sdc": np.arange(400) % 10 == 1, "row": np.arange(400)})
+    seen = []
+    monkeypatch.setattr(s62.s43, "load", lambda: ev)
+    monkeypatch.setattr(s62.s44, "measure", lambda d: seen.append(d) or d.assign(a_before=0.0, a_during=0.0, response=0.0))
+    monkeypatch.setattr(s62.s48, "measure", lambda d: d)
+    monkeypatch.setattr(s62, "detected_like_the_others", lambda d, detection: (d["row"], {"detection": detection}))
+    m = s62.measured({3, 4}, np.random.default_rng(1), "detection")
+    assert not (seen[0]["is_sdc"] | seen[0]["lag_is_sdc"]).any() and not seen[0]["uid"].isin([3, 4]).any() and m.counts == {"detection": "detection"}
+    assert 0.05 < m.events["is_sdc"].mean() < 0.15 and 0.05 < m.events["lag_is_sdc"].mean() < 0.15 and "response" not in m.headways
+    assert len(m.headways) == (~m.events["is_sdc"]).sum()                              # the headways are those of the lane changes with human labels
+    plain = s62.measured(set())
+    assert plain.events[["is_sdc", "lag_is_sdc"]].equals(ev[["is_sdc", "lag_is_sdc"]]) and plain.alike is None and plain.counts is None
 
 
 def test_segments_of_the_logs_of_mini_are_told_apart(tmp_path):

@@ -108,11 +108,16 @@ def detected_like_the_others(ev: pd.DataFrame, detection: seen_twice.Detection) 
     return out, {"ego": int(ego.sum()), "others": int(others.sum()), "mean_change": round(float(change.mean()), 4), "others_drive_the_same_way": round(float(share[1::2].sum()), 3)}
 
 
-def responses(cluster: pd.Series, drop: set[int], scramble: np.random.Generator | None = None, road: pd.Series | None = None,
-              detection: seen_twice.Detection | None = None) -> tuple[dict, dict, dict | None]:
-    """The estimates of H2-H5 with the models of s50, s48.near_sdc, and H3 with the ego detected_like_the_others (None without `detection`); standard errors
-    clustered by `cluster` (uid -> drive), but for near_sdc also by `road` (uid -> stretch) where that is given. `scramble`: a dry run without the
-    reference vehicle's events; one event in ten gets its label at random."""
+class Measured(NamedTuple):
+    events: pd.DataFrame               # every lane change, with the measures of s44
+    headways: pd.DataFrame             # those of human cutters, with the headways of s48
+    alike: pd.Series | None            # f_min_after with the ego detected_like_the_others, None without `detection`
+    counts: dict | None                # the events behind it
+
+
+def measured(drop: set[int], scramble: np.random.Generator | None = None, detection: seen_twice.Detection | None = None) -> Measured:
+    """The lane changes behind H2-H5, without the segments of `drop`. `scramble`: a dry run without the reference vehicle's events; one event in ten gets its
+    label at random."""
     ev = s43.load()
     ev = ev[~ev["uid"].isin(drop)]
     if scramble is not None:
@@ -122,8 +127,16 @@ def responses(cluster: pd.Series, drop: set[int], scramble: np.random.Generator 
         label = scramble.choice(3, len(ev), p=[0.8, 0.1, 0.1])
         ev = ev.assign(is_sdc=label == 1, lag_is_sdc=label == 2)
     alike, counts = detected_like_the_others(ev, detection) if detection else (None, None)
+    hw = s48.measure(ev.loc[~ev["is_sdc"], [c for c in ev.columns if c not in ("a_before", "a_during", "response")]])
+    return Measured(ev, hw, alike, counts)
+
+
+def responses(cluster: pd.Series, drop: set[int], scramble: np.random.Generator | None = None, road: pd.Series | None = None,
+              detection: seen_twice.Detection | None = None) -> tuple[dict, dict, dict | None]:
+    """The estimates of H2-H5 with the models of s50, s48.near_sdc, and H3 with the ego detected_like_the_others (None without `detection`), from the
+    lane changes measured(); standard errors clustered by `cluster` (uid -> drive), but for near_sdc also by `road` (uid -> stretch) where that is given."""
+    ev, hw, alike, counts = measured(drop, scramble, detection)
     hc, hf = ev[~ev["is_sdc"]], ev[~ev["lag_is_sdc"]]
-    hw = s48.measure(hc[[c for c in hc.columns if c not in ("a_before", "a_during", "response")]])
 
     def on(d: pd.DataFrame, unit: pd.Series) -> pd.DataFrame:                           # the models cluster on uid
         return d.assign(uid=d["uid"].astype(np.int64).map(unit), follower_is_sdc=d["lag_is_sdc"], cutter_is_sdc=d["is_sdc"])
@@ -314,15 +327,22 @@ def segments(root: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
     return links[~out_of], links[out_of]
 
 
+def cars_seen_twice() -> seen_twice.Detection:
+    """What detection does to H3's measure, from the table of scripts/s58_nuplan_errors.py."""
+    return seen_twice.Detection(pq.read_table(SEEN_TWICE).to_pandas())
+
+
 def check(root: Path) -> int:
-    """The number of parts of the store under `root`, after reading them and adding them up like analyse(): it shows errors that only these tables can
-    cause. The labels are scrambled, the ego's rows dropped, and nothing is estimated but the weights of lost records."""
+    """The number of parts of the store under `root`, after measuring the lane changes behind H2-H5 and reading the parts and adding them up like analyse():
+    it shows errors that only these tables can cause. The labels are scrambled, the ego's rows and events dropped, and nothing is estimated but the
+    weights of lost records."""
     use, left_out = segments(root)
-    of, n, rng = use.set_index("uid"), 0, np.random.default_rng(0)
+    of, drop, n, rng = use.set_index("uid"), set(left_out["uid"].tolist()), 0, np.random.default_rng(0)
     with in_place_of_womd(root):
+        measured(drop, rng, cars_seen_twice())
         index = store.read_index("nuplan_seg")
         sums = Sums(lane_match.from_store(index), kerb.from_store(index, keeps_left(of["city"])))
-        for p in nh.read_parts(s46, set(left_out["uid"].tolist()), rng):
+        for p in nh.read_parts(s46, drop, rng):
             sums.add(p)
             n += 1
     beside.Comparison(sums.near, of["drive"])
@@ -339,8 +359,7 @@ def nuplan(root: Path, blind: bool) -> dict:
     met = None if blind else Met(joined(cluster, known["pairs_of_drives"]), set(known["uids"]))
     rng, road = np.random.default_rng(20261222), nh.stretches("nuplan_seg", root / "store")
     with in_place_of_womd(root):
-        detection, index = seen_twice.Detection(pq.read_table(SEEN_TWICE).to_pandas()), store.read_index("nuplan_seg")
-        resp = responses(cluster, drop, rng if blind else None, road, detection)
+        resp, index = responses(cluster, drop, rng if blind else None, road, cars_seen_twice()), store.read_index("nuplan_seg")
         res = analyse(nh.read_parts(s46, drop, rng if blind else None), resp, cluster, city, womd_reference(WOMD_DEV) if blind else womd_reference(WOMD, WOMD_ALSO),
                       Sums(lane_match.from_store(index), kerb.from_store(index, keeps_left(city))), met, road)
     data = {"segments": len(use), "logs": int(use["log"].nunique()), "drives": int(use["drive"].nunique()), "stretches_of_road": int(road.reindex(use["uid"]).nunique()),
