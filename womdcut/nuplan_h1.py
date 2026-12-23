@@ -133,17 +133,17 @@ def reading(tests: dict) -> dict:
 
 def scramble(rows: pd.DataFrame, rng: np.random.Generator, eligible: np.ndarray | None = None) -> pd.DataFrame:
     """A dry run that shows nothing about the reference vehicle: its rows are dropped, and in every segment one of the other
-    followers, drawn at random among those whose rows are all `eligible` (default: every one), takes its place in the column
-    `sdc`. The odds ratio of such rows is 1 up to chance."""
+    followers, drawn at random among those with an `eligible` row (default: all rows are), takes its place in the column `sdc`
+    with these rows; its other rows are dropped too. The odds ratio of such rows is 1 up to chance. It would not be, were the draw
+    among the followers eligible in all their rows: a cut-in ends the rows of its cutter, so that followers with a cut-in
+    have fewer rows and are more often among those."""
     ok = np.ones(len(rows), dtype=bool) if eligible is None else np.asarray(eligible, dtype=bool)
     human = ((rows["sdc"] == 0) & ~rows["cutter_is_sdc"].astype(bool)).to_numpy()
-    x = rows[human].assign(ok=ok[human])
-    ids = x.groupby(["uid", "follower_id"], sort=False)["ok"].all().reset_index()
-    ids, x = ids.loc[ids["ok"], ["uid", "follower_id"]], x.drop(columns="ok")
+    x, ok = rows[human], ok[human]
+    ids = x.loc[ok, ["uid", "follower_id"]].drop_duplicates()
     ids = ids.iloc[rng.permutation(len(ids))].drop_duplicates("uid")
-    chosen = pd.MultiIndex.from_frame(ids)
-    x["sdc"] = pd.MultiIndex.from_frame(x[["uid", "follower_id"]]).isin(chosen).astype(int)
-    return x
+    chosen = pd.MultiIndex.from_frame(x[["uid", "follower_id"]]).isin(pd.MultiIndex.from_frame(ids))
+    return x.assign(sdc=chosen.astype(int))[ok | ~chosen]
 
 
 def h1_rows(d: pd.DataFrame, drop: set[int]) -> pd.DataFrame:
@@ -171,8 +171,8 @@ def read_parts(s46: ModuleType, drop: set[int], blind: np.random.Generator | Non
 
 
 def relabelled(d: pd.DataFrame, x: pd.DataFrame, rng: np.random.Generator) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """The rows d and x (Part) with scrambled labels: in the place of the reference vehicle a follower that is beside it in all of its
-    rows (scramble)."""
+    """The rows d and x (Part) with scrambled labels: in the place of the reference vehicle another follower, with the rows in which
+    it is beside it (scramble)."""
     d = scramble(d, rng, x["group"].to_numpy() == 1)
     x = x.loc[d.index]
     group = np.where(d["sdc"] == 1, 0, x["group"])

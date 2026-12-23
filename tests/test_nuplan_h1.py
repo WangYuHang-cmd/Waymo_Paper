@@ -98,13 +98,31 @@ def test_scrambled_labels_show_nothing_about_the_ego():
     pd.testing.assert_frame_equal(x, y)                                                     # the ego's outcomes do not matter
 
 
-def test_the_stand_in_of_a_dry_run_is_eligible_in_all_its_rows():
+def test_the_stand_in_of_a_dry_run_has_only_its_eligible_rows():
     d, _ = rows(400, 2.0, 8)
-    ok = d["follower_id"].isin([2, 3]).to_numpy() | (d["follower_id"].eq(4) & (np.arange(len(d)) % 12 > 0)).to_numpy()
-    x = nh.scramble(d, np.random.default_rng(1), ok)
-    assert set(x.loc[x["sdc"] == 1, "follower_id"]) == {2, 3} and (x["follower_id"] != 0).all() and "ok" not in x
+    ok = pd.Series(d["follower_id"].isin([2, 3]).to_numpy() | (d["follower_id"].eq(4) & (np.arange(len(d)) % 12 > 0)).to_numpy(), index=d.index)
+    x = nh.scramble(d, np.random.default_rng(1), ok.to_numpy())
+    stand_in = x["sdc"] == 1
+    assert set(x.loc[stand_in, "follower_id"]) == {2, 3, 4} and ok[x.index[stand_in]].all() and (x["follower_id"] != 0).all()
+    chosen = pd.MultiIndex.from_frame(x.loc[stand_in, ["uid", "follower_id"]])
+    was = pd.MultiIndex.from_frame(d[["uid", "follower_id"]]).isin(chosen)
+    assert sorted(x.index) == sorted(d.index[(d["sdc"] == 0) & (~was | ok)])                 # all others keep all their rows
     none = nh.scramble(d, np.random.default_rng(1), np.zeros(len(d), dtype=bool))
-    assert len(none) == len(x) and not none["sdc"].any()
+    assert len(none) == (d["sdc"] == 0).sum() and not none["sdc"].any()
+
+
+def test_the_stand_in_of_a_dry_run_is_not_drawn_by_its_cut_ins():
+    """A cut-in ends the rows of its follower here, and only the first ten of up to twenty steps are eligible."""
+    rng, n = np.random.default_rng(5), 4000 * 3
+    end = np.minimum(rng.geometric(0.05, n), 20)                                            # number of rows of each follower
+    who = np.repeat(np.arange(n), end)
+    step = np.arange(len(who)) - np.repeat(np.cumsum(end) - end, end)
+    d = pd.DataFrame({"uid": who // 3, "follower_id": who % 3 + 1, "sdc": 0, "cutter_is_sdc": False,
+                      "y": ((step == end[who] - 1) & (end[who] < 20)).astype(int), "step": step})
+    x = nh.scramble(d, np.random.default_rng(6), (d["step"] < 10).to_numpy())
+    x = x[x["step"] < 10]
+    rate = x.groupby("sdc")["y"].mean()
+    assert x.groupby("sdc")["y"].sum().min() > 1500 and abs(math.log(rate[1] / rate[0])) < 0.1
 
 
 def test_a_dry_run_puts_a_follower_beside_the_reference_in_its_place():
