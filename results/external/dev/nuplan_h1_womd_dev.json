@@ -1169,6 +1169,462 @@
    0.6010107237547447,
    0.6010107237547451
   ],
+  "by_place all_rows completed sdc": [
+   0.023611474163941548,
+   0.023611474163941548
+  ],
+  "by_place all_rows completed in_the_sdcs_lane_within_15_m": [
+   0.3099159920250498,
+   0.3099159920250498
+  ],
+  "by_place all_rows completed behind_more_than_45_m": [
+   -0.3561825954995892,
+   -0.3561825954995892
+  ],
+  "by_place all_rows completed behind_30_45_m": [
+   -0.22043155616232116,
+   -0.22043155616232116
+  ],
+  "by_place all_rows completed behind_15_30_m": [
+   -0.4162421738943455,
+   -0.4162421738943455
+  ],
+  "by_place all_rows completed ahead_15_30_m": [
+   0.18522924919611422,
+   0.18522924919611422
+  ],
+  "by_place all_rows completed ahead_30_45_m": [
+   -0.20549804083042042,
+   -0.20549804083042042
+  ],
+  "by_place all_rows completed ahead_more_than_45_m": [
+   -1.318536500861464,
+   -1.318536500861464
+  ],
+  "by_place all_rows attempts sdc": [
+   0.3385024804118819,
+   0.3385024804118819
+  ],
+  "by_place all_rows attempts in_the_sdcs_lane_within_15_m": [
+   0.19949359007869502,
+   0.19949359007869502
+  ],
+  "by_place all_rows attempts behind_more_than_45_m": [
+   -0.4102208798219478,
+   -0.4102208798219478
+  ],
+  "by_place all_rows attempts behind_30_45_m": [
+   -0.27129750465250874,
+   -0.27129750465250874
+  ],
+  "by_place all_rows attempts behind_15_30_m": [
+   -0.32980487667633596,
+   -0.32980487667633596
+  ],
+  "by_place all_rows attempts ahead_15_30_m": [
+   0.262884732422043,
+   0.262884732422043
+  ],
+  "by_place all_rows attempts ahead_30_45_m": [
+   -0.059318585000734426,
+   -0.059318585000734426
+  ],
+  "by_place all_rows attempts ahead_more_than_45_m": [
+   -0.8616976246765917,
+   -0.8616976246765917
+  ],
+  "by_place outside_junctions completed sdc": [
+   0.27987755191325286,
+   0.27987755191325286
+  ],
+  "by_place outside_junctions completed in_the_sdcs_lane_within_15_m": [
+   -0.010985174826719322,
+   -0.010985174826719322
+  ],
+  "by_place outside_junctions completed behind_more_than_45_m": [
+   -0.3153061492734651,
+   -0.3153061492734651
+  ],
+  "by_place outside_junctions completed behind_30_45_m": [
+   -0.06042419867761672,
+   -0.06042419867761672
+  ],
+  "by_place outside_junctions completed behind_15_30_m": [
+   -0.4883470945091891,
+   -0.4883470945091891
+  ],
+  "by_place outside_junctions completed ahead_15_30_m": [
+   0.23258527672182427,
+   0.23258527672182427
+  ],
+  "by_place outside_junctions completed ahead_30_45_m": [
+   -0.28014265071144057,
+   -0.28014265071144057
+  ],
+  "by_place outside_junctions completed ahead_more_than_45_m": [
+   -1.133845317891027,
+   -1.133845317891027
+  ],
+  "by_place outside_junctions attempts sdc": [
+   0.32953259448209876,
+   0.32953259448209876
+  ],
+  "by_place outside_junctions attempts in_the_sdcs_lane_within_15_m": [
+   0.07304600743860296,
+   0.07304600743860296
+  ],
+  "by_place outside_junctions attempts behind_more_than_45_m": [
+   -0.48799838868643947,
+   -0.48799838868643947
+  ],
+  "by_place outside_junctions attempts behind_30_45_m": [
+   -0.3424179921904521,
+   -0.3424179921904521
+  ],
+  "by_place outside_junctions attempts behind_15_30_m": [
+   -0.49679979318315215,
+   -0.49679979318315215
+  ],
+  "by_place outside_junctions attempts ahead_15_30_m": [
+   0.2977544165455233,
+   0.2977544165455233
+  ],
+  "by_place outside_junctions attempts ahead_30_45_m": [
+   -0.1681516843966996,
+   -0.1681516843966996
+  ],
+  "by_place outside_junctions attempts ahead_more_than_45_m": [
+   -1.2097853041940976,
+   -1.2097853041940976
+  ],
+  "together ahead map completed lane": [
+   0.08282083012013455,
+   0.08282083012013455
+  ],
+  "together ahead map completed beyond_the_lane": [
+   0.21092479098859168,
+   0.21092479098859168
+  ],
+  "together ahead map completed sdc_vs_beside": [
+   0.29374562110872626,
+   0.29374562110872626
+  ],
+  "together ahead map completed_unweighted lane": [
+   0.14168277459171738,
+   0.14168277459171738
+  ],
+  "together ahead map completed_unweighted beyond_the_lane": [
+   0.24616765639834975,
+   0.24616765639834975
+  ],
+  "together ahead map completed_unweighted sdc_vs_beside": [
+   0.3878504309900671,
+   0.3878504309900671
+  ],
+  "together ahead map attempts lane": [
+   0.24110933580027083,
+   0.24110933580027083
+  ],
+  "together ahead map attempts beyond_the_lane": [
+   0.26006734364194833,
+   0.26006734364194833
+  ],
+  "together ahead map attempts sdc_vs_beside": [
+   0.5011766794422192,
+   0.5011766794422192
+  ],
+  "together ahead place completed lane": [
+   -0.006175685700875206,
+   -0.006175685700875206
+  ],
+  "together ahead place completed beyond_the_lane": [
+   0.3136085066299004,
+   0.3136085066299004
+  ],
+  "together ahead place completed sdc_vs_beside": [
+   0.3074328209290252,
+   0.3074328209290252
+  ],
+  "together ahead place completed_unweighted lane": [
+   0.08641226868418664,
+   0.08641226868418664
+  ],
+  "together ahead place completed_unweighted beyond_the_lane": [
+   0.31258861224292334,
+   0.31258861224292334
+  ],
+  "together ahead place completed_unweighted sdc_vs_beside": [
+   0.39900088092710995,
+   0.39900088092710995
+  ],
+  "together ahead place attempts lane": [
+   0.2505867598370231,
+   0.2505867598370231
+  ],
+  "together ahead place attempts beyond_the_lane": [
+   0.2570344325066224,
+   0.2570344325066224
+  ],
+  "together ahead place attempts sdc_vs_beside": [
+   0.5076211923436456,
+   0.5076211923436456
+  ],
+  "together ahead_and_behind map completed lane": [
+   0.18736476759082638,
+   0.18736476759082638
+  ],
+  "together ahead_and_behind map completed beyond_the_lane": [
+   0.08668764507497498,
+   0.08668764507497498
+  ],
+  "together ahead_and_behind map completed sdc_vs_beside": [
+   0.2740524126658014,
+   0.2740524126658014
+  ],
+  "together ahead_and_behind map completed_unweighted lane": [
+   0.25663715848514607,
+   0.25663715848514607
+  ],
+  "together ahead_and_behind map completed_unweighted beyond_the_lane": [
+   0.10994966950008259,
+   0.10994966950008259
+  ],
+  "together ahead_and_behind map completed_unweighted sdc_vs_beside": [
+   0.3665868279852287,
+   0.3665868279852287
+  ],
+  "together ahead_and_behind map attempts lane": [
+   0.33692196091726656,
+   0.33692196091726656
+  ],
+  "together ahead_and_behind map attempts beyond_the_lane": [
+   0.05936782683268817,
+   0.05936782683268817
+  ],
+  "together ahead_and_behind map attempts sdc_vs_beside": [
+   0.3962897877499547,
+   0.3962897877499547
+  ],
+  "together ahead_and_behind place completed lane": [
+   0.10242637874349458,
+   0.10242637874349458
+  ],
+  "together ahead_and_behind place completed beyond_the_lane": [
+   0.17104701602506678,
+   0.17104701602506678
+  ],
+  "together ahead_and_behind place completed sdc_vs_beside": [
+   0.27347339476856136,
+   0.27347339476856136
+  ],
+  "together ahead_and_behind place completed_unweighted lane": [
+   0.18518439169951725,
+   0.18518439169951725
+  ],
+  "together ahead_and_behind place completed_unweighted beyond_the_lane": [
+   0.1808401275285734,
+   0.1808401275285734
+  ],
+  "together ahead_and_behind place completed_unweighted sdc_vs_beside": [
+   0.36602451922809065,
+   0.36602451922809065
+  ],
+  "together ahead_and_behind place attempts lane": [
+   0.23241120513909774,
+   0.23241120513909774
+  ],
+  "together ahead_and_behind place attempts beyond_the_lane": [
+   0.16087248672691273,
+   0.16087248672691273
+  ],
+  "together ahead_and_behind place attempts sdc_vs_beside": [
+   0.3932836918660105,
+   0.3932836918660105
+  ],
+  "lane ahead_15_40_m map sdc_vs_neighbour completed": [
+   -0.09327625196008939,
+   -0.09327625196008939
+  ],
+  "lane ahead_15_40_m map sdc_vs_neighbour completed_unweighted": [
+   -0.017452636980925185,
+   -0.017452636980925185
+  ],
+  "lane ahead_15_40_m map sdc_vs_neighbour attempts": [
+   0.35957749482247436,
+   0.35957749482247436
+  ],
+  "lane ahead_15_40_m map sdc_vs_others completed": [
+   -0.15988581549657224,
+   -0.15988581549657224
+  ],
+  "lane ahead_15_40_m map sdc_vs_others completed_unweighted": [
+   -0.0809584742090226,
+   -0.0809584742090226
+  ],
+  "lane ahead_15_40_m map sdc_vs_others attempts": [
+   0.17353456904818934,
+   0.17353456904818934
+  ],
+  "lane ahead_15_40_m place sdc_vs_neighbour completed": [
+   -0.2916878876099441,
+   -0.2916878876099441
+  ],
+  "lane ahead_15_40_m place sdc_vs_neighbour completed_unweighted": [
+   -0.188797088520836,
+   -0.188797088520836
+  ],
+  "lane ahead_15_40_m place sdc_vs_neighbour attempts": [
+   0.20793712271403392,
+   0.20793712271403392
+  ],
+  "lane ahead_15_40_m place sdc_vs_others completed": [
+   -0.22788257324331532,
+   -0.22788257324331532
+  ],
+  "lane ahead_15_40_m place sdc_vs_others completed_unweighted": [
+   -0.1159217278757719,
+   -0.1159217278757719
+  ],
+  "lane ahead_15_40_m place sdc_vs_others attempts": [
+   0.17070030462773594,
+   0.17070030462773594
+  ],
+  "lane ahead_15_60_m map sdc_vs_neighbour completed": [
+   -0.10542678079167003,
+   -0.10542678079167003
+  ],
+  "lane ahead_15_60_m map sdc_vs_neighbour completed_unweighted": [
+   -0.03491828394340609,
+   -0.03491828394340609
+  ],
+  "lane ahead_15_60_m map sdc_vs_neighbour attempts": [
+   0.4190834671477329,
+   0.4190834671477329
+  ],
+  "lane ahead_15_60_m map sdc_vs_others completed": [
+   -0.11165540639091602,
+   -0.11165540639091602
+  ],
+  "lane ahead_15_60_m map sdc_vs_others completed_unweighted": [
+   -0.03844977797496837,
+   -0.03844977797496837
+  ],
+  "lane ahead_15_60_m map sdc_vs_others attempts": [
+   0.19228149532766028,
+   0.19228149532766028
+  ],
+  "lane ahead_15_60_m place sdc_vs_neighbour completed": [
+   -0.2746500509011966,
+   -0.2746500509011966
+  ],
+  "lane ahead_15_60_m place sdc_vs_neighbour completed_unweighted": [
+   -0.17267722659271112,
+   -0.17267722659271112
+  ],
+  "lane ahead_15_60_m place sdc_vs_neighbour attempts": [
+   0.22232137268685648,
+   0.22232137268685648
+  ],
+  "lane ahead_15_60_m place sdc_vs_others completed": [
+   -0.14309575860132678,
+   -0.14309575860132678
+  ],
+  "lane ahead_15_60_m place sdc_vs_others completed_unweighted": [
+   -0.031720034778770556,
+   -0.031720034778770556
+  ],
+  "lane ahead_15_60_m place sdc_vs_others attempts": [
+   0.14991936407795006,
+   0.14991936407795006
+  ],
+  "lane behind_15_45_m map sdc_vs_neighbour completed": [
+   0.07157353040563903,
+   0.07157353040563903
+  ],
+  "lane behind_15_45_m map sdc_vs_neighbour completed_unweighted": [
+   0.10249175265472098,
+   0.10249175265472098
+  ],
+  "lane behind_15_45_m map sdc_vs_neighbour attempts": [
+   0.197320137687636,
+   0.197320137687636
+  ],
+  "lane behind_15_45_m map sdc_vs_others completed": [
+   0.08777456112243501,
+   0.08777456112243501
+  ],
+  "lane behind_15_45_m map sdc_vs_others completed_unweighted": [
+   0.12125162347832233,
+   0.12125162347832233
+  ],
+  "lane behind_15_45_m map sdc_vs_others attempts": [
+   0.16678558429469303,
+   0.16678558429469303
+  ],
+  "lane behind_15_45_m place sdc_vs_neighbour completed": [
+   -0.12109872951517797,
+   -0.12109872951517797
+  ],
+  "lane behind_15_45_m place sdc_vs_neighbour completed_unweighted": [
+   -0.07785911243544276,
+   -0.07785911243544276
+  ],
+  "lane behind_15_45_m place sdc_vs_neighbour attempts": [
+   0.006763593539606571,
+   0.006763593539606571
+  ],
+  "lane behind_15_45_m place sdc_vs_others completed": [
+   0.035252727273128094,
+   0.035252727273128094
+  ],
+  "lane behind_15_45_m place sdc_vs_others completed_unweighted": [
+   0.08068345071899607,
+   0.08068345071899607
+  ],
+  "lane behind_15_45_m place sdc_vs_others attempts": [
+   -0.16350290713542348,
+   -0.16350290713542348
+  ],
+  "completed beside": [
+   0.24864840829607074,
+   0.24864840829607074
+  ],
+  "completed beside, lanes": [
+   0.25800812651534494,
+   0.25800812651534494
+  ],
+  "completed along_the_road": [
+   0.2798775539267038,
+   0.2798775539267038
+  ],
+  "completed along_the_road, lanes": [
+   0.2924703643502918,
+   0.2924703643502918
+  ],
+  "completed along_the_road, lanes by place": [
+   0.2633924152922453,
+   0.2633924152922453
+  ],
+  "attempts beside": [
+   0.33925968779168303,
+   0.33925968779168303
+  ],
+  "attempts beside, lanes": [
+   0.39106578246052354,
+   0.39106578246052354
+  ],
+  "attempts along_the_road": [
+   0.3295325943992526,
+   0.3295325943992526
+  ],
+  "attempts along_the_road, lanes": [
+   0.3673243666640506,
+   0.3673243666640506
+  ],
+  "attempts along_the_road, lanes by place": [
+   0.3721717768921101,
+   0.3721717768921101
+  ],
   "all H2": [
    -0.08975477548918294,
    -0.08975477548918294
@@ -1234,13 +1690,311 @@
    0.15374285304123103
   ]
  },
- "family": {
-  "estimate": "outside_junctions / beside_sdc / completed / conditional_logit",
-  "tests": {
-   "N1": {
-    "what": "odds ratio of nuPlan against 1",
-    "log_odds_ratio": 0.24864840742200214,
-    "se": 0.30674048927883624,
+ "first_question": {
+  "estimate": "along_the_road, lanes by place",
+  "N1": {
+   "what": "odds ratio of nuPlan against 1",
+   "log_odds_ratio": 0.2633924152922453,
+   "se": 0.21513438800040344,
+   "odds_ratio": 1.3013,
+   "ci95": [
+    0.8536,
+    1.9839
+   ],
+   "events_in_those_strata": {
+    "sdc": 71,
+    "human_beside_sdc": 69,
+    "human_elsewhere": 293
+   },
+   "units_with_one": 368,
+   "lanes_to_the_kerb": {
+    "beside": {
+     "none": {
+      "log_odds_ratio": 0.3635916430083764,
+      "se": 0.3165801162255144,
+      "odds_ratio": 1.4385,
+      "ci95": [
+       0.7734,
+       2.6754
+      ]
+     },
+     "one": {
+      "log_odds_ratio": 0.050266093921655874,
+      "se": 0.25654483810685264,
+      "odds_ratio": 1.0516,
+      "ci95": [
+       0.636,
+       1.7386
+      ]
+     },
+     "three_or_more": {
+      "log_odds_ratio": -0.25887547663638955,
+      "se": 0.3382726546076849,
+      "odds_ratio": 0.7719,
+      "ci95": [
+       0.3978,
+       1.498
+      ]
+     }
+    },
+    "elsewhere": {
+     "none": {
+      "log_odds_ratio": 0.31206631342192404,
+      "se": 0.20171985490468977,
+      "odds_ratio": 1.3662,
+      "ci95": [
+       0.9201,
+       2.0288
+      ]
+     },
+     "one": {
+      "log_odds_ratio": 0.11543783768905425,
+      "se": 0.17423402082756728,
+      "odds_ratio": 1.1224,
+      "ci95": [
+       0.7977,
+       1.5792
+      ]
+     },
+     "three_or_more": {
+      "log_odds_ratio": 0.20263757048523626,
+      "se": 0.2439873315585559,
+      "odds_ratio": 1.2246,
+      "ci95": [
+       0.7591,
+       1.9756
+      ]
+     }
+    }
+   },
+   "ci90": [
+    0.9135,
+    1.8539
+   ],
+   "p": 0.2208331452347343,
+   "bounds": [
+    0.8,
+    1.25
+   ],
+   "inside": false,
+   "decision": "inconclusive"
+  },
+  "over_womd": {
+   "log_ratio": -0.01648513662100759,
+   "se": 0.29989121230145077,
+   "ratio": 0.9836,
+   "ci95": [
+    0.5465,
+    1.7706
+   ],
+   "ci90": [
+    0.6006,
+    1.611
+   ],
+   "p": 0.9561620542043262,
+   "womd": {
+    "log_odds_ratio": 0.27987755191325286,
+    "se": 0.2089304532980429,
+    "odds_ratio": 1.323,
+    "ci95": [
+     0.8784,
+     1.9925
+    ]
+   }
+  },
+  "over_both_womd_samples": null,
+  "reading": {
+   "row": "undecided",
+   "text": "undecided. The 95% interval holds both no excess and one as large as the estimate from WOMD"
+  }
+ },
+ "second_question": {
+  "H2": {
+   "estimate": -0.08975477548918294,
+   "se": 0.07323659987922357,
+   "ci90": [
+    -0.2102,
+    0.0307
+   ],
+   "p_holm": 0.440739617575443,
+   "decision": "inconclusive",
+   "row": "undecided",
+   "text": "undecided; no statement",
+   "minus_womd": {
+    "estimate": 0.0,
+    "se": 0.10341656401076159,
+    "ci95": [
+     -0.2027,
+     0.2027
+    ],
+    "p_uncorrected": 1.0
+   }
+  },
+  "H3": {
+   "estimate": -0.1764305424241369,
+   "se": 0.07550707836416845,
+   "ci90": [
+    -0.3006,
+    -0.0522
+   ],
+   "p_holm": 0.05837852349025721,
+   "decision": "inconclusive",
+   "row": "undecided",
+   "text": "undecided; no statement",
+   "minus_womd": {
+    "estimate": 0.0,
+    "se": 0.10673042882936898,
+    "ci95": [
+     -0.2092,
+     0.2092
+    ],
+    "p_uncorrected": 1.0
+   }
+  },
+  "H4": {
+   "estimate": 0.09342009852131632,
+   "se": 0.13225979916180655,
+   "ci90": [
+    -0.1241,
+    0.311
+   ],
+   "p_holm": 0.47997807781458424,
+   "decision": "inconclusive",
+   "row": "undecided",
+   "text": "undecided; no statement",
+   "minus_womd": {
+    "estimate": 0.0,
+    "se": 0.18704360173136853,
+    "ci95": [
+     -0.3666,
+     0.3666
+    ],
+    "p_uncorrected": 1.0
+   }
+  }
+ },
+ "attempts_by_the_same_rule": {
+  "N1": {
+   "what": "odds ratio of nuPlan against 1",
+   "log_odds_ratio": 0.3721717768921101,
+   "se": 0.15238360024948622,
+   "odds_ratio": 1.4509,
+   "ci95": [
+    1.0763,
+    1.9559
+   ],
+   "events_in_those_strata": {
+    "sdc": 129,
+    "human_beside_sdc": 156,
+    "human_elsewhere": 518
+   },
+   "units_with_one": 651,
+   "lanes_to_the_kerb": {
+    "beside": {
+     "none": {
+      "log_odds_ratio": 0.3247585814933786,
+      "se": 0.23845549302938204,
+      "odds_ratio": 1.3837,
+      "ci95": [
+       0.8671,
+       2.2081
+      ]
+     },
+     "one": {
+      "log_odds_ratio": 0.3229214390122349,
+      "se": 0.19398782469146902,
+      "odds_ratio": 1.3812,
+      "ci95": [
+       0.9443,
+       2.0201
+      ]
+     },
+     "three_or_more": {
+      "log_odds_ratio": 0.7375676092967833,
+      "se": 0.2369041743628472,
+      "odds_ratio": 2.0908,
+      "ci95": [
+       1.3142,
+       3.3264
+      ]
+     }
+    },
+    "elsewhere": {
+     "none": {
+      "log_odds_ratio": 0.12193218803955146,
+      "se": 0.1619106515260256,
+      "odds_ratio": 1.1297,
+      "ci95": [
+       0.8225,
+       1.5516
+      ]
+     },
+     "one": {
+      "log_odds_ratio": 0.06057963322386271,
+      "se": 0.12863113605128848,
+      "odds_ratio": 1.0625,
+      "ci95": [
+       0.8257,
+       1.3671
+      ]
+     },
+     "three_or_more": {
+      "log_odds_ratio": 0.73669732323871,
+      "se": 0.1832598262493834,
+      "odds_ratio": 2.089,
+      "ci95": [
+       1.4586,
+       2.9918
+      ]
+     }
+    }
+   },
+   "ci90": [
+    1.1292,
+    1.8642
+   ],
+   "p": 0.014592604713182685,
+   "bounds": [
+    0.8,
+    1.25
+   ],
+   "inside": false,
+   "decision": "difference"
+  },
+  "over_womd": {
+   "log_ratio": 0.042639182410011356,
+   "se": 0.21353330185616384,
+   "ratio": 1.0436,
+   "ci95": [
+    0.6867,
+    1.5859
+   ],
+   "ci90": [
+    0.7345,
+    1.4828
+   ],
+   "p": 0.8417277331765648,
+   "womd": {
+    "log_odds_ratio": 0.32953259448209876,
+    "se": 0.1495851241821872,
+    "odds_ratio": 1.3903,
+    "ci95": [
+     1.037,
+     1.864
+    ]
+   }
+  },
+  "over_both_womd_samples": null,
+  "reading": {
+   "row": "also_by_hand",
+   "text": "an excess also appears ahead of a sensor vehicle that a professional drives by hand, beyond what the place of its lane on the road explains, so it needs neither the Waymo vehicle nor an automated driver. The look, what is left of the viewpoint, the way professionals drive or the labels can produce it. The excess on WOMD no longer counts as evidence about the Waymo vehicle in particular, in the abstract too"
+  }
+ },
+ "estimators": {
+  "completed": {
+   "beside": {
+    "log_odds_ratio": 0.24864840829607074,
+    "se": 0.3067404891667824,
     "odds_ratio": 1.2823,
     "ci95": [
      0.7029,
@@ -1248,50 +2002,3702 @@
     ],
     "events_in_those_strata": {
      "sdc": 25,
-     "hdv": 33
+     "human_beside_sdc": 33,
+     "human_elsewhere": 0
     },
-    "ci90": [
-     0.7742,
-     2.1239
-    ],
-    "p": 0.417586864272414,
-    "bounds": [
-     0.8,
-     1.25
-    ],
-    "inside": false,
-    "p_holm": 0.835173728544828,
-    "decision": "inconclusive"
-   },
-   "N2": {
-    "what": "odds ratio of nuPlan over that of WOMD's confirmation part",
-    "log_ratio": 0.0,
-    "se": 0.43379656006708917,
-    "ratio": 1.0,
-    "ci95": [
-     0.4273,
-     2.3402
-    ],
-    "ci90": [
-     0.4899,
-     2.0413
-    ],
-    "p": 1.0,
-    "womd": {
-     "log_odds_ratio": 0.24864840742200214,
-     "se": 0.30674048927883624,
-     "odds_ratio": 1.2823,
+    "units_with_one": 57,
+    "over_womd": {
+     "log_ratio": 8.740685952801641e-10,
+     "se": 0.43379655998785516,
+     "ratio": 1.0,
      "ci95": [
-      0.7029,
-      2.3393
-     ]
-    },
-    "p_holm": 1.0,
-    "decision": "no difference shown"
+      0.4273,
+      2.3402
+     ],
+     "ci90": [
+      0.4899,
+      2.0413
+     ],
+     "p": 0.9999999983923205
+    }
    },
-   "reading": {
-    "row": "undecided",
-    "text": "N1 inconclusive: these data do not tell"
+   "beside, lanes": {
+    "log_odds_ratio": 0.25800812651534494,
+    "se": 0.30305230332285876,
+    "odds_ratio": 1.2943,
+    "ci95": [
+     0.7146,
+     2.3443
+    ],
+    "events_in_those_strata": {
+     "sdc": 27,
+     "human_beside_sdc": 48,
+     "human_elsewhere": 0
+    },
+    "units_with_one": 73,
+    "lanes_to_the_kerb": {
+     "none": {
+      "log_odds_ratio": -0.3608264134931257,
+      "se": 0.3900584567302589,
+      "odds_ratio": 0.6971,
+      "ci95": [
+       0.3245,
+       1.4973
+      ]
+     },
+     "one": {
+      "log_odds_ratio": -0.3108188195410426,
+      "se": 0.36842741121460004,
+      "odds_ratio": 0.7328,
+      "ci95": [
+       0.356,
+       1.5088
+      ]
+     },
+     "three_or_more": {
+      "log_odds_ratio": -0.05249923434085286,
+      "se": 0.417666497257223,
+      "odds_ratio": 0.9489,
+      "ci95": [
+       0.4185,
+       2.1514
+      ]
+     }
+    },
+    "over_womd": {
+     "log_ratio": 0.0,
+     "se": 0.4285806774675918,
+     "ratio": 1.0,
+     "ci95": [
+      0.4317,
+      2.3164
+     ],
+     "ci90": [
+      0.4941,
+      2.0239
+     ],
+     "p": 1.0
+    }
+   },
+   "along_the_road": {
+    "log_odds_ratio": 0.2798775539267038,
+    "se": 0.20861225131186517,
+    "odds_ratio": 1.323,
+    "ci95": [
+     0.879,
+     1.9912
+    ],
+    "events_in_those_strata": {
+     "sdc": 70,
+     "human_beside_sdc": 66,
+     "human_elsewhere": 279
+    },
+    "units_with_one": 352,
+    "over_womd": {
+     "log_ratio": 2.0134509615132856e-09,
+     "se": 0.2952473635999659,
+     "ratio": 1.0,
+     "ci95": [
+      0.5606,
+      1.7837
+     ],
+     "ci90": [
+      0.6153,
+      1.6253
+     ],
+     "p": 0.999999994558795
+    }
+   },
+   "along_the_road, lanes": {
+    "log_odds_ratio": 0.2924703643502918,
+    "se": 0.20992484621541568,
+    "odds_ratio": 1.3397,
+    "ci95": [
+     0.8878,
+     2.0217
+    ],
+    "events_in_those_strata": {
+     "sdc": 71,
+     "human_beside_sdc": 69,
+     "human_elsewhere": 293
+    },
+    "units_with_one": 368,
+    "lanes_to_the_kerb": {
+     "none": {
+      "log_odds_ratio": 0.32339777851361573,
+      "se": 0.1763264457758363,
+      "odds_ratio": 1.3818,
+      "ci95": [
+       0.978,
+       1.9523
+      ]
+     },
+     "one": {
+      "log_odds_ratio": 0.096784780173013,
+      "se": 0.1431999575062123,
+      "odds_ratio": 1.1016,
+      "ci95": [
+       0.832,
+       1.4586
+      ]
+     },
+     "three_or_more": {
+      "log_odds_ratio": 0.042311445689562875,
+      "se": 0.20148466121729722,
+      "odds_ratio": 1.0432,
+      "ci95": [
+       0.7029,
+       1.5484
+      ]
+     }
+    },
+    "over_womd": {
+     "log_ratio": 0.0,
+     "se": 0.29698260114766895,
+     "ratio": 1.0,
+     "ci95": [
+      0.5587,
+      1.7898
+     ],
+     "ci90": [
+      0.6135,
+      1.6299
+     ],
+     "p": 1.0
+    }
+   },
+   "along_the_road, lanes by place": {
+    "log_odds_ratio": 0.2633924152922453,
+    "se": 0.21513438800040344,
+    "odds_ratio": 1.3013,
+    "ci95": [
+     0.8536,
+     1.9839
+    ],
+    "events_in_those_strata": {
+     "sdc": 71,
+     "human_beside_sdc": 69,
+     "human_elsewhere": 293
+    },
+    "units_with_one": 368,
+    "lanes_to_the_kerb": {
+     "beside": {
+      "none": {
+       "log_odds_ratio": 0.3635916430083764,
+       "se": 0.3165801162255144,
+       "odds_ratio": 1.4385,
+       "ci95": [
+        0.7734,
+        2.6754
+       ]
+      },
+      "one": {
+       "log_odds_ratio": 0.050266093921655874,
+       "se": 0.25654483810685264,
+       "odds_ratio": 1.0516,
+       "ci95": [
+        0.636,
+        1.7386
+       ]
+      },
+      "three_or_more": {
+       "log_odds_ratio": -0.25887547663638955,
+       "se": 0.3382726546076849,
+       "odds_ratio": 0.7719,
+       "ci95": [
+        0.3978,
+        1.498
+       ]
+      }
+     },
+     "elsewhere": {
+      "none": {
+       "log_odds_ratio": 0.31206631342192404,
+       "se": 0.20171985490468977,
+       "odds_ratio": 1.3662,
+       "ci95": [
+        0.9201,
+        2.0288
+       ]
+      },
+      "one": {
+       "log_odds_ratio": 0.11543783768905425,
+       "se": 0.17423402082756728,
+       "odds_ratio": 1.1224,
+       "ci95": [
+        0.7977,
+        1.5792
+       ]
+      },
+      "three_or_more": {
+       "log_odds_ratio": 0.20263757048523626,
+       "se": 0.2439873315585559,
+       "odds_ratio": 1.2246,
+       "ci95": [
+        0.7591,
+        1.9756
+       ]
+      }
+     }
+    },
+    "over_womd": {
+     "log_ratio": 0.0,
+     "se": 0.3044346386052552,
+     "ratio": 1.0,
+     "ci95": [
+      0.5506,
+      1.8161
+     ],
+     "ci90": [
+      0.606,
+      1.65
+     ],
+     "p": 1.0
+    }
+   }
+  },
+  "attempts": {
+   "beside": {
+    "log_odds_ratio": 0.33925968779168303,
+    "se": 0.2194736983388311,
+    "odds_ratio": 1.4039,
+    "ci95": [
+     0.9131,
+     2.1585
+    ],
+    "events_in_those_strata": {
+     "sdc": 49,
+     "human_beside_sdc": 61,
+     "human_elsewhere": 0
+    },
+    "units_with_one": 108,
+    "over_womd": {
+     "log_ratio": -2.2183688219712394e-10,
+     "se": 0.3103826807735681,
+     "ratio": 1.0,
+     "ci95": [
+      0.5442,
+      1.8374
+     ],
+     "ci90": [
+      0.6001,
+      1.6663
+     ],
+     "p": 0.9999999994297355
+    }
+   },
+   "beside, lanes": {
+    "log_odds_ratio": 0.39106578246052354,
+    "se": 0.2284753238784876,
+    "odds_ratio": 1.4786,
+    "ci95": [
+     0.9448,
+     2.3138
+    ],
+    "events_in_those_strata": {
+     "sdc": 52,
+     "human_beside_sdc": 97,
+     "human_elsewhere": 0
+    },
+    "units_with_one": 143,
+    "lanes_to_the_kerb": {
+     "none": {
+      "log_odds_ratio": -0.11387487245618333,
+      "se": 0.3126131900863348,
+      "odds_ratio": 0.8924,
+      "ci95": [
+       0.4836,
+       1.6468
+      ]
+     },
+     "one": {
+      "log_odds_ratio": 0.28114162968285233,
+      "se": 0.29207158894495766,
+      "odds_ratio": 1.3246,
+      "ci95": [
+       0.7473,
+       2.3481
+      ]
+     },
+     "three_or_more": {
+      "log_odds_ratio": 0.8848528090253057,
+      "se": 0.33259237618427556,
+      "odds_ratio": 2.4226,
+      "ci95": [
+       1.2623,
+       4.6494
+      ]
+     }
+    },
+    "over_womd": {
+     "log_ratio": 0.0,
+     "se": 0.32240050026237815,
+     "ratio": 1.0,
+     "ci95": [
+      0.5316,
+      1.8812
+     ],
+     "ci90": [
+      0.5884,
+      1.6995
+     ],
+     "p": 1.0
+    }
+   },
+   "along_the_road": {
+    "log_odds_ratio": 0.3295325943992526,
+    "se": 0.1495963064760394,
+    "odds_ratio": 1.3903,
+    "ci95": [
+     1.037,
+     1.864
+    ],
+    "events_in_those_strata": {
+     "sdc": 128,
+     "human_beside_sdc": 150,
+     "human_elsewhere": 492
+    },
+    "units_with_one": 621,
+    "over_womd": {
+     "log_ratio": -8.284617436515873e-11,
+     "se": 0.21155321857129347,
+     "ratio": 1.0,
+     "ci95": [
+      0.6606,
+      1.5138
+     ],
+     "ci90": [
+      0.7061,
+      1.4162
+     ],
+     "p": 0.9999999996875412
+    }
+   },
+   "along_the_road, lanes": {
+    "log_odds_ratio": 0.3673243666640506,
+    "se": 0.1498295230642593,
+    "odds_ratio": 1.4439,
+    "ci95": [
+     1.0764,
+     1.9367
+    ],
+    "events_in_those_strata": {
+     "sdc": 129,
+     "human_beside_sdc": 156,
+     "human_elsewhere": 518
+    },
+    "units_with_one": 651,
+    "lanes_to_the_kerb": {
+     "none": {
+      "log_odds_ratio": 0.1887201470307229,
+      "se": 0.13985786665300662,
+      "odds_ratio": 1.2077,
+      "ci95": [
+       0.9181,
+       1.5886
+      ]
+     },
+     "one": {
+      "log_odds_ratio": 0.14422531476092482,
+      "se": 0.1083382947524417,
+      "odds_ratio": 1.1551,
+      "ci95": [
+       0.9342,
+       1.4284
+      ]
+     },
+     "three_or_more": {
+      "log_odds_ratio": 0.7295434053533411,
+      "se": 0.15133500210099393,
+      "odds_ratio": 2.0741,
+      "ci95": [
+       1.5418,
+       2.7903
+      ]
+     }
+    },
+    "over_womd": {
+     "log_ratio": 0.0,
+     "se": 0.21178790621373475,
+     "ratio": 1.0,
+     "ci95": [
+      0.6603,
+      1.5145
+     ],
+     "ci90": [
+      0.7058,
+      1.4168
+     ],
+     "p": 1.0
+    }
+   },
+   "along_the_road, lanes by place": {
+    "log_odds_ratio": 0.3721717768921101,
+    "se": 0.15238360024948622,
+    "odds_ratio": 1.4509,
+    "ci95": [
+     1.0763,
+     1.9559
+    ],
+    "events_in_those_strata": {
+     "sdc": 129,
+     "human_beside_sdc": 156,
+     "human_elsewhere": 518
+    },
+    "units_with_one": 651,
+    "lanes_to_the_kerb": {
+     "beside": {
+      "none": {
+       "log_odds_ratio": 0.3247585814933786,
+       "se": 0.23845549302938204,
+       "odds_ratio": 1.3837,
+       "ci95": [
+        0.8671,
+        2.2081
+       ]
+      },
+      "one": {
+       "log_odds_ratio": 0.3229214390122349,
+       "se": 0.19398782469146902,
+       "odds_ratio": 1.3812,
+       "ci95": [
+        0.9443,
+        2.0201
+       ]
+      },
+      "three_or_more": {
+       "log_odds_ratio": 0.7375676092967833,
+       "se": 0.2369041743628472,
+       "odds_ratio": 2.0908,
+       "ci95": [
+        1.3142,
+        3.3264
+       ]
+      }
+     },
+     "elsewhere": {
+      "none": {
+       "log_odds_ratio": 0.12193218803955146,
+       "se": 0.1619106515260256,
+       "odds_ratio": 1.1297,
+       "ci95": [
+        0.8225,
+        1.5516
+       ]
+      },
+      "one": {
+       "log_odds_ratio": 0.06057963322386271,
+       "se": 0.12863113605128848,
+       "odds_ratio": 1.0625,
+       "ci95": [
+        0.8257,
+        1.3671
+       ]
+      },
+      "three_or_more": {
+       "log_odds_ratio": 0.73669732323871,
+       "se": 0.1832598262493834,
+       "odds_ratio": 2.089,
+       "ci95": [
+        1.4586,
+        2.9918
+       ]
+      }
+     }
+    },
+    "over_womd": {
+     "log_ratio": 0.0,
+     "se": 0.21524204341000844,
+     "ratio": 1.0,
+     "ci95": [
+      0.6558,
+      1.5248
+     ],
+     "ci90": [
+      0.7018,
+      1.4249
+     ],
+     "p": 1.0
+    }
+   }
+  }
+ },
+ "taken_apart": {
+  "units_with_a_cut_in": 368,
+  "by_band": {
+   "cutter_speed": {
+    "below_8_m_s": {
+     "log_odds_ratio": -0.16326494396109176,
+     "se": 0.3930655095764995,
+     "odds_ratio": 0.8494,
+     "ci95": [
+      0.3931,
+      1.8352
+     ],
+     "events_in_those_strata": {
+      "sdc": 14,
+      "human_beside_sdc": 20,
+      "human_elsewhere": 92
+     },
+     "units_with_one": 109,
+     "few": true
+    },
+    "8_to_15_m_s": {
+     "log_odds_ratio": 0.5485546468870375,
+     "se": 0.280486542715519,
+     "odds_ratio": 1.7307,
+     "ci95": [
+      0.9988,
+      2.9991
+     ],
+     "events_in_those_strata": {
+      "sdc": 32,
+      "human_beside_sdc": 33,
+      "human_elsewhere": 120
+     },
+     "units_with_one": 168
+    },
+    "above_15_m_s": {
+     "log_odds_ratio": 0.23002599326656678,
+     "se": 0.3237198638083224,
+     "odds_ratio": 1.2586,
+     "ci95": [
+      0.6673,
+      2.3739
+     ],
+     "events_in_those_strata": {
+      "sdc": 25,
+      "human_beside_sdc": 16,
+      "human_elsewhere": 81
+     },
+     "units_with_one": 114
+    }
+   },
+   "lag_gap": {
+    "below_5_m": {
+     "log_odds_ratio": 0.6665917089276965,
+     "se": 0.37587414962498467,
+     "odds_ratio": 1.9476,
+     "ci95": [
+      0.9323,
+      4.0686
+     ],
+     "events_in_those_strata": {
+      "sdc": 15,
+      "human_beside_sdc": 13,
+      "human_elsewhere": 69
+     },
+     "units_with_one": 93,
+     "few": true
+    },
+    "5_to_10_m": {
+     "log_odds_ratio": 0.09076144911464853,
+     "se": 0.4380469410213439,
+     "odds_ratio": 1.095,
+     "ci95": [
+      0.464,
+      2.584
+     ],
+     "events_in_those_strata": {
+      "sdc": 8,
+      "human_beside_sdc": 8,
+      "human_elsewhere": 52
+     },
+     "units_with_one": 63,
+     "few": true
+    },
+    "10_to_20_m": {
+     "log_odds_ratio": 0.004701086821299169,
+     "se": 0.3073391895429454,
+     "odds_ratio": 1.0047,
+     "ci95": [
+      0.5501,
+      1.8351
+     ],
+     "events_in_those_strata": {
+      "sdc": 20,
+      "human_beside_sdc": 24,
+      "human_elsewhere": 89
+     },
+     "units_with_one": 127
+    },
+    "20_to_40_m": {
+     "log_odds_ratio": 0.43004368485930916,
+     "se": 0.3741090078103025,
+     "odds_ratio": 1.5373,
+     "ci95": [
+      0.7384,
+      3.2005
+     ],
+     "events_in_those_strata": {
+      "sdc": 23,
+      "human_beside_sdc": 17,
+      "human_elsewhere": 68
+     },
+     "units_with_one": 103
+    },
+    "above_40_m": {
+     "log_odds_ratio": -0.08331632579029294,
+     "se": 0.5998308778702601,
+     "odds_ratio": 0.9201,
+     "ci95": [
+      0.2839,
+      2.9813
+     ],
+     "events_in_those_strata": {
+      "sdc": 5,
+      "human_beside_sdc": 7,
+      "human_elsewhere": 15
+     },
+     "units_with_one": 27,
+     "few": true
+    }
+   }
+  },
+  "followers_of_a_cars_length": {
+   "log_odds_ratio": 0.3039661922396272,
+   "se": 0.22391478247583793,
+   "odds_ratio": 1.3552,
+   "ci95": [
+    0.8738,
+    2.1019
+   ],
+   "events_in_those_strata": {
+    "sdc": 70,
+    "human_beside_sdc": 61,
+    "human_elsewhere": 281
+   },
+   "units_with_one": 355,
+   "lanes_to_the_kerb": {
+    "beside": {
+     "none": {
+      "log_odds_ratio": 0.3340072123426796,
+      "se": 0.32240383764033403,
+      "odds_ratio": 1.3966,
+      "ci95": [
+       0.7424,
+       2.6272
+      ]
+     },
+     "one": {
+      "log_odds_ratio": -0.0430010607470945,
+      "se": 0.2646627761030381,
+      "odds_ratio": 0.9579,
+      "ci95": [
+       0.5702,
+       1.6092
+      ]
+     },
+     "three_or_more": {
+      "log_odds_ratio": -0.38057295990945716,
+      "se": 0.35691099766855433,
+      "odds_ratio": 0.6835,
+      "ci95": [
+       0.3396,
+       1.3757
+      ]
+     }
+    },
+    "elsewhere": {
+     "none": {
+      "log_odds_ratio": 0.29492176739524173,
+      "se": 0.20940786884913412,
+      "odds_ratio": 1.343,
+      "ci95": [
+       0.8909,
+       2.0246
+      ]
+     },
+     "one": {
+      "log_odds_ratio": 0.07395863220742238,
+      "se": 0.18094165751711852,
+      "odds_ratio": 1.0768,
+      "ci95": [
+       0.7553,
+       1.5351
+      ]
+     },
+     "three_or_more": {
+      "log_odds_ratio": 0.1928271634915536,
+      "se": 0.2589121839161679,
+      "odds_ratio": 1.2127,
+      "ci95": [
+       0.7301,
+       2.0143
+      ]
+     }
+    }
+   }
+  },
+  "without_one_drive": {
+   "units": 368,
+   "without_an_estimate": 0,
+   "smallest": {
+    "log_odds_ratio": 0.22548198496536845,
+    "se": 0.213943539605553,
+    "odds_ratio": 1.2529,
+    "ci95": [
+     0.8238,
+     1.9056
+    ]
+   },
+   "largest": {
+    "log_odds_ratio": 0.2958302531087995,
+    "se": 0.21561193848818283,
+    "odds_ratio": 1.3442,
+    "ci95": [
+     0.8809,
+     2.0512
+    ]
+   }
+  },
+  "boxes_late": {
+   "log_odds_ratio": 0.25305397621910897,
+   "se": 0.2151565626231077,
+   "odds_ratio": 1.288,
+   "ci95": [
+    0.8448,
+    1.9636
+   ],
+   "events_in_those_strata": {
+    "sdc": 71,
+    "human_beside_sdc": 69,
+    "human_elsewhere": 293
+   },
+   "units_with_one": 368,
+   "lanes_to_the_kerb": {
+    "beside": {
+     "none": {
+      "log_odds_ratio": 0.3731108440434458,
+      "se": 0.31657660327019094,
+      "odds_ratio": 1.4522,
+      "ci95": [
+       0.7808,
+       2.7009
+      ]
+     },
+     "one": {
+      "log_odds_ratio": 0.049717464303826585,
+      "se": 0.25695811765992477,
+      "odds_ratio": 1.051,
+      "ci95": [
+       0.6351,
+       1.7391
+      ]
+     },
+     "three_or_more": {
+      "log_odds_ratio": -0.25452429214162864,
+      "se": 0.3385928270463789,
+      "odds_ratio": 0.7753,
+      "ci95": [
+       0.3993,
+       1.5055
+      ]
+     }
+    },
+    "elsewhere": {
+     "none": {
+      "log_odds_ratio": 0.31541864242566975,
+      "se": 0.20168343451208487,
+      "odds_ratio": 1.3708,
+      "ci95": [
+       0.9232,
+       2.0355
+      ]
+     },
+     "one": {
+      "log_odds_ratio": 0.11639360826300972,
+      "se": 0.17404124222089445,
+      "odds_ratio": 1.1234,
+      "ci95": [
+       0.7987,
+       1.5801
+      ]
+     },
+     "three_or_more": {
+      "log_odds_ratio": 0.20348973014653665,
+      "se": 0.24398034920336828,
+      "odds_ratio": 1.2257,
+      "ci95": [
+       0.7598,
+       1.9772
+      ]
+     }
+    }
+   }
+  },
+  "drives_that_met_as_one": null,
+  "without_segments_where_cars_met": null,
+  "lanes": {
+   "rows": {
+    "sdc": 263,
+    "hdv": 432
+   },
+   "sdc": {
+    "none": 0.2091,
+    "one": 0.2357,
+    "two": 0.3992,
+    "three_or_more": 0.1559
+   },
+   "hdv": {
+    "none": 0.1829,
+    "one": 0.3565,
+    "two": 0.2361,
+    "three_or_more": 0.2245
+   }
+  },
+  "how_the_ego_drives": {
+   "speed_m_s": {
+    "reference": 9.712,
+    "beside_it": 10.632,
+    "difference": -0.92,
+    "se": 0.238,
+    "ci95": [
+     -1.386,
+     -0.453
+    ],
+    "instants": 208,
+    "units": 185
+   },
+   "gap_ahead_m": {
+    "reference": 32.672,
+    "beside_it": 36.012,
+    "difference": -3.34,
+    "se": 2.247,
+    "ci95": [
+     -7.744,
+     1.064
+    ],
+    "instants": 208,
+    "units": 185
+   },
+   "headway_s": {
+    "reference": 3.605,
+    "beside_it": 3.506,
+    "difference": 0.099,
+    "se": 0.219,
+    "ci95": [
+     -0.33,
+     0.528
+    ],
+    "instants": 208,
+    "units": 185
+   }
+  }
+ },
+ "by_city": null,
+ "lane": {
+  "segments": 9327,
+  "main": {
+   "completed": {
+    "log_odds_ratio": 0.24864840829607038,
+    "se": 0.3067404891667824,
+    "odds_ratio": 1.2823,
+    "ci95": [
+     0.7029,
+     2.3393
+    ],
+    "events_in_those_strata": {
+     "sdc": 25,
+     "human_beside_sdc": 33
+    },
+    "segments_with_one": 57
+   },
+   "completed_unweighted": {
+    "log_odds_ratio": 0.33795802601792424,
+    "se": 0.30737671614767004,
+    "odds_ratio": 1.4021,
+    "ci95": [
+     0.7676,
+     2.561
+    ],
+    "events_in_those_strata": {
+     "sdc": 25,
+     "human_beside_sdc": 33
+    },
+    "segments_with_one": 57
+   },
+   "attempts": {
+    "log_odds_ratio": 0.33925968779168286,
+    "se": 0.21947369833883112,
+    "odds_ratio": 1.4039,
+    "ci95": [
+     0.9131,
+     2.1585
+    ],
+    "events_in_those_strata": {
+     "sdc": 49,
+     "human_beside_sdc": 61
+    },
+    "segments_with_one": 108
+   }
+  },
+  "lane": {
+   "ahead_15_40_m": {
+    "map": {
+     "rows_at_instants_with_an_event": {
+      "sdc": 113,
+      "neighbour": 164,
+      "other": 44,
+      "not_told": 1
+     },
+     "sdc_vs_neighbour": {
+      "completed": {
+       "events_in_those_strata": {
+        "sdcs_lane": 10,
+        "neighbours_lane": 14
+       },
+       "segments_with_one": 23,
+       "log_odds_ratio": -0.09327625196008939,
+       "se": 0.47093317034844817,
+       "odds_ratio": 0.9109,
+       "ci95": [
+        0.3619,
+        2.2928
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.34192466025615953,
+        "se": 0.5466174855889452,
+        "odds_ratio": 1.4077,
+        "ci95": [
+         0.4822,
+         4.1095
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.6575614771986591,
+        "ratio": 1.0,
+        "ci95": [
+         0.2756,
+         3.6285
+        ],
+        "ci90": [
+         0.339,
+         2.9497
+        ],
+        "p": 1.0
+       },
+       "few": true
+      },
+      "completed_unweighted": {
+       "events_in_those_strata": {
+        "sdcs_lane": 10,
+        "neighbours_lane": 14
+       },
+       "segments_with_one": 23,
+       "log_odds_ratio": -0.017452636980925185,
+       "se": 0.4670825397723016,
+       "odds_ratio": 0.9827,
+       "ci95": [
+        0.3934,
+        2.4548
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.3554106629988494,
+        "se": 0.5431722338278903,
+        "odds_ratio": 1.4268,
+        "ci95": [
+         0.492,
+         4.1372
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.6528417909460046,
+        "ratio": 1.0,
+        "ci95": [
+         0.2782,
+         3.5951
+        ],
+        "ci90": [
+         0.3417,
+         2.9268
+        ],
+        "p": 1.0
+       },
+       "few": true
+      },
+      "attempts": {
+       "events_in_those_strata": {
+        "sdcs_lane": 17,
+        "neighbours_lane": 16
+       },
+       "segments_with_one": 31,
+       "log_odds_ratio": 0.35957749482247436,
+       "se": 0.3901000279136109,
+       "odds_ratio": 1.4327,
+       "ci95": [
+        0.667,
+        3.0777
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": -0.02031780703079117,
+        "se": 0.43354546521041804,
+        "odds_ratio": 0.9799,
+        "ci95": [
+         0.4189,
+         2.292
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.545938066389223,
+        "ratio": 1.0,
+        "ci95": [
+         0.343,
+         2.9155
+        ],
+        "ci90": [
+         0.4074,
+         2.4549
+        ],
+        "p": 1.0
+       }
+      }
+     },
+     "sdc_vs_others": {
+      "completed": {
+       "events_in_those_strata": {
+        "sdcs_lane": 11,
+        "other_lanes": 16
+       },
+       "segments_with_one": 25,
+       "log_odds_ratio": -0.15988581549657224,
+       "se": 0.47115670804480514,
+       "odds_ratio": 0.8522,
+       "ci95": [
+        0.3385,
+        2.1459
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.40853422379264265,
+        "se": 0.5484670497972812,
+        "odds_ratio": 1.5046,
+        "ci95": [
+         0.5135,
+         4.4085
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.6599047714163632,
+        "ratio": 1.0,
+        "ci95": [
+         0.2743,
+         3.6452
+        ],
+        "ci90": [
+         0.3377,
+         2.961
+        ],
+        "p": 1.0
+       },
+       "few": true
+      },
+      "completed_unweighted": {
+       "events_in_those_strata": {
+        "sdcs_lane": 11,
+        "other_lanes": 16
+       },
+       "segments_with_one": 25,
+       "log_odds_ratio": -0.0809584742090226,
+       "se": 0.4686131289251604,
+       "odds_ratio": 0.9222,
+       "ci95": [
+        0.3681,
+        2.3106
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.41891650022694693,
+        "se": 0.5462101177960257,
+        "odds_ratio": 1.5203,
+        "ci95": [
+         0.5212,
+         4.4348
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.6570401603665658,
+        "ratio": 1.0,
+        "ci95": [
+         0.2759,
+         3.6248
+        ],
+        "ci90": [
+         0.3393,
+         2.9471
+        ],
+        "p": 1.0
+       },
+       "few": true
+      },
+      "attempts": {
+       "events_in_those_strata": {
+        "sdcs_lane": 19,
+        "other_lanes": 23
+       },
+       "segments_with_one": 39,
+       "log_odds_ratio": 0.17353456904818934,
+       "se": 0.34831684932546386,
+       "odds_ratio": 1.1895,
+       "ci95": [
+        0.601,
+        2.3543
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.16572511874349322,
+        "se": 0.3998513377365983,
+        "odds_ratio": 1.1802,
+        "ci95": [
+         0.539,
+         2.5842
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.48752970166647747,
+        "ratio": 1.0,
+        "ci95": [
+         0.3846,
+         2.6001
+        ],
+        "ci90": [
+         0.4484,
+         2.23
+        ],
+        "p": 1.0
+       }
+      }
+     }
+    },
+    "place": {
+     "rows_at_instants_with_an_event": {
+      "sdc": 106,
+      "neighbour": 157,
+      "other": 59,
+      "not_told": 0
+     },
+     "sdc_vs_neighbour": {
+      "completed": {
+       "events_in_those_strata": {
+        "sdcs_lane": 9,
+        "neighbours_lane": 13
+       },
+       "segments_with_one": 20,
+       "log_odds_ratio": -0.2916878876099441,
+       "se": 0.4801345296003468,
+       "odds_ratio": 0.747,
+       "ci95": [
+        0.2915,
+        1.9143
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.5403362959060147,
+        "se": 0.5519139746356869,
+        "odds_ratio": 1.7166,
+        "ci95": [
+         0.5819,
+         5.0637
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.6717768443129962,
+        "ratio": 1.0,
+        "ci95": [
+         0.268,
+         3.731
+        ],
+        "ci90": [
+         0.3312,
+         3.0194
+        ],
+        "p": 1.0
+       },
+       "few": true
+      },
+      "completed_unweighted": {
+       "events_in_those_strata": {
+        "sdcs_lane": 9,
+        "neighbours_lane": 13
+       },
+       "segments_with_one": 20,
+       "log_odds_ratio": -0.188797088520836,
+       "se": 0.4774861273680771,
+       "odds_ratio": 0.828,
+       "ci95": [
+        0.3248,
+        2.1108
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.5267551145387595,
+        "se": 0.5496151129804228,
+        "odds_ratio": 1.6934,
+        "ci95": [
+         0.5767,
+         4.9729
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.6682752208466256,
+        "ratio": 1.0,
+        "ci95": [
+         0.2699,
+         3.7055
+        ],
+        "ci90": [
+         0.3331,
+         3.0021
+        ],
+        "p": 1.0
+       },
+       "few": true
+      },
+      "attempts": {
+       "events_in_those_strata": {
+        "sdcs_lane": 16,
+        "neighbours_lane": 15
+       },
+       "segments_with_one": 29,
+       "log_odds_ratio": 0.20793712271403392,
+       "se": 0.3823428180329072,
+       "odds_ratio": 1.2311,
+       "ci95": [
+        0.5819,
+        2.6047
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.1313225650776477,
+        "se": 0.4300425955381606,
+        "odds_ratio": 1.1403,
+        "ci95": [
+         0.4909,
+         2.6491
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.5344659642754735,
+        "ratio": 1.0,
+        "ci95": [
+         0.3508,
+         2.8507
+        ],
+        "ci90": [
+         0.4151,
+         2.409
+        ],
+        "p": 1.0
+       }
+      }
+     },
+     "sdc_vs_others": {
+      "completed": {
+       "events_in_those_strata": {
+        "sdcs_lane": 12,
+        "other_lanes": 15
+       },
+       "segments_with_one": 24,
+       "log_odds_ratio": -0.22788257324331532,
+       "se": 0.48372893457898064,
+       "odds_ratio": 0.7962,
+       "ci95": [
+        0.3085,
+        2.0549
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.4765309815393859,
+        "se": 0.5580188877737396,
+        "odds_ratio": 1.6105,
+        "ci95": [
+         0.5395,
+         4.8078
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.6802446201138644,
+        "ratio": 1.0,
+        "ci95": [
+         0.2636,
+         3.7935
+        ],
+        "ci90": [
+         0.3266,
+         3.0618
+        ],
+        "p": 1.0
+       },
+       "few": true
+      },
+      "completed_unweighted": {
+       "events_in_those_strata": {
+        "sdcs_lane": 12,
+        "other_lanes": 15
+       },
+       "segments_with_one": 24,
+       "log_odds_ratio": -0.1159217278757719,
+       "se": 0.4783582892301405,
+       "odds_ratio": 0.8905,
+       "ci95": [
+        0.3487,
+        2.2743
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.4538797538936958,
+        "se": 0.5535986918852991,
+        "odds_ratio": 1.5744,
+        "ci95": [
+         0.532,
+         4.6596
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.6729428022561325,
+        "ratio": 1.0,
+        "ci95": [
+         0.2674,
+         3.7396
+        ],
+        "ci90": [
+         0.3306,
+         3.0252
+        ],
+        "p": 1.0
+       },
+       "few": true
+      },
+      "attempts": {
+       "events_in_those_strata": {
+        "sdcs_lane": 20,
+        "other_lanes": 21
+       },
+       "segments_with_one": 38,
+       "log_odds_ratio": 0.17070030462773594,
+       "se": 0.34840968135094313,
+       "odds_ratio": 1.1861,
+       "ci95": [
+        0.5992,
+        2.348
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.16855938316394556,
+        "se": 0.4034180589276862,
+        "odds_ratio": 1.1836,
+        "ci95": [
+         0.5368,
+         2.6098
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.48845288637607226,
+        "ratio": 1.0,
+        "ci95": [
+         0.3839,
+         2.6048
+        ],
+        "ci90": [
+         0.4478,
+         2.2334
+        ],
+        "p": 1.0
+       }
+      }
+     }
+    }
+   },
+   "ahead_15_60_m": {
+    "map": {
+     "rows_at_instants_with_an_event": {
+      "sdc": 127,
+      "neighbour": 196,
+      "other": 51,
+      "not_told": 1
+     },
+     "sdc_vs_neighbour": {
+      "completed": {
+       "events_in_those_strata": {
+        "sdcs_lane": 12,
+        "neighbours_lane": 18
+       },
+       "segments_with_one": 28,
+       "log_odds_ratio": -0.10542678079167003,
+       "se": 0.4205927117258337,
+       "odds_ratio": 0.8999,
+       "ci95": [
+        0.3946,
+        2.0522
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.3540751890877409,
+        "se": 0.5080851538387179,
+        "odds_ratio": 1.4249,
+        "ci95": [
+         0.5264,
+         3.8571
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.5850460163934194,
+        "ratio": 1.0,
+        "ci95": [
+         0.3177,
+         3.1478
+        ],
+        "ci90": [
+         0.382,
+         2.618
+        ],
+        "p": 1.0
+       },
+       "few": true
+      },
+      "completed_unweighted": {
+       "events_in_those_strata": {
+        "sdcs_lane": 12,
+        "neighbours_lane": 18
+       },
+       "segments_with_one": 28,
+       "log_odds_ratio": -0.03491828394340609,
+       "se": 0.42086949669473805,
+       "odds_ratio": 0.9657,
+       "ci95": [
+        0.4232,
+        2.2034
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.3728763099613302,
+        "se": 0.5080986302712114,
+        "odds_ratio": 1.4519,
+        "ci95": [
+         0.5363,
+         3.9304
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.5863366160149766,
+        "ratio": 1.0,
+        "ci95": [
+         0.3169,
+         3.1557
+        ],
+        "ci90": [
+         0.3812,
+         2.6235
+        ],
+        "p": 1.0
+       },
+       "few": true
+      },
+      "attempts": {
+       "events_in_those_strata": {
+        "sdcs_lane": 20,
+        "neighbours_lane": 19
+       },
+       "segments_with_one": 36,
+       "log_odds_ratio": 0.4190834671477329,
+       "se": 0.3608489803962588,
+       "odds_ratio": 1.5206,
+       "ci95": [
+        0.7496,
+        3.0844
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": -0.07982377935605084,
+        "se": 0.41121639460602855,
+        "odds_ratio": 0.9233,
+        "ci95": [
+         0.4124,
+         2.0671
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.5073348162960737,
+        "ratio": 1.0,
+        "ci95": [
+         0.37,
+         2.703
+        ],
+        "ci90": [
+         0.4341,
+         2.3038
+        ],
+        "p": 1.0
+       }
+      }
+     },
+     "sdc_vs_others": {
+      "completed": {
+       "events_in_those_strata": {
+        "sdcs_lane": 13,
+        "other_lanes": 20
+       },
+       "segments_with_one": 30,
+       "log_odds_ratio": -0.11165540639091602,
+       "se": 0.40374364185234646,
+       "odds_ratio": 0.8944,
+       "ci95": [
+        0.4054,
+        1.9733
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.36030381468698647,
+        "se": 0.49595465192984456,
+        "odds_ratio": 1.4338,
+        "ci95": [
+         0.5424,
+         3.79
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.5641429751475133,
+        "ratio": 1.0,
+        "ci95": [
+         0.331,
+         3.0214
+        ],
+        "ci90": [
+         0.3953,
+         2.5295
+        ],
+        "p": 1.0
+       },
+       "few": true
+      },
+      "completed_unweighted": {
+       "events_in_those_strata": {
+        "sdcs_lane": 13,
+        "other_lanes": 20
+       },
+       "segments_with_one": 30,
+       "log_odds_ratio": -0.03844977797496837,
+       "se": 0.40519397268582896,
+       "odds_ratio": 0.9623,
+       "ci95": [
+        0.4349,
+        2.1292
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.3764078039928926,
+        "se": 0.49699808672710916,
+        "odds_ratio": 1.457,
+        "ci95": [
+         0.5501,
+         3.8594
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.5670687385676693,
+        "ratio": 1.0,
+        "ci95": [
+         0.3291,
+         3.0388
+        ],
+        "ci90": [
+         0.3934,
+         2.5417
+        ],
+        "p": 1.0
+       },
+       "few": true
+      },
+      "attempts": {
+       "events_in_those_strata": {
+        "sdcs_lane": 22,
+        "other_lanes": 27
+       },
+       "segments_with_one": 45,
+       "log_odds_ratio": 0.19228149532766028,
+       "se": 0.3234032489047404,
+       "odds_ratio": 1.212,
+       "ci95": [
+        0.643,
+        2.2845
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.14697819246402213,
+        "se": 0.38118403966261616,
+        "odds_ratio": 1.1583,
+        "ci95": [
+         0.5487,
+         2.4451
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.45339142183218484,
+        "ratio": 1.0,
+        "ci95": [
+         0.4112,
+         2.4318
+        ],
+        "ci90": [
+         0.4743,
+         2.1082
+        ],
+        "p": 1.0
+       }
+      }
+     }
+    },
+    "place": {
+     "rows_at_instants_with_an_event": {
+      "sdc": 120,
+      "neighbour": 187,
+      "other": 68,
+      "not_told": 0
+     },
+     "sdc_vs_neighbour": {
+      "completed": {
+       "events_in_those_strata": {
+        "sdcs_lane": 11,
+        "neighbours_lane": 16
+       },
+       "segments_with_one": 24,
+       "log_odds_ratio": -0.2746500509011966,
+       "se": 0.42763443755443514,
+       "odds_ratio": 0.7598,
+       "ci95": [
+        0.3286,
+        1.7568
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.5232984591972679,
+        "se": 0.5120662984995908,
+        "odds_ratio": 1.6876,
+        "ci95": [
+         0.6186,
+         4.6041
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.5987953150358448,
+        "ratio": 1.0,
+        "ci95": [
+         0.3092,
+         3.2337
+        ],
+        "ci90": [
+         0.3734,
+         2.6779
+        ],
+        "p": 1.0
+       },
+       "few": true
+      },
+      "completed_unweighted": {
+       "events_in_those_strata": {
+        "sdcs_lane": 11,
+        "neighbours_lane": 16
+       },
+       "segments_with_one": 24,
+       "log_odds_ratio": -0.17267722659271112,
+       "se": 0.4301806038871871,
+       "odds_ratio": 0.8414,
+       "ci95": [
+        0.3621,
+        1.9552
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.5106352526106352,
+        "se": 0.5140313334766119,
+        "odds_ratio": 1.6663,
+        "ci95": [
+         0.6084,
+         4.5637
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.6028095895604645,
+        "ratio": 1.0,
+        "ci95": [
+         0.3068,
+         3.2593
+        ],
+        "ci90": [
+         0.371,
+         2.6956
+        ],
+        "p": 1.0
+       },
+       "few": true
+      },
+      "attempts": {
+       "events_in_those_strata": {
+        "sdcs_lane": 18,
+        "neighbours_lane": 18
+       },
+       "segments_with_one": 33,
+       "log_odds_ratio": 0.22232137268685648,
+       "se": 0.36415136180581903,
+       "odds_ratio": 1.249,
+       "ci95": [
+        0.6118,
+        2.5499
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.11693831510482494,
+        "se": 0.4156663472565551,
+        "odds_ratio": 1.1241,
+        "ci95": [
+         0.4977,
+         2.5387
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.5112846119874449,
+        "ratio": 1.0,
+        "ci95": [
+         0.3671,
+         2.724
+        ],
+        "ci90": [
+         0.4313,
+         2.3188
+        ],
+        "p": 1.0
+       }
+      }
+     },
+     "sdc_vs_others": {
+      "completed": {
+       "events_in_those_strata": {
+        "sdcs_lane": 14,
+        "other_lanes": 19
+       },
+       "segments_with_one": 29,
+       "log_odds_ratio": -0.14309575860132678,
+       "se": 0.4128943748650096,
+       "odds_ratio": 0.8667,
+       "ci95": [
+        0.3858,
+        1.9468
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.3917441668973971,
+        "se": 0.5037274662305192,
+        "odds_ratio": 1.4796,
+        "ci95": [
+         0.5513,
+         3.9711
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.5800655036823565,
+        "ratio": 1.0,
+        "ci95": [
+         0.3208,
+         3.1172
+        ],
+        "ci90": [
+         0.3851,
+         2.5966
+        ],
+        "p": 1.0
+       },
+       "few": true
+      },
+      "completed_unweighted": {
+       "events_in_those_strata": {
+        "sdcs_lane": 14,
+        "other_lanes": 19
+       },
+       "segments_with_one": 29,
+       "log_odds_ratio": -0.031720034778770556,
+       "se": 0.4160216479740392,
+       "odds_ratio": 0.9688,
+       "ci95": [
+        0.4286,
+        2.1895
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.36967806079669485,
+        "se": 0.5063733797059559,
+        "odds_ratio": 1.4473,
+        "ci95": [
+         0.5364,
+         3.9047
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.5850859709019786,
+        "ratio": 1.0,
+        "ci95": [
+         0.3177,
+         3.148
+        ],
+        "ci90": [
+         0.3819,
+         2.6181
+        ],
+        "p": 1.0
+       },
+       "few": true
+      },
+      "attempts": {
+       "events_in_those_strata": {
+        "sdcs_lane": 22,
+        "other_lanes": 26
+       },
+       "segments_with_one": 44,
+       "log_odds_ratio": 0.14991936407795006,
+       "se": 0.3341392195767966,
+       "odds_ratio": 1.1617,
+       "ci95": [
+        0.6035,
+        2.2363
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.18934032371373158,
+        "se": 0.3923166520146204,
+        "odds_ratio": 1.2085,
+        "ci95": [
+         0.5601,
+         2.6072
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.46787462246151496,
+        "ratio": 1.0,
+        "ci95": [
+         0.3997,
+         2.5019
+        ],
+        "ci90": [
+         0.4632,
+         2.159
+        ],
+        "p": 1.0
+       }
+      }
+     }
+    }
+   },
+   "behind_15_45_m": {
+    "map": {
+     "rows_at_instants_with_an_event": {
+      "sdc": 195,
+      "neighbour": 263,
+      "other": 192,
+      "not_told": 7
+     },
+     "sdc_vs_neighbour": {
+      "completed": {
+       "events_in_those_strata": {
+        "sdcs_lane": 18,
+        "neighbours_lane": 17
+       },
+       "segments_with_one": 35,
+       "log_odds_ratio": 0.07157353040563903,
+       "se": 0.37839573265650905,
+       "odds_ratio": 1.0742,
+       "ci95": [
+        0.5117,
+        2.2552
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.17707487789043105,
+        "se": 0.4648888664582501,
+        "odds_ratio": 1.1937,
+        "ci95": [
+         0.4799,
+         2.9691
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.535132377066939,
+        "ratio": 1.0,
+        "ci95": [
+         0.3503,
+         2.8544
+        ],
+        "ci90": [
+         0.4147,
+         2.4116
+        ],
+        "p": 1.0
+       }
+      },
+      "completed_unweighted": {
+       "events_in_those_strata": {
+        "sdcs_lane": 18,
+        "neighbours_lane": 17
+       },
+       "segments_with_one": 35,
+       "log_odds_ratio": 0.10249175265472098,
+       "se": 0.3787046625318208,
+       "odds_ratio": 1.1079,
+       "ci95": [
+        0.5274,
+        2.3274
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.23546627336320267,
+        "se": 0.4649864672292901,
+        "odds_ratio": 1.2655,
+        "ci95": [
+         0.5087,
+         3.1482
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.5355692698864271,
+        "ratio": 1.0,
+        "ci95": [
+         0.35,
+         2.8568
+        ],
+        "ci90": [
+         0.4144,
+         2.4133
+        ],
+        "p": 1.0
+       }
+      },
+      "attempts": {
+       "events_in_those_strata": {
+        "sdcs_lane": 35,
+        "neighbours_lane": 33
+       },
+       "segments_with_one": 66,
+       "log_odds_ratio": 0.197320137687636,
+       "se": 0.2989510471364352,
+       "odds_ratio": 1.2181,
+       "ci95": [
+        0.678,
+        2.1886
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.14193955010404613,
+        "se": 0.35627076587772244,
+        "odds_ratio": 1.1525,
+        "ci95": [
+         0.5733,
+         2.3169
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.42278062534598515,
+        "ratio": 1.0,
+        "ci95": [
+         0.4366,
+         2.2902
+        ],
+        "ci90": [
+         0.4988,
+         2.0047
+        ],
+        "p": 1.0
+       }
+      }
+     },
+     "sdc_vs_others": {
+      "completed": {
+       "events_in_those_strata": {
+        "sdcs_lane": 23,
+        "other_lanes": 24
+       },
+       "segments_with_one": 45,
+       "log_odds_ratio": 0.08777456112243501,
+       "se": 0.3216308960422165,
+       "odds_ratio": 1.0917,
+       "ci95": [
+        0.5812,
+        2.0507
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.16087384717363568,
+        "se": 0.42673128652994946,
+        "odds_ratio": 1.1745,
+        "ci95": [
+         0.5089,
+         2.7109
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.4548547752611136,
+        "ratio": 1.0,
+        "ci95": [
+         0.41,
+         2.4388
+        ],
+        "ci90": [
+         0.4732,
+         2.1133
+        ],
+        "p": 1.0
+       }
+      },
+      "completed_unweighted": {
+       "events_in_those_strata": {
+        "sdcs_lane": 23,
+        "other_lanes": 24
+       },
+       "segments_with_one": 45,
+       "log_odds_ratio": 0.12125162347832233,
+       "se": 0.32144752662716314,
+       "odds_ratio": 1.1289,
+       "ci95": [
+        0.6012,
+        2.1197
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.2167064025396017,
+        "se": 0.42654468240152815,
+        "odds_ratio": 1.242,
+        "ci95": [
+         0.5383,
+         2.8655
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.4545954517474207,
+        "ratio": 1.0,
+        "ci95": [
+         0.4102,
+         2.4376
+        ],
+        "ci90": [
+         0.4734,
+         2.1124
+        ],
+        "p": 1.0
+       }
+      },
+      "attempts": {
+       "events_in_those_strata": {
+        "sdcs_lane": 43,
+        "other_lanes": 50
+       },
+       "segments_with_one": 89,
+       "log_odds_ratio": 0.16678558429469303,
+       "se": 0.23686622935826,
+       "odds_ratio": 1.1815,
+       "ci95": [
+        0.7427,
+        1.8796
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.17247410349699,
+        "se": 0.31195200672952783,
+        "odds_ratio": 1.1882,
+        "ci95": [
+         0.6447,
+         2.19
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.33497943402662744,
+        "ratio": 1.0,
+        "ci95": [
+         0.5186,
+         1.9281
+        ],
+        "ci90": [
+         0.5763,
+         1.7351
+        ],
+        "p": 1.0
+       }
+      }
+     }
+    },
+    "place": {
+     "rows_at_instants_with_an_event": {
+      "sdc": 183,
+      "neighbour": 249,
+      "other": 221,
+      "not_told": 4
+     },
+     "sdc_vs_neighbour": {
+      "completed": {
+       "events_in_those_strata": {
+        "sdcs_lane": 17,
+        "neighbours_lane": 17
+       },
+       "segments_with_one": 34,
+       "log_odds_ratio": -0.12109872951517797,
+       "se": 0.4174769800942081,
+       "odds_ratio": 0.8859,
+       "ci95": [
+        0.3909,
+        2.008
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.36974713781124763,
+        "se": 0.49449319699055383,
+        "odds_ratio": 1.4474,
+        "ci95": [
+         0.5491,
+         3.8151
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.5904016072277917,
+        "ratio": 1.0,
+        "ci95": [
+         0.3144,
+         3.181
+        ],
+        "ci90": [
+         0.3786,
+         2.6411
+        ],
+        "p": 1.0
+       }
+      },
+      "completed_unweighted": {
+       "events_in_those_strata": {
+        "sdcs_lane": 17,
+        "neighbours_lane": 17
+       },
+       "segments_with_one": 34,
+       "log_odds_ratio": -0.07785911243544276,
+       "se": 0.419647376731191,
+       "odds_ratio": 0.9251,
+       "ci95": [
+        0.4064,
+        2.1057
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.415817138453367,
+        "se": 0.4961348729791768,
+        "odds_ratio": 1.5156,
+        "ci95": [
+         0.5732,
+         4.0078
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.5934710115875419,
+        "ratio": 1.0,
+        "ci95": [
+         0.3125,
+         3.2002
+        ],
+        "ci90": [
+         0.3767,
+         2.6545
+        ],
+        "p": 1.0
+       }
+      },
+      "attempts": {
+       "events_in_those_strata": {
+        "sdcs_lane": 30,
+        "neighbours_lane": 29
+       },
+       "segments_with_one": 57,
+       "log_odds_ratio": 0.006763593539606571,
+       "se": 0.32867567706964823,
+       "odds_ratio": 1.0068,
+       "ci95": [
+        0.5286,
+        1.9174
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.3324960942520758,
+        "se": 0.3764771804424319,
+        "odds_ratio": 1.3944,
+        "ci95": [
+         0.6667,
+         2.9165
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.4648176001340562,
+        "ratio": 1.0,
+        "ci95": [
+         0.4021,
+         2.4869
+        ],
+        "ci90": [
+         0.4655,
+         2.1482
+        ],
+        "p": 1.0
+       }
+      }
+     },
+     "sdc_vs_others": {
+      "completed": {
+       "events_in_those_strata": {
+        "sdcs_lane": 21,
+        "other_lanes": 23
+       },
+       "segments_with_one": 42,
+       "log_odds_ratio": 0.035252727273128094,
+       "se": 0.3437975970554158,
+       "odds_ratio": 1.0359,
+       "ci95": [
+        0.528,
+        2.0322
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.21339568102294318,
+        "se": 0.4416704659366723,
+        "odds_ratio": 1.2379,
+        "ci95": [
+         0.5209,
+         2.9419
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.48620322446704944,
+        "ratio": 1.0,
+        "ci95": [
+         0.3856,
+         2.5934
+        ],
+        "ci90": [
+         0.4494,
+         2.2251
+        ],
+        "p": 1.0
+       }
+      },
+      "completed_unweighted": {
+       "events_in_those_strata": {
+        "sdcs_lane": 21,
+        "other_lanes": 23
+       },
+       "segments_with_one": 42,
+       "log_odds_ratio": 0.08068345071899607,
+       "se": 0.3446137819447818,
+       "odds_ratio": 1.084,
+       "ci95": [
+        0.5517,
+        2.13
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.25727457529892783,
+        "se": 0.4422658781408204,
+        "odds_ratio": 1.2934,
+        "ci95": [
+         0.5436,
+         3.0775
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.4873574842069949,
+        "ratio": 1.0,
+        "ci95": [
+         0.3847,
+         2.5992
+        ],
+        "ci90": [
+         0.4486,
+         2.2293
+        ],
+        "p": 1.0
+       }
+      },
+      "attempts": {
+       "events_in_those_strata": {
+        "sdcs_lane": 37,
+        "other_lanes": 51
+       },
+       "segments_with_one": 84,
+       "log_odds_ratio": -0.16350290713542348,
+       "se": 0.246059355584392,
+       "odds_ratio": 0.8492,
+       "ci95": [
+        0.5243,
+        1.3754
+       ],
+       "beyond_the_lane": {
+        "log_odds_ratio": 0.5027625949271064,
+        "se": 0.3159456638543824,
+        "odds_ratio": 1.6533,
+        "ci95": [
+         0.89,
+         3.071
+        ]
+       },
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.3479804778162311,
+        "ratio": 1.0,
+        "ci95": [
+         0.5056,
+         1.9779
+        ],
+        "ci90": [
+         0.5642,
+         1.7726
+        ],
+        "p": 1.0
+       }
+      }
+     }
+    }
+   }
+  },
+  "together": {
+   "ahead": {
+    "map": {
+     "completed": {
+      "events_in_those_strata": {
+       "sdc": 45,
+       "own": 26,
+       "neighbour": 89,
+       "other": 6
+      },
+      "segments_with_one": 151,
+      "lane": {
+       "log_odds_ratio": 0.08282083012013455,
+       "se": 0.3045672466700772,
+       "odds_ratio": 1.0863,
+       "ci95": [
+        0.598,
+        1.9734
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.4264529318051947,
+        "ratio": 1.0,
+        "ci95": [
+         0.4335,
+         2.3068
+        ],
+        "ci90": [
+         0.4958,
+         2.0168
+        ],
+        "p": 1.0
+       }
+      },
+      "beyond_the_lane": {
+       "log_odds_ratio": 0.21092479098859168,
+       "se": 0.3987089759926943,
+       "odds_ratio": 1.2348,
+       "ci95": [
+        0.5652,
+        2.6977
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.5595683191003061,
+        "ratio": 1.0,
+        "ci95": [
+         0.334,
+         2.9944
+        ],
+        "ci90": [
+         0.3983,
+         2.5105
+        ],
+        "p": 1.0
+       }
+      },
+      "sdc_vs_beside": {
+       "log_odds_ratio": 0.29374562110872626,
+       "se": 0.24249053329713122,
+       "odds_ratio": 1.3414,
+       "ci95": [
+        0.834,
+        2.1577
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.3428154653958411,
+        "ratio": 1.0,
+        "ci95": [
+         0.5107,
+         1.958
+        ],
+        "ci90": [
+         0.569,
+         1.7576
+        ],
+        "p": 1.0
+       }
+      }
+     },
+     "completed_unweighted": {
+      "events_in_those_strata": {
+       "sdc": 45,
+       "own": 26,
+       "neighbour": 89,
+       "other": 6
+      },
+      "segments_with_one": 151,
+      "lane": {
+       "log_odds_ratio": 0.14168277459171738,
+       "se": 0.30484343019376686,
+       "odds_ratio": 1.1522,
+       "ci95": [
+        0.6339,
+        2.0942
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.426491520800843,
+        "ratio": 1.0,
+        "ci95": [
+         0.4335,
+         2.3069
+        ],
+        "ci90": [
+         0.4958,
+         2.0169
+        ],
+        "p": 1.0
+       }
+      },
+      "beyond_the_lane": {
+       "log_odds_ratio": 0.24616765639834975,
+       "se": 0.3989849014465928,
+       "odds_ratio": 1.2791,
+       "ci95": [
+        0.5852,
+        2.796
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.5595985776473421,
+        "ratio": 1.0,
+        "ci95": [
+         0.3339,
+         2.9946
+        ],
+        "ci90": [
+         0.3983,
+         2.5106
+        ],
+        "p": 1.0
+       }
+      },
+      "sdc_vs_beside": {
+       "log_odds_ratio": 0.3878504309900671,
+       "se": 0.24326303442798555,
+       "odds_ratio": 1.4738,
+       "ci95": [
+        0.9149,
+        2.3742
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.34389745514114634,
+        "ratio": 1.0,
+        "ci95": [
+         0.5096,
+         1.9621
+        ],
+        "ci90": [
+         0.568,
+         1.7607
+        ],
+        "p": 1.0
+       }
+      }
+     },
+     "attempts": {
+      "events_in_those_strata": {
+       "sdc": 86,
+       "own": 44,
+       "neighbour": 152,
+       "other": 17
+      },
+      "segments_with_one": 273,
+      "lane": {
+       "log_odds_ratio": 0.24110933580027083,
+       "se": 0.24558046575517015,
+       "odds_ratio": 1.2727,
+       "ci95": [
+        0.7864,
+        2.0595
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.34479783283928633,
+        "ratio": 1.0,
+        "ci95": [
+         0.5087,
+         1.9656
+        ],
+        "ci90": [
+         0.5671,
+         1.7633
+        ],
+        "p": 1.0
+       }
+      },
+      "beyond_the_lane": {
+       "log_odds_ratio": 0.26006734364194833,
+       "se": 0.3084755215710572,
+       "odds_ratio": 1.297,
+       "ci95": [
+        0.7085,
+        2.3742
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.43389916550318214,
+        "ratio": 1.0,
+        "ci95": [
+         0.4272,
+         2.3407
+        ],
+        "ci90": [
+         0.4898,
+         2.0417
+        ],
+        "p": 1.0
+       }
+      },
+      "sdc_vs_beside": {
+       "log_odds_ratio": 0.5011766794422192,
+       "se": 0.1852074711501013,
+       "odds_ratio": 1.6507,
+       "ci95": [
+        1.1482,
+        2.3731
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.2618975252386425,
+        "ratio": 1.0,
+        "ci95": [
+         0.5985,
+         1.6708
+        ],
+        "ci90": [
+         0.65,
+         1.5385
+        ],
+        "p": 1.0
+       }
+      }
+     }
+    },
+    "place": {
+     "completed": {
+      "events_in_those_strata": {
+       "sdc": 45,
+       "own": 25,
+       "neighbour": 89,
+       "other": 8
+      },
+      "segments_with_one": 152,
+      "lane": {
+       "log_odds_ratio": -0.006175685700875206,
+       "se": 0.2998425747380407,
+       "odds_ratio": 0.9938,
+       "ci95": [
+        0.5522,
+        1.7887
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.41916875932895886,
+        "ratio": 1.0,
+        "ci95": [
+         0.4397,
+         2.2741
+        ],
+        "ci90": [
+         0.5018,
+         1.9928
+        ],
+        "p": 1.0
+       }
+      },
+      "beyond_the_lane": {
+       "log_odds_ratio": 0.3136085066299004,
+       "se": 0.38489623695139735,
+       "odds_ratio": 1.3684,
+       "ci95": [
+        0.6435,
+        2.9096
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.5393764154529354,
+        "ratio": 1.0,
+        "ci95": [
+         0.3474,
+         2.8782
+        ],
+        "ci90": [
+         0.4118,
+         2.4285
+        ],
+        "p": 1.0
+       }
+      },
+      "sdc_vs_beside": {
+       "log_odds_ratio": 0.3074328209290252,
+       "se": 0.24282220298913704,
+       "odds_ratio": 1.3599,
+       "ci95": [
+        0.8449,
+        2.1888
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.3432798834540038,
+        "ratio": 1.0,
+        "ci95": [
+         0.5103,
+         1.9598
+        ],
+        "ci90": [
+         0.5685,
+         1.7589
+        ],
+        "p": 1.0
+       }
+      }
+     },
+     "completed_unweighted": {
+      "events_in_those_strata": {
+       "sdc": 45,
+       "own": 25,
+       "neighbour": 89,
+       "other": 8
+      },
+      "segments_with_one": 152,
+      "lane": {
+       "log_odds_ratio": 0.08641226868418664,
+       "se": 0.3031347862984271,
+       "odds_ratio": 1.0903,
+       "ci95": [
+        0.6019,
+        1.975
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.4237161346071966,
+        "ratio": 1.0,
+        "ci95": [
+         0.4358,
+         2.2944
+        ],
+        "ci90": [
+         0.4981,
+         2.0077
+        ],
+        "p": 1.0
+       }
+      },
+      "beyond_the_lane": {
+       "log_odds_ratio": 0.31258861224292334,
+       "se": 0.3881808704939345,
+       "odds_ratio": 1.367,
+       "ci95": [
+        0.6387,
+        2.9254
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.5438976299737132,
+        "ratio": 1.0,
+        "ci95": [
+         0.3444,
+         2.9039
+        ],
+        "ci90": [
+         0.4087,
+         2.4466
+        ],
+        "p": 1.0
+       }
+      },
+      "sdc_vs_beside": {
+       "log_odds_ratio": 0.39900088092710995,
+       "se": 0.24379719691732785,
+       "odds_ratio": 1.4903,
+       "ci95": [
+        0.9242,
+        2.4033
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.3446548175842896,
+        "ratio": 1.0,
+        "ci95": [
+         0.5089,
+         1.9651
+        ],
+        "ci90": [
+         0.5672,
+         1.7629
+        ],
+        "p": 1.0
+       }
+      }
+     },
+     "attempts": {
+      "events_in_those_strata": {
+       "sdc": 86,
+       "own": 44,
+       "neighbour": 150,
+       "other": 20
+      },
+      "segments_with_one": 274,
+      "lane": {
+       "log_odds_ratio": 0.2505867598370231,
+       "se": 0.24311606910294145,
+       "odds_ratio": 1.2848,
+       "ci95": [
+        0.7978,
+        2.0691
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.3412164943296535,
+        "ratio": 1.0,
+        "ci95": [
+         0.5123,
+         1.9519
+        ],
+        "ci90": [
+         0.5705,
+         1.753
+        ],
+        "p": 1.0
+       }
+      },
+      "beyond_the_lane": {
+       "log_odds_ratio": 0.2570344325066224,
+       "se": 0.3055963435300717,
+       "odds_ratio": 1.2931,
+       "ci95": [
+        0.7104,
+        2.3537
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.42973848628894856,
+        "ratio": 1.0,
+        "ci95": [
+         0.4307,
+         2.3217
+        ],
+        "ci90": [
+         0.4932,
+         2.0277
+        ],
+        "p": 1.0
+       }
+      },
+      "sdc_vs_beside": {
+       "log_odds_ratio": 0.5076211923436456,
+       "se": 0.18581802900727457,
+       "odds_ratio": 1.6613,
+       "ci95": [
+        1.1542,
+        2.3913
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.26276033393271025,
+        "ratio": 1.0,
+        "ci95": [
+         0.5975,
+         1.6737
+        ],
+        "ci90": [
+         0.6491,
+         1.5407
+        ],
+        "p": 1.0
+       }
+      }
+     }
+    }
+   },
+   "ahead_and_behind": {
+    "map": {
+     "completed": {
+      "events_in_those_strata": {
+       "sdc": 67,
+       "own": 69,
+       "neighbour": 136,
+       "other": 33
+      },
+      "segments_with_one": 258,
+      "lane": {
+       "log_odds_ratio": 0.18736476759082638,
+       "se": 0.20930375890378883,
+       "odds_ratio": 1.2061,
+       "ci95": [
+        0.8002,
+        1.8178
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.2938884267400775,
+        "ratio": 1.0,
+        "ci95": [
+         0.5621,
+         1.7789
+        ],
+        "ci90": [
+         0.6167,
+         1.6217
+        ],
+        "p": 1.0
+       }
+      },
+      "beyond_the_lane": {
+       "log_odds_ratio": 0.08668764507497498,
+       "se": 0.30140344368004474,
+       "odds_ratio": 1.0906,
+       "ci95": [
+        0.6041,
+        1.9688
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.4254844340182196,
+        "ratio": 1.0,
+        "ci95": [
+         0.4343,
+         2.3024
+        ],
+        "ci90": [
+         0.4966,
+         2.0136
+        ],
+        "p": 1.0
+       }
+      },
+      "sdc_vs_beside": {
+       "log_odds_ratio": 0.2740524126658014,
+       "se": 0.21976120589148548,
+       "odds_ratio": 1.3153,
+       "ci95": [
+        0.855,
+        2.0234
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.3111512249950666,
+        "ratio": 1.0,
+        "ci95": [
+         0.5434,
+         1.8402
+        ],
+        "ci90": [
+         0.5994,
+         1.6684
+        ],
+        "p": 1.0
+       }
+      }
+     },
+     "completed_unweighted": {
+      "events_in_those_strata": {
+       "sdc": 67,
+       "own": 69,
+       "neighbour": 136,
+       "other": 33
+      },
+      "segments_with_one": 258,
+      "lane": {
+       "log_odds_ratio": 0.25663715848514607,
+       "se": 0.20682638711826767,
+       "odds_ratio": 1.2926,
+       "ci95": [
+        0.8618,
+        1.9387
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.2903579615605282,
+        "ratio": 1.0,
+        "ci95": [
+         0.566,
+         1.7667
+        ],
+        "ci90": [
+         0.6202,
+         1.6123
+        ],
+        "p": 1.0
+       }
+      },
+      "beyond_the_lane": {
+       "log_odds_ratio": 0.10994966950008259,
+       "se": 0.3001640907362424,
+       "odds_ratio": 1.1162,
+       "ci95": [
+        0.6198,
+        2.0103
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.42367876417735945,
+        "ratio": 1.0,
+        "ci95": [
+         0.4359,
+         2.2943
+        ],
+        "ci90": [
+         0.4981,
+         2.0076
+        ],
+        "p": 1.0
+       }
+      },
+      "sdc_vs_beside": {
+       "log_odds_ratio": 0.3665868279852287,
+       "se": 0.2199641636106328,
+       "odds_ratio": 1.4428,
+       "ci95": [
+        0.9375,
+        2.2205
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.3113855123414352,
+        "ratio": 1.0,
+        "ci95": [
+         0.5432,
+         1.841
+        ],
+        "ci90": [
+         0.5992,
+         1.669
+        ],
+        "p": 1.0
+       }
+      }
+     },
+     "attempts": {
+      "events_in_those_strata": {
+       "sdc": 121,
+       "own": 113,
+       "neighbour": 267,
+       "other": 73
+      },
+      "segments_with_one": 483,
+      "lane": {
+       "log_odds_ratio": 0.33692196091726656,
+       "se": 0.16096893224463407,
+       "odds_ratio": 1.4006,
+       "ci95": [
+        1.0217,
+        1.9202
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.22679233531597592,
+        "ratio": 1.0,
+        "ci95": [
+         0.6411,
+         1.5597
+        ],
+        "ci90": [
+         0.6886,
+         1.4522
+        ],
+        "p": 1.0
+       }
+      },
+      "beyond_the_lane": {
+       "log_odds_ratio": 0.05936782683268817,
+       "se": 0.2179883477669517,
+       "odds_ratio": 1.0612,
+       "ci95": [
+        0.6922,
+        1.6268
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.3080448661260877,
+        "ratio": 1.0,
+        "ci95": [
+         0.5467,
+         1.829
+        ],
+        "ci90": [
+         0.6025,
+         1.6599
+        ],
+        "p": 1.0
+       }
+      },
+      "sdc_vs_beside": {
+       "log_odds_ratio": 0.3962897877499547,
+       "se": 0.16224506623038637,
+       "odds_ratio": 1.4863,
+       "ci95": [
+        1.0814,
+        2.0427
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.22959147578448721,
+        "ratio": 1.0,
+        "ci95": [
+         0.6376,
+         1.5683
+        ],
+        "ci90": [
+         0.6855,
+         1.4589
+        ],
+        "p": 1.0
+       }
+      }
+     }
+    },
+    "place": {
+     "completed": {
+      "events_in_those_strata": {
+       "sdc": 67,
+       "own": 66,
+       "neighbour": 137,
+       "other": 35
+      },
+      "segments_with_one": 258,
+      "lane": {
+       "log_odds_ratio": 0.10242637874349458,
+       "se": 0.20930762581364834,
+       "odds_ratio": 1.1079,
+       "ci95": [
+        0.7351,
+        1.6697
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.29380510795579595,
+        "ratio": 1.0,
+        "ci95": [
+         0.5622,
+         1.7787
+        ],
+        "ci90": [
+         0.6167,
+         1.6214
+        ],
+        "p": 1.0
+       }
+      },
+      "beyond_the_lane": {
+       "log_odds_ratio": 0.17104701602506678,
+       "se": 0.2957263260899239,
+       "odds_ratio": 1.1865,
+       "ci95": [
+        0.6646,
+        2.1184
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.41746932647916424,
+        "ratio": 1.0,
+        "ci95": [
+         0.4412,
+         2.2665
+        ],
+        "ci90": [
+         0.5032,
+         1.9872
+        ],
+        "p": 1.0
+       }
+      },
+      "sdc_vs_beside": {
+       "log_odds_ratio": 0.27347339476856136,
+       "se": 0.22000051875661628,
+       "odds_ratio": 1.3145,
+       "ci95": [
+        0.8541,
+        2.0232
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.3115061313075265,
+        "ratio": 1.0,
+        "ci95": [
+         0.5431,
+         1.8414
+        ],
+        "ci90": [
+         0.599,
+         1.6693
+        ],
+        "p": 1.0
+       }
+      }
+     },
+     "completed_unweighted": {
+      "events_in_those_strata": {
+       "sdc": 67,
+       "own": 66,
+       "neighbour": 137,
+       "other": 35
+      },
+      "segments_with_one": 258,
+      "lane": {
+       "log_odds_ratio": 0.18518439169951725,
+       "se": 0.2088111099100802,
+       "odds_ratio": 1.2034,
+       "ci95": [
+        0.7992,
+        1.812
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.2931543809562123,
+        "ratio": 1.0,
+        "ci95": [
+         0.5629,
+         1.7764
+        ],
+        "ci90": [
+         0.6174,
+         1.6197
+        ],
+        "p": 1.0
+       }
+      },
+      "beyond_the_lane": {
+       "log_odds_ratio": 0.1808401275285734,
+       "se": 0.2962751251236539,
+       "odds_ratio": 1.1982,
+       "ci95": [
+        0.6704,
+        2.1416
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.41824975459810654,
+        "ratio": 1.0,
+        "ci95": [
+         0.4405,
+         2.27
+        ],
+        "ci90": [
+         0.5026,
+         1.9898
+        ],
+        "p": 1.0
+       }
+      },
+      "sdc_vs_beside": {
+       "log_odds_ratio": 0.36602451922809065,
+       "se": 0.22031139631627847,
+       "odds_ratio": 1.442,
+       "ci95": [
+        0.9363,
+        2.2207
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.3118901022389011,
+        "ratio": 1.0,
+        "ci95": [
+         0.5426,
+         1.8428
+        ],
+        "ci90": [
+         0.5987,
+         1.6704
+        ],
+        "p": 1.0
+       }
+      }
+     },
+     "attempts": {
+      "events_in_those_strata": {
+       "sdc": 121,
+       "own": 107,
+       "neighbour": 263,
+       "other": 84
+      },
+      "segments_with_one": 484,
+      "lane": {
+       "log_odds_ratio": 0.23241120513909774,
+       "se": 0.16708882291004945,
+       "odds_ratio": 1.2616,
+       "ci95": [
+        0.9093,
+        1.7505
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.23538300096085704,
+        "ratio": 1.0,
+        "ci95": [
+         0.6304,
+         1.5862
+        ],
+        "ci90": [
+         0.679,
+         1.4729
+        ],
+        "p": 1.0
+       }
+      },
+      "beyond_the_lane": {
+       "log_odds_ratio": 0.16087248672691273,
+       "se": 0.22263645592769132,
+       "odds_ratio": 1.1745,
+       "ci95": [
+        0.7592,
+        1.8171
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.31457268558853246,
+        "ratio": 1.0,
+        "ci95": [
+         0.5398,
+         1.8525
+        ],
+        "ci90": [
+         0.596,
+         1.6778
+        ],
+        "p": 1.0
+       }
+      },
+      "sdc_vs_beside": {
+       "log_odds_ratio": 0.3932836918660105,
+       "se": 0.16163611884996965,
+       "odds_ratio": 1.4818,
+       "ci95": [
+        1.0795,
+        2.0342
+       ],
+       "over_womd": {
+        "log_ratio": 0.0,
+        "se": 0.2287361069214716,
+        "ratio": 1.0,
+        "ci95": [
+         0.6387,
+         1.5657
+        ],
+        "ci90": [
+         0.6864,
+         1.4568
+        ],
+        "p": 1.0
+       }
+      }
+     }
+    }
+   }
+  },
+  "variants": {
+   "covariates": {
+    "completed": {
+     "events_in_those_strata": {
+      "sdc": 45,
+      "own": 26,
+      "neighbour": 89,
+      "other": 6
+     },
+     "segments_with_one": 151,
+     "lane": {
+      "log_odds_ratio": 0.022534632539608357,
+      "se": 0.30335845757803476,
+      "odds_ratio": 1.0228,
+      "ci95": [
+       0.5644,
+       1.8536
+      ]
+     },
+     "beyond_the_lane": {
+      "log_odds_ratio": 0.2662519850535614,
+      "se": 0.39914415949775994,
+      "odds_ratio": 1.3051,
+      "ci95": [
+       0.5969,
+       2.8536
+      ]
+     },
+     "sdc_vs_beside": {
+      "log_odds_ratio": 0.28878661759316976,
+      "se": 0.25013760448628497,
+      "odds_ratio": 1.3348,
+      "ci95": [
+       0.8175,
+       2.1794
+      ]
+     }
+    },
+    "attempts": {
+     "events_in_those_strata": {
+      "sdc": 86,
+      "own": 44,
+      "neighbour": 152,
+      "other": 17
+     },
+     "segments_with_one": 273,
+     "lane": {
+      "log_odds_ratio": 0.21216554018501857,
+      "se": 0.24840030308463965,
+      "odds_ratio": 1.2364,
+      "ci95": [
+       0.7598,
+       2.0118
+      ]
+     },
+     "beyond_the_lane": {
+      "log_odds_ratio": 0.26870982867748294,
+      "se": 0.3138856937690873,
+      "odds_ratio": 1.3083,
+      "ci95": [
+       0.7072,
+       2.4204
+      ]
+     },
+     "sdc_vs_beside": {
+      "log_odds_ratio": 0.4808753688625015,
+      "se": 0.1910972426680801,
+      "odds_ratio": 1.6175,
+      "ci95": [
+       1.1122,
+       2.3524
+      ]
+     }
+    }
+   },
+   "own_lane_within_15_m": {
+    "completed": {
+     "events_in_those_strata": {
+      "sdc": 45,
+      "own": 30,
+      "neighbour": 89,
+      "other": 6
+     },
+     "segments_with_one": 154,
+     "lane": {
+      "log_odds_ratio": 0.24210796004952082,
+      "se": 0.29459109430042885,
+      "odds_ratio": 1.2739,
+      "ci95": [
+       0.7151,
+       2.2694
+      ]
+     },
+     "beyond_the_lane": {
+      "log_odds_ratio": 0.012455812519537814,
+      "se": 0.38634276383815935,
+      "odds_ratio": 1.0125,
+      "ci95": [
+       0.4748,
+       2.1591
+      ]
+     },
+     "sdc_vs_beside": {
+      "log_odds_ratio": 0.25456377256905866,
+      "se": 0.24131168280632656,
+      "odds_ratio": 1.2899,
+      "ci95": [
+       0.8038,
+       2.07
+      ]
+     }
+    },
+    "attempts": {
+     "events_in_those_strata": {
+      "sdc": 86,
+      "own": 52,
+      "neighbour": 157,
+      "other": 17
+     },
+     "segments_with_one": 280,
+     "lane": {
+      "log_odds_ratio": 0.30625851807800425,
+      "se": 0.22231798086846813,
+      "odds_ratio": 1.3583,
+      "ci95": [
+       0.8785,
+       2.1001
+      ]
+     },
+     "beyond_the_lane": {
+      "log_odds_ratio": 0.17237790140393155,
+      "se": 0.2797550641810676,
+      "odds_ratio": 1.1881,
+      "ci95": [
+       0.6866,
+       2.0559
+      ]
+     },
+     "sdc_vs_beside": {
+      "log_odds_ratio": 0.4786364194819358,
+      "se": 0.18258804118984756,
+      "odds_ratio": 1.6139,
+      "ci95": [
+       1.1284,
+       2.3083
+      ]
+     }
+    }
+   },
+   "lane_by_distance": {
+    "completed": {
+     "events_in_those_strata": {
+      "sdc": 45,
+      "own": 26,
+      "neighbour": 89,
+      "other": 6
+     },
+     "segments_with_one": 151,
+     "lane": {
+      "log_odds_ratio": -0.030556630977432032,
+      "se": 0.3730864146698991,
+      "odds_ratio": 0.9699,
+      "ci95": [
+       0.4668,
+       2.0151
+      ]
+     },
+     "beyond_the_lane": {
+      "log_odds_ratio": 0.3292448706299294,
+      "se": 0.4560864072927796,
+      "odds_ratio": 1.3899,
+      "ci95": [
+       0.5685,
+       3.398
+      ]
+     },
+     "sdc_vs_beside": {
+      "log_odds_ratio": 0.29868823965249736,
+      "se": 0.2420687789655813,
+      "odds_ratio": 1.3481,
+      "ci95": [
+       0.8388,
+       2.1666
+      ]
+     },
+     "lane_30_60_m": {
+      "log_odds_ratio": 0.308802002843055,
+      "se": 0.5301333745070168,
+      "odds_ratio": 1.3618,
+      "ci95": [
+       0.4818,
+       3.8492
+      ]
+     }
+    },
+    "attempts": {
+     "events_in_those_strata": {
+      "sdc": 86,
+      "own": 44,
+      "neighbour": 152,
+      "other": 17
+     },
+     "segments_with_one": 273,
+     "lane": {
+      "log_odds_ratio": 0.16327545320101802,
+      "se": 0.29316823537522596,
+      "odds_ratio": 1.1774,
+      "ci95": [
+       0.6628,
+       2.0915
+      ]
+     },
+     "beyond_the_lane": {
+      "log_odds_ratio": 0.33839842592871583,
+      "se": 0.34898752352437157,
+      "odds_ratio": 1.4027,
+      "ci95": [
+       0.7078,
+       2.7799
+      ]
+     },
+     "sdc_vs_beside": {
+      "log_odds_ratio": 0.5016738791297338,
+      "se": 0.18522859892835505,
+      "odds_ratio": 1.6515,
+      "ci95": [
+       1.1487,
+       2.3743
+      ]
+     },
+     "lane_30_60_m": {
+      "log_odds_ratio": 0.4128071360816052,
+      "se": 0.42212846092332007,
+      "odds_ratio": 1.5111,
+      "ci95": [
+       0.6606,
+       3.4562
+      ]
+     }
+    }
+   },
+   "never_behind_the_sdc": {
+    "completed": {
+     "events_in_those_strata": {
+      "sdc": 45,
+      "own": 25,
+      "neighbour": 89,
+      "other": 6
+     },
+     "segments_with_one": 150,
+     "lane": {
+      "log_odds_ratio": 0.013411041861597065,
+      "se": 0.31028491552729276,
+      "odds_ratio": 1.0135,
+      "ci95": [
+       0.5517,
+       1.8618
+      ]
+     },
+     "beyond_the_lane": {
+      "log_odds_ratio": 0.2860843934698899,
+      "se": 0.4025146012552959,
+      "odds_ratio": 1.3312,
+      "ci95": [
+       0.6048,
+       2.93
+      ]
+     },
+     "sdc_vs_beside": {
+      "log_odds_ratio": 0.299495435331487,
+      "se": 0.24141011356185613,
+      "odds_ratio": 1.3492,
+      "ci95": [
+       0.8406,
+       2.1655
+      ]
+     }
+    },
+    "attempts": {
+     "events_in_those_strata": {
+      "sdc": 83,
+      "own": 41,
+      "neighbour": 149,
+      "other": 16
+     },
+     "segments_with_one": 264,
+     "lane": {
+      "log_odds_ratio": 0.18605639952782715,
+      "se": 0.251716651712506,
+      "odds_ratio": 1.2045,
+      "ci95": [
+       0.7354,
+       1.9727
+      ]
+     },
+     "beyond_the_lane": {
+      "log_odds_ratio": 0.3201191453391846,
+      "se": 0.31460132868096324,
+      "odds_ratio": 1.3773,
+      "ci95": [
+       0.7434,
+       2.5516
+      ]
+     },
+     "sdc_vs_beside": {
+      "log_odds_ratio": 0.5061755448670118,
+      "se": 0.18742824044612105,
+      "odds_ratio": 1.6589,
+      "ci95": [
+       1.1489,
+       2.3954
+      ]
+     }
+    }
+   },
+   "neighbours_without_possible_cutters": {
+    "completed": {
+     "events_in_those_strata": {
+      "sdc": 45,
+      "own": 26,
+      "neighbour": 80,
+      "other": 17
+     },
+     "segments_with_one": 153,
+     "lane": {
+      "log_odds_ratio": -0.044603274091690494,
+      "se": 0.3354702099711592,
+      "odds_ratio": 0.9564,
+      "ci95": [
+       0.4955,
+       1.8458
+      ]
+     },
+     "beyond_the_lane": {
+      "log_odds_ratio": 0.35661032014309024,
+      "se": 0.42669217703913764,
+      "odds_ratio": 1.4285,
+      "ci95": [
+       0.619,
+       3.2967
+      ]
+     },
+     "sdc_vs_beside": {
+      "log_odds_ratio": 0.31200704605139973,
+      "se": 0.243490260590663,
+      "odds_ratio": 1.3662,
+      "ci95": [
+       0.8477,
+       2.2017
+      ]
+     }
+    },
+    "attempts": {
+     "events_in_those_strata": {
+      "sdc": 86,
+      "own": 44,
+      "neighbour": 136,
+      "other": 35
+     },
+     "segments_with_one": 275,
+     "lane": {
+      "log_odds_ratio": 0.10102265201933808,
+      "se": 0.27755414283393803,
+      "odds_ratio": 1.1063,
+      "ci95": [
+       0.6421,
+       1.906
+      ]
+     },
+     "beyond_the_lane": {
+      "log_odds_ratio": 0.39533591811054264,
+      "se": 0.33113840554829216,
+      "odds_ratio": 1.4849,
+      "ci95": [
+       0.7759,
+       2.8416
+      ]
+     },
+     "sdc_vs_beside": {
+      "log_odds_ratio": 0.4963585701298807,
+      "se": 0.18478098989006864,
+      "odds_ratio": 1.6427,
+      "ci95": [
+       1.1436,
+       2.3597
+      ]
+     }
+    }
    }
   }
  },
@@ -9961,7 +14367,8 @@
         3.0618
        ],
        "p": 1.0
-      }
+      },
+      "few": true
      },
      "conditional_logit_adjusted": {
       "log_odds_ratio": -0.01062082607669488,
@@ -9988,7 +14395,8 @@
         3.1231
        ],
        "p": 1.0
-      }
+      },
+      "few": true
      },
      "mantel_haenszel": {
       "log_odds_ratio": 0.06659782506628861,
@@ -10048,7 +14456,8 @@
         3.0252
        ],
        "p": 1.0
-      }
+      },
+      "few": true
      },
      "conditional_logit_adjusted": {
       "log_odds_ratio": 0.08138182420212604,
@@ -10075,7 +14484,8 @@
         3.0803
        ],
        "p": 1.0
-      }
+      },
+      "few": true
      },
      "mantel_haenszel": {
       "log_odds_ratio": 0.18387339023938074,
@@ -10135,7 +14545,8 @@
         3.1277
        ],
        "p": 1.0
-      }
+      },
+      "few": true
      },
      "conditional_logit_adjusted": {
       "log_odds_ratio": -0.09902313840238144,
@@ -10162,7 +14573,8 @@
         3.1939
        ],
        "p": 1.0
-      }
+      },
+      "few": true
      },
      "mantel_haenszel": {
       "log_odds_ratio": -0.052234822699115405,
@@ -10388,7 +14800,21 @@
       "ci95": [
        0.7326,
        1.431
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 0.2416868758328868,
+       "ratio": 1.0,
+       "ci95": [
+        0.6227,
+        1.6059
+       ],
+       "ci90": [
+        0.6719,
+        1.4882
+       ],
+       "p": 1.0
+      }
      },
      "in_the_sdcs_lane_within_15_m": {
       "rows": 54,
@@ -10399,7 +14825,22 @@
       "ci95": [
        0.6501,
        2.859
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 0.5219421316262219,
+       "ratio": 1.0,
+       "ci95": [
+        0.3595,
+        2.7815
+       ],
+       "ci90": [
+        0.4238,
+        2.3598
+       ],
+       "p": 1.0
+      },
+      "few": true
      },
      "behind_more_than_45_m": {
       "rows": 913,
@@ -10410,7 +14851,21 @@
       "ci95": [
        0.5055,
        0.9704
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 0.23501854648734236,
+       "ratio": 1.0,
+       "ci95": [
+        0.6309,
+        1.5851
+       ],
+       "ci90": [
+        0.6794,
+        1.472
+       ],
+       "p": 1.0
+      }
      },
      "behind_30_45_m": {
       "rows": 593,
@@ -10421,7 +14876,21 @@
       "ci95": [
        0.5582,
        1.1528
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 0.26189490910803254,
+       "ratio": 1.0,
+       "ci95": [
+        0.5985,
+        1.6708
+       ],
+       "ci90": [
+        0.65,
+        1.5385
+       ],
+       "p": 1.0
+      }
      },
      "behind_15_30_m": {
       "rows": 534,
@@ -10432,7 +14901,21 @@
       "ci95": [
        0.4559,
        0.954
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 0.26603425803419506,
+       "ratio": 1.0,
+       "ci95": [
+        0.5937,
+        1.6844
+       ],
+       "ci90": [
+        0.6456,
+        1.549
+       ],
+       "p": 1.0
+      }
      },
      "ahead_15_30_m": {
       "rows": 482,
@@ -10443,7 +14926,21 @@
       "ci95": [
        0.8287,
        1.7477
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 0.2681153874379376,
+       "ratio": 1.0,
+       "ci95": [
+        0.5913,
+        1.6913
+       ],
+       "ci90": [
+        0.6434,
+        1.5543
+       ],
+       "p": 1.0
+      }
      },
      "ahead_30_45_m": {
       "rows": 234,
@@ -10454,7 +14951,21 @@
       "ci95": [
        0.4993,
        1.3278
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 0.3482239321473466,
+       "ratio": 1.0,
+       "ci95": [
+        0.5053,
+        1.9789
+       ],
+       "ci90": [
+        0.5639,
+        1.7733
+       ],
+       "p": 1.0
+      }
      },
      "ahead_more_than_45_m": {
       "rows": 26,
@@ -10465,7 +14976,22 @@
       "ci95": [
        0.0299,
        2.3925
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 1.5806759699053634,
+       "ratio": 1.0,
+       "ci95": [
+        0.0451,
+        22.1564
+       ],
+       "ci90": [
+        0.0743,
+        13.4666
+       ],
+       "p": 1.0
+      },
+      "few": true
      }
     },
     "attempts": {
@@ -10482,7 +15008,21 @@
       "ci95": [
        1.1019,
        1.786
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 0.17422634039241325,
+       "ratio": 1.0,
+       "ci95": [
+        0.7107,
+        1.407
+       ],
+       "ci90": [
+        0.7508,
+        1.3319
+       ],
+       "p": 1.0
+      }
      },
      "in_the_sdcs_lane_within_15_m": {
       "rows": 131,
@@ -10493,7 +15033,21 @@
       "ci95": [
        0.7318,
        2.0364
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 0.3650008427875191,
+       "ratio": 1.0,
+       "ci95": [
+        0.489,
+        2.045
+       ],
+       "ci90": [
+        0.5486,
+        1.8229
+       ],
+       "p": 1.0
+      }
      },
      "behind_more_than_45_m": {
       "rows": 1472,
@@ -10504,7 +15058,21 @@
       "ci95": [
        0.5201,
        0.8465
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 0.17539447461898794,
+       "ratio": 1.0,
+       "ci95": [
+        0.7091,
+        1.4103
+       ],
+       "ci90": [
+        0.7494,
+        1.3345
+       ],
+       "p": 1.0
+      }
      },
      "behind_30_45_m": {
       "rows": 1086,
@@ -10515,7 +15083,21 @@
       "ci95": [
        0.5939,
        0.9786
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 0.1804255774972829,
+       "ratio": 1.0,
+       "ci95": [
+        0.7021,
+        1.4242
+       ],
+       "ci90": [
+        0.7432,
+        1.3455
+       ],
+       "p": 1.0
+      }
      },
      "behind_15_30_m": {
       "rows": 991,
@@ -10526,7 +15108,21 @@
       "ci95": [
        0.5546,
        0.9324
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 0.18726939450186703,
+       "ratio": 1.0,
+       "ci95": [
+        0.6928,
+        1.4435
+       ],
+       "ci90": [
+        0.7349,
+        1.3608
+       ],
+       "p": 1.0
+      }
      },
      "ahead_15_30_m": {
       "rows": 821,
@@ -10537,7 +15133,21 @@
       "ci95": [
        1.0092,
        1.6764
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 0.18229972911351577,
+       "ratio": 1.0,
+       "ci95": [
+        0.6996,
+        1.4295
+       ],
+       "ci90": [
+        0.7409,
+        1.3497
+       ],
+       "p": 1.0
+      }
      },
      "ahead_30_45_m": {
       "rows": 367,
@@ -10548,7 +15158,21 @@
       "ci95": [
        0.6585,
        1.3487
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 0.2567951031433631,
+       "ratio": 1.0,
+       "ci95": [
+        0.6045,
+        1.6542
+       ],
+       "ci90": [
+        0.6555,
+        1.5257
+       ],
+       "p": 1.0
+      }
      },
      "ahead_more_than_45_m": {
       "rows": 43,
@@ -10559,7 +15183,22 @@
       "ci95": [
        0.1109,
        1.6088
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 0.9648091157875692,
+       "ratio": 1.0,
+       "ci95": [
+        0.1509,
+        6.6262
+       ],
+       "ci90": [
+        0.2045,
+        4.8896
+       ],
+       "p": 1.0
+      },
+      "few": true
      }
     }
    },
@@ -10578,7 +15217,21 @@
       "ci95": [
        0.879,
        1.9912
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 0.2952473636268694,
+       "ratio": 1.0,
+       "ci95": [
+        0.5606,
+        1.7837
+       ],
+       "ci90": [
+        0.6153,
+        1.6253
+       ],
+       "p": 1.0
+      }
      },
      "in_the_sdcs_lane_within_15_m": {
       "rows": 38,
@@ -10589,7 +15242,22 @@
       "ci95": [
        0.4071,
        2.403
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 0.6216781387762054,
+       "ratio": 1.0,
+       "ci95": [
+        0.2957,
+        3.3821
+       ],
+       "ci90": [
+        0.3596,
+        2.7806
+       ],
+       "p": 1.0
+      },
+      "few": true
      },
      "behind_more_than_45_m": {
       "rows": 653,
@@ -10600,7 +15268,21 @@
       "ci95": [
        0.4944,
        1.0766
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 0.2804866065961842,
+       "ratio": 1.0,
+       "ci95": [
+        0.5771,
+        1.7328
+       ],
+       "ci90": [
+        0.6304,
+        1.5863
+       ],
+       "p": 1.0
+      }
      },
      "behind_30_45_m": {
       "rows": 430,
@@ -10611,7 +15293,21 @@
       "ci95": [
        0.6229,
        1.4226
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 0.2978193874595857,
+       "ratio": 1.0,
+       "ci95": [
+        0.5578,
+        1.7927
+       ],
+       "ci90": [
+        0.6127,
+        1.6322
+       ],
+       "p": 1.0
+      }
      },
      "behind_15_30_m": {
       "rows": 359,
@@ -10622,7 +15318,21 @@
       "ci95": [
        0.391,
        0.963
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 0.32464962988894,
+       "ratio": 1.0,
+       "ci95": [
+        0.5292,
+        1.8895
+       ],
+       "ci90": [
+        0.5862,
+        1.7058
+       ],
+       "p": 1.0
+      }
      },
      "ahead_15_30_m": {
       "rows": 342,
@@ -10633,7 +15343,21 @@
       "ci95": [
        0.8162,
        1.951
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 0.3128288765413036,
+       "ratio": 1.0,
+       "ci95": [
+        0.5416,
+        1.8462
+       ],
+       "ci90": [
+        0.5977,
+        1.673
+       ],
+       "p": 1.0
+      }
      },
      "ahead_30_45_m": {
       "rows": 186,
@@ -10644,7 +15368,21 @@
       "ci95": [
        0.4264,
        1.3393
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 0.40681806825482647,
+       "ratio": 1.0,
+       "ci95": [
+        0.4505,
+        2.2197
+       ],
+       "ci90": [
+        0.5121,
+        1.9527
+       ],
+       "p": 1.0
+      }
      },
      "ahead_more_than_45_m": {
       "rows": 23,
@@ -10655,7 +15393,22 @@
       "ci95": [
        0.0353,
        2.9362
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 1.595091907329645,
+       "ratio": 1.0,
+       "ci95": [
+        0.0439,
+        22.7913
+       ],
+       "ci90": [
+        0.0725,
+        13.7898
+       ],
+       "p": 1.0
+      },
+      "few": true
      }
     },
     "attempts": {
@@ -10672,7 +15425,21 @@
       "ci95": [
        1.037,
        1.864
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 0.21155321857079795,
+       "ratio": 1.0,
+       "ci95": [
+        0.6606,
+        1.5138
+       ],
+       "ci90": [
+        0.7061,
+        1.4162
+       ],
+       "p": 1.0
+      }
      },
      "in_the_sdcs_lane_within_15_m": {
       "rows": 80,
@@ -10683,7 +15450,21 @@
       "ci95": [
        0.5644,
        2.0506
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 0.45922149764100567,
+       "ratio": 1.0,
+       "ci95": [
+        0.4065,
+        2.4598
+       ],
+       "ci90": [
+        0.4698,
+        2.1285
+       ],
+       "p": 1.0
+      }
      },
      "behind_more_than_45_m": {
       "rows": 1082,
@@ -10694,7 +15475,21 @@
       "ci95": [
        0.4637,
        0.8127
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 0.20165784681876736,
+       "ratio": 1.0,
+       "ci95": [
+        0.6735,
+        1.4848
+       ],
+       "ci90": [
+        0.7177,
+        1.3934
+       ],
+       "p": 1.0
+      }
      },
      "behind_30_45_m": {
       "rows": 815,
@@ -10705,7 +15500,21 @@
       "ci95": [
        0.5282,
        0.9545
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 0.21371852825542925,
+       "ratio": 1.0,
+       "ci95": [
+        0.6578,
+        1.5203
+       ],
+       "ci90": [
+        0.7036,
+        1.4213
+       ],
+       "p": 1.0
+      }
      },
      "behind_15_30_m": {
       "rows": 694,
@@ -10716,7 +15525,21 @@
       "ci95": [
        0.4427,
        0.8363
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 0.22916643104319692,
+       "ratio": 1.0,
+       "ci95": [
+        0.6382,
+        1.567
+       ],
+       "ci90": [
+        0.6859,
+        1.4579
+       ],
+       "p": 1.0
+      }
      },
      "ahead_15_30_m": {
       "rows": 559,
@@ -10727,7 +15550,21 @@
       "ci95": [
        0.9898,
        1.8326
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 0.2214639348781246,
+       "ratio": 1.0,
+       "ci95": [
+        0.6479,
+        1.5435
+       ],
+       "ci90": [
+        0.6947,
+        1.4395
+       ],
+       "p": 1.0
+      }
      },
      "ahead_30_45_m": {
       "rows": 274,
@@ -10738,7 +15575,21 @@
       "ci95": [
        0.5601,
        1.2754
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 0.2941141783478393,
+       "ratio": 1.0,
+       "ci95": [
+        0.5619,
+        1.7797
+       ],
+       "ci90": [
+        0.6164,
+        1.6223
+       ],
+       "p": 1.0
+      }
      },
      "ahead_more_than_45_m": {
       "rows": 33,
@@ -10749,7 +15600,22 @@
       "ci95": [
        0.0546,
        1.6292
-      ]
+      ],
+      "over_womd": {
+       "log_ratio": 0.0,
+       "se": 1.225024745394232,
+       "ratio": 1.0,
+       "ci95": [
+        0.0906,
+        11.0347
+       ],
+       "ci90": [
+        0.1333,
+        7.502
+       ],
+       "p": 1.0
+      },
+      "few": true
      }
     }
    }
@@ -10777,49 +15643,6 @@
    }
   }
  },
- "beyond_the_lane": {
-  "log_ratio": 0.4765309844494868,
-  "se": 0.5727856590701855,
-  "ratio": 1.6105,
-  "ci95": [
-   0.5241,
-   4.949
-  ],
-  "ci90": [
-   0.6277,
-   4.132
-  ],
-  "p": 0.40543524059055047,
-  "womd": {
-   "log_ratio": 0.4765309844494868,
-   "se": 0.5681802443247186,
-   "ratio": 1.6105,
-   "ci95": [
-    0.5288,
-    4.9046
-   ],
-   "ci90": [
-    0.6325,
-    4.1008
-   ],
-   "p": 0.40163944317900635
-  },
-  "over_womd": {
-   "log_ratio": 0.0,
-   "se": 0.8067912997035626,
-   "ratio": 1.0,
-   "ci95": [
-    0.2057,
-    4.8613
-   ],
-   "ci90": [
-    0.2652,
-    3.7704
-   ],
-   "p": 1.0
-  }
- },
- "by_city": null,
  "attempts": {
   "rows": {
    "sdc": 70340,
@@ -11339,8 +16162,9 @@
  "provenance": {
   "external": "dev",
   "tag": null,
-  "commit": "0a82300308786d76d668a25c7ce40e012ee1f17d",
-  "code_modified_since_commit": true,
+  "tag_commit": null,
+  "commit": "5b7b422c45eec130c49beb424e2a7f3cca9f37a8",
+  "code_modified_since_commit": false,
   "argv": [],
   "deviation": null,
   "manifest_sha256": null,
