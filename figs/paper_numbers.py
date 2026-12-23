@@ -42,6 +42,15 @@ Keys are dotted, <subject>.<sample>.<detail>, sample = conf (confirmation part),
   step.S.<road>.registered|near.every|along|beside   H1 on fewer rows and followers, every cut-in counted once
   place.S.<road>.<place>       odds against the human followers beside the SDC: sdc, own (in its lane, within 15 m), back15|30|45,
                                front15|30|45; .try attempts
+  lane.S.<ratio>               the lane told from the SDC (post hoc, deviation D5; womdcut/lane_match.py), one model of the followers beside the SDC
+                               and 15 to 60 m ahead of it: own (a human follower in the SDC's lane against one in a neighbour's), beyond (the
+                               SDC against a human follower in its lane), total (their product): or, ci, ci90, p; .try attempts, .plain without
+                               weights, .place lanes told by the distance across the SDC's heading; lane.S.n.sdc|own|next|third, the
+                               cut-ins behind them; lane.S.both... the same with the followers 15 to 45 m behind the SDC as well
+  lane.S.pair.<range>.next|others   by pairs: the SDC's lane against a neighbour's or all others; range = near (15-40 m ahead), ahead (15-60 m),
+                               behind (15-45 m): or, ci; .rest, the main comparison over it
+  lane.S.check.drive|apart|jack     the main comparison of D4 with standard errors over drives, on the segments that share no time with
+                               another one, and by a jackknife that estimates the weights anew: or, ci
   kept.S.<follower>.t1 ... t6  share of the cutters of H1's rows still on record; .near those expected to stay within 60 m; .line after
                                they touched the line, and n; follower = sdc, beside, along, other
   weight.S.<follower>          mean, max of a cut-in's weight outside junctions (.try: an attempt's); need, median length of record it takes
@@ -53,7 +62,7 @@ Keys are dotted, <subject>.<sample>.<detail>, sample = conf (confirmation part),
                                m30, m60.mh|segments|strata (both estimators within 30 and 60 m on the same rows): or, ci, nsdc, nhdv
   more.S.full|other.H2 ...     H2, H3, H5 for followers on record throughout, and for the others: b, ci, nsdc, nhdv
   n.S, seg.S, overlap, stitch, ooi, data, box    counts
-  like.nu, step.nu, place.nu, kept.nu, weight.nu, near.nu    nuPlan (s62, the frozen external plan): as above, with the hand-driven
+  like.nu, step.nu, place.nu, kept.nu, weight.nu, near.nu, lane.nu    nuPlan (s62, the frozen external plan): as above, with the hand-driven
                                ego in the place of the SDC (sdc) and human followers (hdv); .over the ratio to WOMD's
                                confirmation part: or, ci
   nu.N1, nu.N2                 the family of the external plan: p, pholm, decision, ci90 (N2: ratio, ci); nu.reading its reading
@@ -96,19 +105,19 @@ FILES = {
              "gap": "confirm/cutin_by_gap.D1.json", "events": "confirm/interactions.json",
              "response": "confirm/response_dynamics.json", "headway": "confirm/headway_recovery.json",
              "post_checks": "confirm/cutin_checks.D3.json", "post_headway": "confirm/headway_recovery.D3.json",
-             "alike": "confirm/cutin_checks.D4.json", "near": "confirm/headway_recovery.D4.json"},
+             "alike": "confirm/cutin_checks.D4.json", "near": "confirm/headway_recovery.D4.json", "lane": "confirm/lane_match.D5.json"},
     "val": {"family": "validation/confirmatory.json", "drives": "validation/confirmatory.json",
             "hazard": "validation/cutin_hazard.json", "checks": "validation/cutin_checks.json",
             "gap": "validation/cutin_by_gap.json", "events": "validation/interactions.json",
             "response": "validation/response_dynamics.json", "headway": "validation/headway_recovery.json",
             "post_checks": "validation/cutin_checks.V1.json", "post_headway": "validation/headway_recovery.V1.json",
-            "alike": "validation/cutin_checks.V2.json", "near": "validation/headway_recovery.V2.json"},
+            "alike": "validation/cutin_checks.V2.json", "near": "validation/headway_recovery.V2.json", "lane": "validation/lane_match.V3.json"},
     "dev": {"family": "dev/confirmatory.json", "drives": "dev/confirmatory.json",
             "hazard": "dev/cutin_hazard.json", "checks": "dev/cutin_checks.json",
             "gap": "dev/cutin_by_gap.json", "events": "dev/interactions.json",
             "response": "dev/response_dynamics.json", "headway": "dev/headway_recovery.json",
             "post_checks": "dev/cutin_checks.json", "post_headway": "dev/headway_recovery.json",
-            "alike": "dev/cutin_checks.json", "near": "dev/headway_recovery.json"},
+            "alike": "dev/cutin_checks.json", "near": "dev/headway_recovery.json", "lane": "dev/lane_match.json"},
 }
 NUPLAN = "external/nuplan_h1.json"       # s62, run once after the tag prereg-v1-external
 BENCH = "external/tgsim_bench.json"      # s63, the same
@@ -145,6 +154,10 @@ ESTIMATORS = {"conditional_logit": "", "conditional_logit_adjusted": ".adj", "ma
 FOLLOWERS = {"sdc": "sdc", "human_beside_sdc": "beside", "human_with_sdc": "along", "human_other_direction": "other"}
 PLACES = {"behind_more_than_45_m": "back45", "behind_30_45_m": "back30", "behind_15_30_m": "back15", "sdc": "sdc",
           "in_the_sdcs_lane_within_15_m": "own", "ahead_15_30_m": "front15", "ahead_30_45_m": "front30", "ahead_more_than_45_m": "front45"}
+LANE_ALONG = {"ahead": "", "ahead_and_behind": "both."}              # deviation D5 (womdcut/lane_match.py)
+LANE_WAYS = {"map": "", "place": ".place"}
+LANE_RATIOS = {"lane": "own", "beyond_the_lane": "beyond", "sdc_vs_beside": "total"}
+LANE_RANGES = {"ahead_15_40_m": "near", "ahead_15_60_m": "ahead", "behind_15_45_m": "behind"}
 MAIN = "outside_junctions"       # the rows of the main comparison of D4, with the followers beside the SDC
 LIMITS = {"all": "all", "within_15_m": "within15", "within_30_m": "within30", "within_45_m": "within45"}
 LANE_STRATA = {"lane_b": "lane", "side": "side", "fine_gap": "bands", "lane_b_and_fine_gap": "lanebands"}
@@ -153,7 +166,7 @@ ATTEMPTS = {"attempts": "try", "attempts_reach_0.3_m": "reach", "completed": "do
 COMPLETE = {"complete": "full", "other": "other"}
 MEASURES = {"H2": ("follower_is_sdc", "H2_response"), "H3": ("follower_is_sdc", "H3_f_min_after"), "H5": ("cutter_is_sdc", "H5_response")}
 # keys that come from the post hoc blocks: extra strata, exposure and balance of H1's rows, event-time curves, D4
-POST_HOC = re.compile(rf"H1\.\w+\.({'|'.join(EXTRA_STRATA.values())}|rate|hours|rows)\.|bal\.|curve\.|(like|step|place|kept|weight|near|more|nu|tg)\.")
+POST_HOC = re.compile(rf"H1\.\w+\.({'|'.join(EXTRA_STRATA.values())}|rate|hours|rows)\.|bal\.|curve\.|(like|step|place|kept|weight|near|more|lane|nu|tg)\.")
 Z95, Z90 = 1.96, 1.645      # as s50 and s51
 MIN_EVENTS = 15             # as the contrasts of s43, s44 and s48
 
@@ -866,6 +879,41 @@ def recorded_alike(n: Numbers, s: str, x: Node) -> None:
         n.put(f"weight.{s}.{g}.need", x["need_s"][name]["median"], fix(1))
 
 
+def lane(n: Numbers, s: str) -> None:
+    """s54, deviations D5 and V3: the lane of the SDC told from the SDC."""
+    if n.block(s, "lane", "together") is not None:
+        lane_ratios(n, s, n.file(FILES[s]["lane"]))
+
+
+def lane_ratios(n: Numbers, s: str, f: Node) -> None:
+    """womdcut/lane_match.py: estimates(), and main_checks() where they are."""
+    x = f["together"]
+    for along, a in LANE_ALONG.items():
+        for way, w in LANE_WAYS.items():
+            for outcome in ("completed", "completed_unweighted", "attempts"):
+                q = x[along][way][outcome]
+                for name, k in LANE_RATIOS.items():
+                    key = f"lane.{s}.{a}{k}{w}{OUTCOMES[outcome]}"
+                    if q[name]["log_odds_ratio"].value is None:
+                        continue
+                    odds(n, key, q[name], "ci95")
+                    b, se = q[name]["log_odds_ratio"].value, q[name]["se"].value
+                    n.derive(f"{key}.ci90", [math.exp(b - Z90 * se), math.exp(b + Z90 * se)], interval(2), f"90% interval of {q[name].source}")
+                    n.derive(f"{key}.p", math.erfc(abs(b / se) / math.sqrt(2)), pval, f"two-sided p of log_odds_ratio / se of {q[name].source}")
+                for who, k in {"sdc": "sdc", "own": "own", "neighbour": "next", "other": "third"}.items():
+                    n.put(f"lane.{s}.{a}n{w}{OUTCOMES[outcome]}.{k}", q["events_in_those_strata"][who], count)
+    for limits, a in LANE_RANGES.items():
+        for pair, k in {"sdc_vs_neighbour": "next", "sdc_vs_others": "others"}.items():
+            q = f["lane"][limits]["map"][pair]["completed"]
+            if q["log_odds_ratio"].value is not None:
+                odds(n, f"lane.{s}.pair.{a}.{k}", q, "ci95")
+                odds(n, f"lane.{s}.pair.{a}.{k}.rest", q["beyond_the_lane"], "ci95")
+    for name, k in {"by_drive": "drive", "independent_segments": "apart", "jackknife": "jack"}.items() if "main_checks" in f else ():
+        q = f["main_checks"][name]["completed"]
+        if q["log_odds_ratio"].value is not None:
+            odds(n, f"lane.{s}.check.{k}", q, "ci95")
+
+
 def main_comparison(x: Node) -> Node:
     """The estimate of D4 that is read, from post_hoc_h1_like_for_like."""
     return x["designs"][MAIN]["beside_sdc"]["completed"]["conditional_logit"]
@@ -904,6 +952,12 @@ def nuplan(n: Numbers) -> None:
                 over(n, f"like.nu.{r}.{d}.over", q["over_womd"])
     if x["beyond_the_lane"].value is not None:
         over(n, "like.nu.out.beside.overlane.over", x["beyond_the_lane"]["over_womd"])
+    if "lane" in x:
+        lane_ratios(n, "nu", x["lane"])
+        for name, k in LANE_RATIOS.items():
+            q = x["lane"]["together"]["ahead"]["map"]["completed"][name]
+            if q["over_womd"].value is not None:
+                over(n, f"lane.nu.{k}.over", q["over_womd"])
     events_or_none(n, "nu.H1", x["registered"])
     over(n, "nu.H1.over", x["registered"]["over_womd"])
     for h in HYPOTHESES[1:]:
@@ -1077,7 +1131,7 @@ def build(results: Path = RESULTS) -> Numbers:
     for s in FILES:
         for part in (family, gap_bands, hazard, checks, responses, headway):
             part(n, s)
-        for part in (post_hoc_h1, curves, like_for_like, near_sdc, more_checks, compare_post_hoc):       # never a reason to stop: what they miss is listed
+        for part in (post_hoc_h1, curves, like_for_like, lane, near_sdc, more_checks, compare_post_hoc):       # never a reason to stop: what they miss is listed
             try:
                 part(n, s)
             except MissingPath as e:
