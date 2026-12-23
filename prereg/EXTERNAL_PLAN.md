@@ -1,6 +1,6 @@
 # External checks on nuPlan and TGSIM
 
-**Status: DRAFT 4, 2026-12-22. Not frozen. No comparison between a reference vehicle and other vehicles has been computed on
+**Status: DRAFT 5, 2026-12-23. Not frozen. No comparison between a reference vehicle and other vehicles has been computed on
 nuPlan, and none on TGSIM outside the development site.** The plan is frozen by the git tag `prereg-v1-external` together with
 the code and a manifest of the inputs (`prereg/data_manifest_external.json`, checked by `womdcut/external.py`); each analysis
 script is then run once. Later changes need an entry `X<n>` in `prereg/DEVIATIONS.md`.
@@ -11,7 +11,7 @@ The pattern confirmed on the Waymo Open Motion Dataset (WOMD) has three groups o
 (a) **viewpoint**: the data-collection vehicle (SDC) measures itself exactly and everyone else through its sensors, so events
 around it may be seen or measured differently from events between other vehicles. Deviation D4 found two ways in which this raises
 the odds ratio of H1 (records that end early, and the places of the human followers) and defines a comparison that should be free of
-them: the SDC against the human followers beside it;
+them: the SDC against the human followers beside it, at the same instant and outside junctions;
 (b) **appearance**: the SDC is visibly a sensor vehicle, whoever drives it;
 (c) **behaviour**: the way the SDC drives, automated or not, invites cut-ins and yields to them.
 
@@ -27,8 +27,10 @@ Neither dataset tests H1-H5 on an automated vehicle, and neither is presented as
 - **nuPlan.** Documentation, sizes, terms (accepted by an author on 2026-12-21, before any download). The mini split (64 logs,
   7.2 h): structure, lane and track checks, and single counts (opportunity rows with the ego as follower, cut-ins ahead of the
   ego, lane changes in total). Nothing was compared between the ego and other followers; the analysis script ran on mini only
-  with scrambled labels (the ego's rows dropped, a random other follower of each segment in its place). Of val and test: file
-  names and sizes, then the converted segments, whose tables were built but not analysed. TODO-N: say what was counted.
+  with scrambled labels: the ego's rows dropped, and in its place in each segment a human follower drawn at random among those that
+  were beside it, with the rows in which they were. Comparisons among human followers (by their place along the road, and in the ego's
+  lane against other lanes) were computed on mini as they are. The logs of mini are not among those analysed below. Of val and
+  test: file names and sizes, then the converted segments, whose tables were built but not analysed. TODO-N: say what was counted.
 - **TGSIM.** All five sites: loading, row counts, lane geometry. The development site 6a6e-vfvi (I-90/I-94 moving): everything
   in section 4. From published server-side aggregates, a rough count of human lane entries ahead of the ACC cars on I-294
   (16-36 within 40-150 m) and 420 human lane changes there.
@@ -50,22 +52,23 @@ apart, and only connectors that turn by 30 degrees or more are marked as junctio
 (`qc/nuplan_structure.py`, block `m5_on_womd`).
 
 **Estimate.** The main comparison of deviation D4, by the same code (`womdcut/like_for_like.py`, called by
-`womdcut/nuplan_h1.py` and `scripts/s62_nuplan_h1.py`) with the ego in the place of the SDC: the rows of H1 (human cutters, follower
-fully behind, cutter within 60 m of the ego) whose cutter is expected to be within 60 m of the ego 3.5 s later; F = the ego against F = a
-human-driven vehicle beside it (same direction, centre within 15 m along the ego's heading); the Mantel-Haenszel odds ratio within
-segment x lag-gap band x cutter-speed band; every cut-in weighted for the records that end early, with curves estimated on nuPlan. It
-is computed on all rows and on those outside junctions (nuPlan: connectors that turn by 30 degrees or more). nuPlan segments
-are cut from continuous logs without regard to interactions, so no vehicle is mined. The standard error of the log odds ratio comes
-from 2,000 bootstrap draws of drives (a drive holds many consecutive segments; WOMD draws segments). On the WOMD development
-subset the script reproduces H1 to H5 of `scripts/s50_confirmatory.py` and the blocks of deviation D4 exactly.
+`womdcut/nuplan_h1.py` and `scripts/s62_nuplan_h1.py`) with the ego in the place of the SDC. Rows: those of H1 (human cutters,
+follower fully behind, cutter within 60 m of the ego) outside junctions (nuPlan: connectors that turn by 30 degrees or more) whose
+cutter is expected to be within 60 m of the ego 3.5 s later. Followers: the ego against the human-driven vehicles beside it, that
+is, in the same direction, in another lane (centre 1.5 m or more to the side) and with the centre within 15 m along the ego's
+heading. Estimator: the conditional logit within segment and instant, with the bands of the lag gap and of the cutter's speed as
+covariates. Every cut-in is weighted for the records that end early, with curves estimated on nuPlan. nuPlan segments are cut from
+continuous logs without regard to interactions, so no vehicle is mined. The standard error of the log odds ratio is clustered by
+drive (a drive holds many consecutive segments; WOMD clusters by segment). On the WOMD development subset the script reproduces H1
+to H5 of `scripts/s50_confirmatory.py` and the blocks of deviation D4 exactly.
 
-**Family** (Holm over the four two-sided tests, level 0.05), for each of the two sets of rows
+**Family** (Holm over the two two-sided tests, level 0.05)
 - **N1**: the odds ratio of nuPlan equals 1. "Difference" if the corrected p < 0.05; "equivalent" if not and the 90% interval lies
   inside 0.80-1.25; "inconclusive" otherwise.
-- **N2**: the odds ratio of nuPlan equals that of the same comparison on WOMD's confirmation part (TODO-D4: values): z-test on the
+- **N2**: the odds ratio of nuPlan equals that of the same comparison on WOMD's confirmation part (TODO-D4: value): z-test on the
   difference of the log odds ratios, independent samples, with the standard error of the result on file.
 
-**Reading, fixed in advance** (for each set of rows; WOMD = the same comparison on the confirmation part)
+**Reading, fixed in advance** (WOMD = the same comparison on the confirmation part)
 
 | Outcome | Reading in the paper |
 |---|---|
@@ -81,13 +84,14 @@ nuPlan's operators were told to drive "safely, confidently and assertively" (nuP
 on less than the average human follower, which would hide an effect of look or viewpoint. The cities, roads and label pipelines
 differ too, and WOMD's segments were selected while nuPlan's were not. This is said wherever N1 and N2 are read.
 
-**Power.** TODO-N: with the standard errors of deviation D4 on the development subset (0.220 from 57 and 65 cut-ins in informative
-strata on all rows, 0.277 from 36 and 36 outside junctions) and the cut-ins ahead of the ego projected from mini.
+**Power.** TODO-N: from the standard error of the main comparison on the WOMD development subset (0.31 from 25 and 34 cut-ins in
+informative instants) and the cut-ins ahead of the ego projected from mini.
 
 **Secondary** (no correction for multiple tests, labelled as such)
 1. H1 as registered for WOMD, and its ratio to WOMD's H1; the steps from there to the main comparison.
-2. All of `womdcut/like_for_like.py`: other limits, the same instant, the same cutter, all followers, attempts, the conditional logit, and
-   the odds by the follower's place along the road; each with its ratio to WOMD's.
+2. All of `womdcut/like_for_like.py`: with junctions, other limits, all followers, the same cutter, attempts, more covariates, H1's own
+   estimator, the odds by the follower's place along the road, and among human followers those in the ego's lane against those in
+   other lanes; each with its ratio to WOMD's.
 3. The main comparison within each city.
 4. How attempts end, by kind of follower; exposure, crude rates and the balance of the rows.
 5. The responses: H2 to H4 (the ego against human followers) and H5 (human followers when the ego changes lanes), with the models of

@@ -8,12 +8,12 @@
 
 Rows, strata and estimators of H1 by the code of s45, s46, s50 and womdcut.like_for_like; the ego of nuPlan in the place of the
 SDC; intervals over drives (womdcut/nuplan_h1.py). The logs that the mini split also contains are left out.
-  family         the ego against the human followers beside it (womdcut.nuplan_h1.PRIMARY), on all rows of H1 and on those outside
-                 junctions. N1: the odds ratio is 1; N2: it equals the same estimate on WOMD's confirmation part (deviation D4);
-                 Holm over the four; the readings that the plan attaches to the decisions
+  family         the ego against the human followers beside it, at the same instant and outside junctions
+                 (womdcut.nuplan_h1.PRIMARY). N1: the odds ratio is 1; N2: it equals the same estimate on WOMD's confirmation part
+                 (deviation D4); Holm over the two; the reading that the plan attaches to the decisions
   registered     H1 as registered for WOMD, and its ratio to WOMD's
   like_for_like  all of womdcut.like_for_like, every odds ratio with its ratio to WOMD's
-  by_city        the estimates of the family within each city, with the weights of all of them
+  by_city        the estimate of the family within each city, with the weights of all of them
   attempts       how the attempts of deviation D4 end, by kind of follower
   rows           exposure, rates and balance of the rows of H1
   responses      H2-H5 with the models of s50, their difference from WOMD's, and the same against the pairs of human-driven
@@ -116,23 +116,24 @@ def every_odds_ratio(res: dict) -> dict[tuple[str, ...], dict]:
     """The odds ratios of womdcut.like_for_like.result under their path in it, but for those by place, which have more than one row
     for a comparison."""
     out = {("steps", rows, road, name): r for rows, x in res["steps"].items() for road, y in x.items() for name, r in y.items()}
-    return out | {("designs", road, name, what, how): r for road, x in res["designs"].items() for name, y in x.items()
-                  for what, z in y.items() for how, r in z.items()}
+    out |= {("designs", road, name, what, how): r for road, x in res["designs"].items() for name, y in x.items()
+            for what, z in y.items() for how, r in z.items()}
+    return out | {("lane_control", road, what, how): r for road, x in res["lane_control"].items() for what, z in x.items() for how, r in z.items()}
 
 
-def main_estimates(res: dict) -> dict[str, dict]:
-    """womdcut.nuplan_h1.PRIMARY for each set of rows."""
-    design, outcome, how = nh.PRIMARY
-    return {road: x[design][outcome][how] for road, x in res["designs"].items()}
+def main_estimate(res: dict) -> dict:
+    """womdcut.nuplan_h1.PRIMARY."""
+    road, design, outcome, how = nh.PRIMARY
+    return res["designs"][road][design][outcome][how]
 
 
 def by_city(acc: dict, city: pd.Series, cluster: pd.Series) -> dict:
-    """The main estimates within each city (uid -> city), the records of all cities behind the weights."""
+    """The main estimate within each city (uid -> city), the records of all cities behind the weights."""
     where = city.reindex(np.concatenate(acc["uids"])).to_numpy()
     out = {}
     for c in sorted(city.unique()):
-        rows = [r[where[r["segment"].to_numpy()] == c] for r in acc["rows"]]
-        out[c] = main_estimates(lfl.result({**acc, "rows": rows}, nh.BOOT, cluster=cluster)) if sum(len(r) for r in rows) else None
+        part = {k: [r[where[r["segment"].to_numpy()] == c] for r in acc[k]] for k in ("rows", "lane_rows")}
+        out[c] = main_estimate(lfl.result({**acc, **part}, nh.BOOT, cluster=cluster)) if sum(len(r) for r in part["rows"]) else None
     return out
 
 
@@ -147,8 +148,8 @@ def analyse(parts: Iterable[nh.Part], resp: tuple[dict, dict], cluster: pd.Serie
     for p in parts:
         sums.add(p)
     same = lfl.result(sums.same, nh.BOOT, cluster=cluster)
-    main, reference = main_estimates(same), main_estimates(womd["like_for_like"])
-    fam = nh.family(main, {road: {k: reference[road][k] for k in ("log_odds_ratio", "se", "odds_ratio", "ci95")} for road in main})
+    main, reference = main_estimate(same), main_estimate(womd["like_for_like"])
+    fam = nh.family(main, {k: reference[k] for k in ("log_odds_ratio", "se", "odds_ratio", "ci95")})
     theirs = every_odds_ratio(womd["like_for_like"])
     for path, r in every_odds_ratio(same).items():
         r["over_womd"] = beside_womd(r, theirs[path])["over_womd"]

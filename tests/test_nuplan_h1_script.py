@@ -30,11 +30,13 @@ def rows(n_seg: int, seed: int, junction_odds: float = 1.0) -> pd.DataFrame:
                          "lag_gap": rng.uniform(0.5, 50, n), "v_c": rng.uniform(3, 25, n), "v_f": rng.uniform(3, 25, n),
                          "sdc_dist": rng.uniform(0, 60, n), "mining": "neither", "cutter_is_sdc": False, "has_lead": has_lead, "has_own": has_own,
                          "lead_gap": np.where(has_lead == 1, rng.uniform(0, 80, n), np.nan), "own_thw_f": np.where(has_own == 1, rng.uniform(0, 9, n), 10.0),
-                         "closing_lag": rng.normal(0, 2, n), "junction": junction, "left": rng.integers(0, 2, n), "freeway": 0})
+                         "closing_lag": rng.normal(0, 2, n), "junction": junction, "left": rng.integers(0, 2, n), "freeway": 0,
+                         "lane_end_100": rng.integers(0, 2, n)}).assign(lead_gap_f=lambda z: z["lead_gap"].fillna(100.0))
 
 
 GRID = np.arange(0.0, 20.0, 0.5)
 PLACE = np.array([0.0, -8.0, 8.0, -25.0, 5.0])          # m along the road from the ego: follower 0 (the ego) to 4, the last on another road
+SIDE = np.array([0.0, 3.5, -3.5, 3.5, 9.0])             # m to its left
 REFERENCE = s62.womd_reference(REPO / "results" / "dev")
 
 
@@ -52,11 +54,12 @@ def part(d: pd.DataFrame, lost: bool = False) -> s62.nh.Part:
                         "corridor_b": [[1]] * len(tries), "reach_max": np.where(done, 2.0, 0.1), "outcome": np.where(done, "completed", "returned")})
     ids = pd.concat([d[["uid", "cutter_id"]].set_axis(["uid", "object_id"], axis=1).assign(end=np.where(gone, 2.5, 19.9), place=0.0, along=1),
                      d[["uid", "follower_id"]].drop_duplicates().set_axis(["uid", "object_id"], axis=1).assign(
-                         end=19.9, place=lambda z: PLACE[z["object_id"]], along=lambda z: (z["object_id"] < 4).astype(int))], ignore_index=True)
+                         end=19.9, place=lambda z: PLACE[z["object_id"]], side=lambda z: SIDE[z["object_id"]],
+                         along=lambda z: (z["object_id"] < 4).astype(int))], ignore_index=True).fillna({"side": 0.0})
     n = len(ids)
     rec = pd.DataFrame({"uid": ids["uid"], "object_id": ids["object_id"], "length": 4.5, "t_last": 19.9, "run_start": [[0.0]] * n,
                         "run_end": [[v] for v in ids["end"]], "grid_t": [GRID] * n, "with_sdc": [np.full(40, v) for v in ids["along"]],
-                        "place_lon": [np.full(40, v) for v in ids["place"]], "place_lat": [np.zeros(40)] * n,
+                        "place_lon": [np.full(40, v) for v in ids["place"]], "place_lat": [np.full(40, v) for v in ids["side"]],
                         "expected_dist": [np.full(40, 20.0 if i % 10 else 70.0) for i in range(n)]})
     ev = pd.DataFrame({"uid": tries["uid"], "object_id": tries["cutter_id"], "t_on": 2.1, "t_touch": 3.0, "t_x": 4.0, "valid": done})
     b = s62.s46.bands(d)
@@ -87,39 +90,37 @@ def result(few_draws) -> dict:
 
 def test_every_planned_block_is_there(result):
     assert list(result) == ["family", "registered", "like_for_like", "by_city", "attempts", "rows", "responses", "responses_near_the_ego"]
-    assert list(result["family"]["tests"]) == ["all_rows", "outside_junctions"]
-    assert all(set(x) == {"N1", "N2", "reading"} for x in result["family"]["tests"].values())
+    assert list(result["family"]["tests"]) == ["N1", "N2", "reading"]
     assert set(result["by_city"]) == {"boston", "las_vegas"} and set(result["responses"]) == {"H2", "H3", "H4", "H5"}
     json.dumps(result)
 
 
 def test_the_family_is_the_main_comparison_of_deviation_d4(result):
-    assert s62.nh.PRIMARY == ("beside_sdc", "completed", "mantel_haenszel") and result["family"]["estimate"] == "beside_sdc / completed / mantel_haenszel"
-    for road, tests in result["family"]["tests"].items():
-        r = result["like_for_like"]["designs"][road]["beside_sdc"]["completed"]["mantel_haenszel"]
-        womd = REFERENCE["like_for_like"]["designs"][road]["beside_sdc"]["completed"]["mantel_haenszel"]
-        assert (tests["N1"]["log_odds_ratio"], tests["N1"]["se"]) == (r["log_odds_ratio"], r["se"])
-        assert tests["N2"]["log_ratio"] == r["over_womd"]["log_ratio"] == pytest.approx(r["log_odds_ratio"] - womd["log_odds_ratio"])
-        assert tests["N2"]["womd"]["log_odds_ratio"] == womd["log_odds_ratio"]
+    assert result["family"]["estimate"] == "outside_junctions / beside_sdc / completed / conditional_logit"
+    tests = result["family"]["tests"]
+    r, womd = (x["designs"]["outside_junctions"]["beside_sdc"]["completed"]["conditional_logit"] for x in (result["like_for_like"], REFERENCE["like_for_like"]))
+    assert (tests["N1"]["log_odds_ratio"], tests["N1"]["se"]) == (r["log_odds_ratio"], r["se"])
+    assert tests["N2"]["log_ratio"] == r["over_womd"]["log_ratio"] == pytest.approx(r["log_odds_ratio"] - womd["log_odds_ratio"])
+    assert tests["N2"]["womd"]["log_odds_ratio"] == womd["log_odds_ratio"]
     assert result["registered"]["over_womd"]["log_ratio"] == pytest.approx(result["registered"]["log_odds_ratio"] - 0.5)
 
 
 def test_every_odds_ratio_is_set_beside_womds(result):
     ours = s62.every_odds_ratio(result["like_for_like"])
-    assert len(ours) == 2 * 2 * 3 + 2 * 8 * 4 * 2 and ours.keys() == s62.every_odds_ratio(REFERENCE["like_for_like"]).keys()
-    assert all("over_womd" in r for r in ours.values()) and sum(r["over_womd"] is not None for r in ours.values()) > 60
+    assert len(ours) == 2 * 2 * 3 + 2 * 8 * 5 * 3 + 2 * 5 * 3 and ours.keys() == s62.every_odds_ratio(REFERENCE["like_for_like"]).keys()
+    assert all("over_womd" in r for r in ours.values()) and sum(r["over_womd"] is not None for r in ours.values()) > 100
 
 
 def test_the_planted_odds_ratios_come_out_where_they_were_planted(result):
-    main = {road: x["N1"] for road, x in result["family"]["tests"].items()}
-    assert main["outside_junctions"]["ci95"][0] < 2.0 < main["outside_junctions"]["ci95"][1]
-    assert result["registered"]["odds_ratio"] < result["like_for_like"]["steps"]["registered"]["outside_junctions"]["all_followers"]["odds_ratio"]
-    assert result["registered"]["events_in_those_strata"]["hdv"] > main["all_rows"]["events_in_those_strata"]["hdv"]      # two of four followers
+    main, steps = result["family"]["tests"]["N1"], result["like_for_like"]["steps"]["registered"]
+    assert main["ci95"][0] < 2.0 < main["ci95"][1]
+    assert result["registered"]["odds_ratio"] < steps["outside_junctions"]["all_followers"]["odds_ratio"]
+    assert steps["outside_junctions"]["all_followers"]["events_in_those_strata"]["hdv"] > main["events_in_those_strata"]["hdv"]      # two of four followers
 
 
 def test_lost_records_raise_the_registered_estimate_and_are_made_up_for(result):
     bad = analysed(lost=True)
-    design, _, how = s62.nh.PRIMARY
+    _, design, _, how = s62.nh.PRIMARY
     truth, seen = (r["like_for_like"]["designs"]["all_rows"][design] for r in (result, bad))
     assert truth["completed"][how]["log_odds_ratio"] == truth["completed_unweighted"][how]["log_odds_ratio"]       # nothing lost, nothing to make up for
     assert seen["completed_unweighted"][how]["log_odds_ratio"] > truth["completed"][how]["log_odds_ratio"] + 0.5
@@ -128,11 +129,10 @@ def test_lost_records_raise_the_registered_estimate_and_are_made_up_for(result):
 
 
 def test_cities_add_up_and_use_the_records_of_all(result):
-    for road, whole in result["family"]["tests"].items():
-        n = [c[road]["events_in_those_strata"] for c in result["by_city"].values()]
-        assert {k: sum(x[k] for x in n) for k in ("sdc", "hdv")} == whole["N1"]["events_in_those_strata"]
-    logs = [c["all_rows"]["log_odds_ratio"] for c in result["by_city"].values()]
-    assert min(logs) < result["family"]["tests"]["all_rows"]["N1"]["log_odds_ratio"] < max(logs)
+    whole, cities = result["family"]["tests"]["N1"], list(result["by_city"].values())
+    assert {k: sum(c["events_in_those_strata"][k] for c in cities) for k in ("sdc", "hdv")} == whole["events_in_those_strata"]
+    logs = [c["log_odds_ratio"] for c in cities]
+    assert min(logs) < whole["log_odds_ratio"] < max(logs)
 
 
 def test_difference_from_womd(result):

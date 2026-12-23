@@ -44,7 +44,7 @@ WOMD = est(1.667, 0.0476)
 
 
 def one(nuplan: dict, womd: dict = WOMD) -> dict:
-    return nh.family({"all_rows": nuplan}, {"all_rows": womd})["all_rows"]
+    return nh.family(nuplan, womd)
 
 
 @pytest.mark.parametrize(("nuplan", "womd", "n1", "n2", "row"), [
@@ -63,14 +63,13 @@ def test_decisions_and_reading(nuplan, womd, n1, n2, row):
     assert set(nh.READINGS) >= {row}
 
 
-def test_holm_over_the_tests_of_both_sets_of_rows():
+def test_holm_over_the_two_tests():
     f = one(est(1.16, 0.07))                                   # p1 = 0.034, p2 = 2e-5
     assert f["N1"]["p"] < 0.05 and f["N1"]["p_holm"] == pytest.approx(f["N1"]["p"])       # the larger p is not multiplied
     assert nh.holm([0.04, 0.03]) == [0.06, 0.06] and nh.holm([0.01, 0.04]) == [0.02, 0.04]
-    both = nh.family({"all_rows": est(1.16, 0.07), "outside_junctions": est(1.5, 0.15)}, {"all_rows": WOMD, "outside_junctions": est(1.5, 0.1)})
-    p = [both[rows][n]["p"] for rows in ("all_rows", "outside_junctions") for n in ("N1", "N2")]
-    assert [both[rows][n]["p_holm"] for rows in ("all_rows", "outside_junctions") for n in ("N1", "N2")] == pytest.approx(nh.holm(p))
-    assert both["all_rows"]["N1"]["p_holm"] == pytest.approx(2 * p[0]) and both["all_rows"]["N1"]["decision"] == "inconclusive"      # third of four
+    f = one(est(1.16, 0.07), est(1.10, 0.09))                  # the smaller p counts twice: N1 is no longer a difference
+    assert f["N1"]["p"] < 0.05 < f["N1"]["p_holm"] == pytest.approx(2 * f["N1"]["p"])
+    assert f["N1"]["decision"] == "inconclusive" and f["reading"]["row"] == "undecided"
 
 
 def test_ratio_of_two_independent_odds_ratios():

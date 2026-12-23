@@ -5,8 +5,7 @@ The rows, strata, estimators and response measures are those of the WOMD scripts
 womdcut.like_for_like, called here unchanged; the ego takes the place of the SDC. What differs, and is written in this module:
   - dataset()     points the sample switch of those scripts (womdcut.sample) and the store and table roots to a store split
                   of another dataset while a `with` block runs;
-  - family()      the planned tests on the odds ratio PRIMARY, against 1 (N1) and against WOMD's confirmation part (N2), on each of the
-                  two sets of rows of womdcut.like_for_like (all, and outside junctions);
+  - family()      the planned tests on the odds ratio PRIMARY, against 1 (N1) and against WOMD's confirmation part (N2);
   - reading()     the row of the plan's table of readings that the two decisions select;
   - scramble()    the labels of a dry run that shows nothing about the ego.
 Every interval is one over drives: a nuPlan drive holds many consecutive 20 s segments.
@@ -33,7 +32,7 @@ ALPHA = 0.05
 BOOT = 2000
 BOUNDS = (0.80, 1.25)          # equivalence bounds of the odds ratio, as H1's
 NEAR = 60.0                    # m, the cutter's distance from the reference vehicle, as H1
-PRIMARY = ("beside_sdc", "completed", "mantel_haenszel")     # design, outcome and estimator of womdcut.like_for_like
+PRIMARY = ("outside_junctions", "beside_sdc", "completed", "conditional_logit")     # rows, design, outcome and estimator of womdcut.like_for_like
 Z95, Z90 = 1.96, 1.645
 
 READINGS = {
@@ -97,27 +96,24 @@ def two_sided(z: float) -> float:
     return float(2 * norm.sf(abs(z)))
 
 
-def family(nuplan: dict[str, dict], womd: dict[str, dict]) -> dict:
-    """The planned tests for each set of rows (key of both arguments; values log_odds_ratio, se). N1: the odds ratio of nuPlan is 1.
-    N2: it is that of WOMD's confirmation part. Two-sided, Holm over all of them at ALPHA. N1 is "equivalent" when it is not
-    different and its 90% interval lies strictly inside BOUNDS."""
-    out: dict = {}
-    for rows, r in nuplan.items():
-        ci90 = _exp_ci(r["log_odds_ratio"], r["se"], Z90)
-        out[rows] = {"N1": {"what": "odds ratio of nuPlan against 1", **r, "ci90": ci90, "p": two_sided(r["log_odds_ratio"] / r["se"]),
-                            "bounds": list(BOUNDS), "inside": BOUNDS[0] < ci90[0] and ci90[1] < BOUNDS[1]},
-                     "N2": {"what": "odds ratio of nuPlan over that of WOMD's confirmation part", **ratio(r, womd[rows]), "womd": womd[rows]}}
-    tests = [t for x in out.values() for t in x.values()]
-    for t, p in zip(tests, holm([t["p"] for t in tests]), strict=True):
-        t["p_holm"] = p
-        other = "no difference shown" if "inside" not in t else ("equivalent" if t["inside"] else "inconclusive")
-        t["decision"] = "difference" if p < ALPHA else other
-    return {rows: {**x, "reading": reading(x)} for rows, x in out.items()}
+def family(nuplan: dict, womd: dict) -> dict:
+    """The planned tests on the odds ratio PRIMARY (log_odds_ratio, se). N1: that of nuPlan is 1. N2: it is that of WOMD's
+    confirmation part. Two-sided, Holm over the two at ALPHA. N1 is "equivalent" when it is not different and its 90% interval
+    lies strictly inside BOUNDS."""
+    b, se = nuplan["log_odds_ratio"], nuplan["se"]
+    ci90 = _exp_ci(b, se, Z90)
+    n1 = {"what": "odds ratio of nuPlan against 1", **nuplan, "ci90": ci90, "p": two_sided(b / se), "bounds": list(BOUNDS),
+          "inside": BOUNDS[0] < ci90[0] and ci90[1] < BOUNDS[1]}
+    n2 = {"what": "odds ratio of nuPlan over that of WOMD's confirmation part", **ratio(nuplan, womd), "womd": womd}
+    n1["p_holm"], n2["p_holm"] = holm([n1["p"], n2["p"]])
+    n1["decision"] = "difference" if n1["p_holm"] < ALPHA else ("equivalent" if n1["inside"] else "inconclusive")
+    n2["decision"] = "difference" if n2["p_holm"] < ALPHA else "no difference shown"
+    return {"N1": n1, "N2": n2, "reading": reading(n1, n2)}
 
 
-def reading(tests: dict) -> dict:
+def reading(n1: dict, n2: dict) -> dict:
     """The row of the plan's table that the decisions on N1 and N2 select."""
-    n1, n2, differs = tests["N1"], tests["N2"], tests["N2"]["decision"] == "difference"
+    differs = n2["decision"] == "difference"
     if n1["decision"] == "inconclusive":
         key = "undecided"
     elif n1["decision"] == "equivalent":
