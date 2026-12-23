@@ -1,0 +1,1276 @@
+{
+ "note": "nuPlan mini, without the ego's outcomes",
+ "rows": 120370,
+ "stretches_of_road": 47,
+ "instants_with_both": 5344,
+ "by_city": {
+  "boston": 56,
+  "las_vegas": 5288
+ },
+ "ego_rows": 12495,
+ "lanes": {
+  "rows": {
+   "sdc": 7360,
+   "hdv": 13509
+  },
+  "sdc": {
+   "none": 0.2588,
+   "one": 0.5575,
+   "two": 0.1822,
+   "three_or_more": 0.0015
+  },
+  "hdv": {
+   "none": 0.1164,
+   "one": 0.1685,
+   "two": 0.3827,
+   "three_or_more": 0.3324
+  }
+ },
+ "odds_by_lane": {
+  "alike": {
+   "cut_ins": 186,
+   "drives": 35,
+   "against_two_lanes_to_the_kerb": {
+    "none": {
+     "log_odds_ratio": 1.30782220691903,
+     "se": 0.2873583632004051,
+     "odds_ratio": 3.6981,
+     "ci95": [
+      2.1056,
+      6.4951
+     ]
+    },
+    "one": {
+     "log_odds_ratio": 0.6283181669929487,
+     "se": 0.2581886097482368,
+     "odds_ratio": 1.8745,
+     "ci95": [
+      1.1301,
+      3.1092
+     ]
+    },
+    "three_or_more": {
+     "log_odds_ratio": 0.6235937635202077,
+     "se": 0.2616941640835289,
+     "odds_ratio": 1.8656,
+     "ci95": [
+      1.117,
+      3.1159
+     ]
+    }
+   }
+  },
+  "by_place": {
+   "cut_ins": 186,
+   "drives": 35,
+   "against_two_lanes_to_the_kerb": {
+    "beside, none": {
+     "log_odds_ratio": 1.6821167487697013,
+     "se": 0.45728485691266285,
+     "odds_ratio": 5.3769,
+     "ci95": [
+      2.1942,
+      13.176
+     ]
+    },
+    "beside, one": {
+     "log_odds_ratio": 0.3943203202119358,
+     "se": 0.9154516912709176,
+     "odds_ratio": 1.4834,
+     "ci95": [
+      0.2466,
+      8.9228
+     ]
+    },
+    "beside, three_or_more": {
+     "log_odds_ratio": 0.3961640523695624,
+     "se": 0.48240716075639806,
+     "odds_ratio": 1.4861,
+     "ci95": [
+      0.5773,
+      3.8255
+     ]
+    },
+    "elsewhere, none": {
+     "log_odds_ratio": 1.216037493085177,
+     "se": 0.3770694589382837,
+     "odds_ratio": 3.3738,
+     "ci95": [
+      1.6112,
+      7.0646
+     ]
+    },
+    "elsewhere, one": {
+     "log_odds_ratio": 0.6817744652694832,
+     "se": 0.33896004232497495,
+     "odds_ratio": 1.9774,
+     "ci95": [
+      1.0176,
+      3.8425
+     ]
+    },
+    "elsewhere, three_or_more": {
+     "log_odds_ratio": 0.7417952129588585,
+     "se": 0.3672918546006928,
+     "odds_ratio": 2.0997,
+     "ci95": [
+      1.0221,
+      4.3132
+     ]
+    }
+   }
+  }
+ },
+ "without_an_effect_of_the_ego": {
+  "alike": {
+   "beside": 1.2784,
+   "beside, lanes": 1.0,
+   "along_the_road": 1.2346,
+   "along_the_road, lanes": 1.0,
+   "along_the_road, lanes by place": 1.0,
+   "along_the_road, lanes by place; standard errors over drives alone": 1.0
+  },
+  "by_place": {
+   "beside": 1.4363,
+   "beside, lanes": 1.0,
+   "along_the_road": 1.3571,
+   "along_the_road, lanes": 1.1082,
+   "along_the_road, lanes by place": 1.0,
+   "along_the_road, lanes by place; standard errors over drives alone": 1.0
+  }
+ },
+ "studies": {
+  "val_and_test": {
+   "none": {
+    "beside": {
+     "studies": 300,
+     "odds_ratio": 1.431,
+     "sd_of_the_log": 0.0798,
+     "mean_se": 0.1709,
+     "interval_holds_the_truth": 0.393,
+     "difference_above_1": 0.607,
+     "difference_below_1": 0.0,
+     "equivalent": 0.0,
+     "cut_ins": {
+      "sdc": 350,
+      "human_beside_sdc": 691,
+      "human_elsewhere": 0
+     }
+    },
+    "beside, lanes": {
+     "studies": 300,
+     "odds_ratio": 0.989,
+     "sd_of_the_log": 0.0913,
+     "mean_se": 0.0989,
+     "interval_holds_the_truth": 0.97,
+     "difference_above_1": 0.013,
+     "difference_below_1": 0.017,
+     "equivalent": 0.487,
+     "cut_ins": {
+      "sdc": 350,
+      "human_beside_sdc": 691,
+      "human_elsewhere": 0
+     }
+    },
+    "along_the_road": {
+     "studies": 300,
+     "odds_ratio": 1.357,
+     "sd_of_the_log": 0.0629,
+     "mean_se": 0.1554,
+     "interval_holds_the_truth": 0.5,
+     "difference_above_1": 0.5,
+     "difference_below_1": 0.0,
+     "equivalent": 0.0,
+     "cut_ins": {
+      "sdc": 497,
+      "human_beside_sdc": 831,
+      "human_elsewhere": 3329
+     }
+    },
+    "along_the_road, lanes": {
+     "studies": 300,
+     "odds_ratio": 1.106,
+     "sd_of_the_log": 0.0622,
+     "mean_se": 0.0826,
+     "interval_holds_the_truth": 0.827,
+     "difference_above_1": 0.173,
+     "difference_below_1": 0.0,
+     "equivalent": 0.39,
+     "cut_ins": {
+      "sdc": 497,
+      "human_beside_sdc": 831,
+      "human_elsewhere": 3329
+     }
+    },
+    "along_the_road, lanes by place": {
+     "studies": 300,
+     "odds_ratio": 0.997,
+     "sd_of_the_log": 0.0688,
+     "mean_se": 0.0757,
+     "interval_holds_the_truth": 0.97,
+     "difference_above_1": 0.01,
+     "difference_below_1": 0.02,
+     "equivalent": 0.82,
+     "cut_ins": {
+      "sdc": 497,
+      "human_beside_sdc": 831,
+      "human_elsewhere": 3329
+     }
+    },
+    "along_the_road, lanes by place; standard errors over drives alone": {
+     "studies": 300,
+     "odds_ratio": 0.997,
+     "sd_of_the_log": 0.0688,
+     "mean_se": 0.0723,
+     "interval_holds_the_truth": 0.963,
+     "difference_above_1": 0.013,
+     "difference_below_1": 0.023,
+     "equivalent": 0.853,
+     "cut_ins": {
+      "sdc": 497,
+      "human_beside_sdc": 831,
+      "human_elsewhere": 3329
+     }
+    }
+   },
+   "1.33": {
+    "beside": {
+     "studies": 300,
+     "odds_ratio": 1.943,
+     "sd_of_the_log": 0.0773,
+     "mean_se": 0.1683,
+     "interval_holds_the_truth": 0.283,
+     "difference_above_1": 1.0,
+     "difference_below_1": 0.0,
+     "equivalent": 0.0,
+     "cut_ins": {
+      "sdc": 467,
+      "human_beside_sdc": 690,
+      "human_elsewhere": 0
+     }
+    },
+    "beside, lanes": {
+     "studies": 300,
+     "odds_ratio": 1.332,
+     "sd_of_the_log": 0.0922,
+     "mean_se": 0.093,
+     "interval_holds_the_truth": 0.947,
+     "difference_above_1": 0.863,
+     "difference_below_1": 0.0,
+     "equivalent": 0.01,
+     "cut_ins": {
+      "sdc": 467,
+      "human_beside_sdc": 690,
+      "human_elsewhere": 0
+     }
+    },
+    "along_the_road": {
+     "studies": 300,
+     "odds_ratio": 1.825,
+     "sd_of_the_log": 0.0634,
+     "mean_se": 0.1532,
+     "interval_holds_the_truth": 0.427,
+     "difference_above_1": 1.0,
+     "difference_below_1": 0.0,
+     "equivalent": 0.0,
+     "cut_ins": {
+      "sdc": 662,
+      "human_beside_sdc": 831,
+      "human_elsewhere": 3331
+     }
+    },
+    "along_the_road, lanes": {
+     "studies": 300,
+     "odds_ratio": 1.476,
+     "sd_of_the_log": 0.0632,
+     "mean_se": 0.0772,
+     "interval_holds_the_truth": 0.75,
+     "difference_above_1": 1.0,
+     "difference_below_1": 0.0,
+     "equivalent": 0.0,
+     "cut_ins": {
+      "sdc": 662,
+      "human_beside_sdc": 831,
+      "human_elsewhere": 3331
+     }
+    },
+    "along_the_road, lanes by place": {
+     "studies": 300,
+     "odds_ratio": 1.333,
+     "sd_of_the_log": 0.0701,
+     "mean_se": 0.0712,
+     "interval_holds_the_truth": 0.963,
+     "difference_above_1": 0.983,
+     "difference_below_1": 0.0,
+     "equivalent": 0.007,
+     "cut_ins": {
+      "sdc": 662,
+      "human_beside_sdc": 831,
+      "human_elsewhere": 3331
+     }
+    },
+    "along_the_road, lanes by place; standard errors over drives alone": {
+     "studies": 300,
+     "odds_ratio": 1.333,
+     "sd_of_the_log": 0.0701,
+     "mean_se": 0.0681,
+     "interval_holds_the_truth": 0.947,
+     "difference_above_1": 0.99,
+     "difference_below_1": 0.0,
+     "equivalent": 0.007,
+     "cut_ins": {
+      "sdc": 662,
+      "human_beside_sdc": 831,
+      "human_elsewhere": 3331
+     }
+    }
+   },
+   "0.75": {
+    "beside": {
+     "studies": 300,
+     "odds_ratio": 1.076,
+     "sd_of_the_log": 0.084,
+     "mean_se": 0.1751,
+     "interval_holds_the_truth": 0.447,
+     "difference_above_1": 0.003,
+     "difference_below_1": 0.0,
+     "equivalent": 0.0,
+     "cut_ins": {
+      "sdc": 264,
+      "human_beside_sdc": 689,
+      "human_elsewhere": 0
+     }
+    },
+    "beside, lanes": {
+     "studies": 300,
+     "odds_ratio": 0.755,
+     "sd_of_the_log": 0.1054,
+     "mean_se": 0.1065,
+     "interval_holds_the_truth": 0.95,
+     "difference_above_1": 0.0,
+     "difference_below_1": 0.777,
+     "equivalent": 0.02,
+     "cut_ins": {
+      "sdc": 264,
+      "human_beside_sdc": 689,
+      "human_elsewhere": 0
+     }
+    },
+    "along_the_road": {
+     "studies": 300,
+     "odds_ratio": 1.017,
+     "sd_of_the_log": 0.0694,
+     "mean_se": 0.1574,
+     "interval_holds_the_truth": 0.51,
+     "difference_above_1": 0.0,
+     "difference_below_1": 0.0,
+     "equivalent": 0.013,
+     "cut_ins": {
+      "sdc": 374,
+      "human_beside_sdc": 831,
+      "human_elsewhere": 3338
+     }
+    },
+    "along_the_road, lanes": {
+     "studies": 300,
+     "odds_ratio": 0.837,
+     "sd_of_the_log": 0.0699,
+     "mean_se": 0.0872,
+     "interval_holds_the_truth": 0.807,
+     "difference_above_1": 0.0,
+     "difference_below_1": 0.537,
+     "equivalent": 0.097,
+     "cut_ins": {
+      "sdc": 374,
+      "human_beside_sdc": 831,
+      "human_elsewhere": 3338
+     }
+    },
+    "along_the_road, lanes by place": {
+     "studies": 300,
+     "odds_ratio": 0.753,
+     "sd_of_the_log": 0.0796,
+     "mean_se": 0.0806,
+     "interval_holds_the_truth": 0.95,
+     "difference_above_1": 0.0,
+     "difference_below_1": 0.947,
+     "equivalent": 0.01,
+     "cut_ins": {
+      "sdc": 374,
+      "human_beside_sdc": 831,
+      "human_elsewhere": 3338
+     }
+    },
+    "along_the_road, lanes by place; standard errors over drives alone": {
+     "studies": 300,
+     "odds_ratio": 0.753,
+     "sd_of_the_log": 0.0796,
+     "mean_se": 0.0776,
+     "interval_holds_the_truth": 0.943,
+     "difference_above_1": 0.0,
+     "difference_below_1": 0.953,
+     "equivalent": 0.01,
+     "cut_ins": {
+      "sdc": 374,
+      "human_beside_sdc": 831,
+      "human_elsewhere": 3338
+     }
+    }
+   },
+   "none, sd 0.5 over drives": {
+    "beside": {
+     "studies": 300,
+     "odds_ratio": 1.636,
+     "sd_of_the_log": 0.0958,
+     "mean_se": 0.1735,
+     "interval_holds_the_truth": 0.067,
+     "difference_above_1": 0.933,
+     "difference_below_1": 0.0,
+     "equivalent": 0.0,
+     "cut_ins": {
+      "sdc": 398,
+      "human_beside_sdc": 691,
+      "human_elsewhere": 0
+     }
+    },
+    "beside, lanes": {
+     "studies": 300,
+     "odds_ratio": 1.132,
+     "sd_of_the_log": 0.1073,
+     "mean_se": 0.1,
+     "interval_holds_the_truth": 0.717,
+     "difference_above_1": 0.283,
+     "difference_below_1": 0.0,
+     "equivalent": 0.213,
+     "cut_ins": {
+      "sdc": 398,
+      "human_beside_sdc": 691,
+      "human_elsewhere": 0
+     }
+    },
+    "along_the_road": {
+     "studies": 300,
+     "odds_ratio": 1.543,
+     "sd_of_the_log": 0.0772,
+     "mean_se": 0.1575,
+     "interval_holds_the_truth": 0.073,
+     "difference_above_1": 0.927,
+     "difference_below_1": 0.0,
+     "equivalent": 0.0,
+     "cut_ins": {
+      "sdc": 564,
+      "human_beside_sdc": 832,
+      "human_elsewhere": 3339
+     }
+    },
+    "along_the_road, lanes": {
+     "studies": 300,
+     "odds_ratio": 1.254,
+     "sd_of_the_log": 0.0763,
+     "mean_se": 0.0852,
+     "interval_holds_the_truth": 0.217,
+     "difference_above_1": 0.783,
+     "difference_below_1": 0.0,
+     "equivalent": 0.02,
+     "cut_ins": {
+      "sdc": 564,
+      "human_beside_sdc": 832,
+      "human_elsewhere": 3339
+     }
+    },
+    "along_the_road, lanes by place": {
+     "studies": 300,
+     "odds_ratio": 1.134,
+     "sd_of_the_log": 0.0839,
+     "mean_se": 0.0788,
+     "interval_holds_the_truth": 0.62,
+     "difference_above_1": 0.38,
+     "difference_below_1": 0.0,
+     "equivalent": 0.343,
+     "cut_ins": {
+      "sdc": 564,
+      "human_beside_sdc": 832,
+      "human_elsewhere": 3339
+     }
+    },
+    "along_the_road, lanes by place; standard errors over drives alone": {
+     "studies": 300,
+     "odds_ratio": 1.134,
+     "sd_of_the_log": 0.0839,
+     "mean_se": 0.0762,
+     "interval_holds_the_truth": 0.603,
+     "difference_above_1": 0.397,
+     "difference_below_1": 0.0,
+     "equivalent": 0.357,
+     "cut_ins": {
+      "sdc": 564,
+      "human_beside_sdc": 832,
+      "human_elsewhere": 3339
+     }
+    }
+   },
+   "none, cut-ins as rare as on WOMD": {
+    "beside": {
+     "studies": 300,
+     "odds_ratio": 1.438,
+     "sd_of_the_log": 0.0999,
+     "mean_se": 0.1827,
+     "interval_holds_the_truth": 0.523,
+     "difference_above_1": 0.477,
+     "difference_below_1": 0.0,
+     "equivalent": 0.0,
+     "cut_ins": {
+      "sdc": 211,
+      "human_beside_sdc": 413,
+      "human_elsewhere": 0
+     }
+    },
+    "beside, lanes": {
+     "studies": 300,
+     "odds_ratio": 0.987,
+     "sd_of_the_log": 0.1187,
+     "mean_se": 0.1285,
+     "interval_holds_the_truth": 0.96,
+     "difference_above_1": 0.013,
+     "difference_below_1": 0.027,
+     "equivalent": 0.1,
+     "cut_ins": {
+      "sdc": 211,
+      "human_beside_sdc": 413,
+      "human_elsewhere": 0
+     }
+    },
+    "along_the_road": {
+     "studies": 300,
+     "odds_ratio": 1.36,
+     "sd_of_the_log": 0.0848,
+     "mean_se": 0.1635,
+     "interval_holds_the_truth": 0.573,
+     "difference_above_1": 0.427,
+     "difference_below_1": 0.0,
+     "equivalent": 0.0,
+     "cut_ins": {
+      "sdc": 299,
+      "human_beside_sdc": 499,
+      "human_elsewhere": 2000
+     }
+    },
+    "along_the_road, lanes": {
+     "studies": 300,
+     "odds_ratio": 1.11,
+     "sd_of_the_log": 0.0841,
+     "mean_se": 0.0982,
+     "interval_holds_the_truth": 0.833,
+     "difference_above_1": 0.167,
+     "difference_below_1": 0.0,
+     "equivalent": 0.28,
+     "cut_ins": {
+      "sdc": 299,
+      "human_beside_sdc": 499,
+      "human_elsewhere": 2000
+     }
+    },
+    "along_the_road, lanes by place": {
+     "studies": 300,
+     "odds_ratio": 0.997,
+     "sd_of_the_log": 0.0936,
+     "mean_se": 0.0979,
+     "interval_holds_the_truth": 0.96,
+     "difference_above_1": 0.03,
+     "difference_below_1": 0.01,
+     "equivalent": 0.477,
+     "cut_ins": {
+      "sdc": 299,
+      "human_beside_sdc": 499,
+      "human_elsewhere": 2000
+     }
+    },
+    "along_the_road, lanes by place; standard errors over drives alone": {
+     "studies": 300,
+     "odds_ratio": 0.997,
+     "sd_of_the_log": 0.0936,
+     "mean_se": 0.0938,
+     "interval_holds_the_truth": 0.957,
+     "difference_above_1": 0.03,
+     "difference_below_1": 0.013,
+     "equivalent": 0.537,
+     "cut_ins": {
+      "sdc": 299,
+      "human_beside_sdc": 499,
+      "human_elsewhere": 2000
+     }
+    }
+   },
+   "1.33, cut-ins as rare as on WOMD": {
+    "beside": {
+     "studies": 300,
+     "odds_ratio": 1.917,
+     "sd_of_the_log": 0.0907,
+     "mean_se": 0.1773,
+     "interval_holds_the_truth": 0.427,
+     "difference_above_1": 1.0,
+     "difference_below_1": 0.0,
+     "equivalent": 0.0,
+     "cut_ins": {
+      "sdc": 278,
+      "human_beside_sdc": 414,
+      "human_elsewhere": 0
+     }
+    },
+    "beside, lanes": {
+     "studies": 300,
+     "odds_ratio": 1.309,
+     "sd_of_the_log": 0.1067,
+     "mean_se": 0.1203,
+     "interval_holds_the_truth": 0.97,
+     "difference_above_1": 0.64,
+     "difference_below_1": 0.0,
+     "equivalent": 0.007,
+     "cut_ins": {
+      "sdc": 278,
+      "human_beside_sdc": 414,
+      "human_elsewhere": 0
+     }
+    },
+    "along_the_road": {
+     "studies": 300,
+     "odds_ratio": 1.804,
+     "sd_of_the_log": 0.0753,
+     "mean_se": 0.1596,
+     "interval_holds_the_truth": 0.56,
+     "difference_above_1": 1.0,
+     "difference_below_1": 0.0,
+     "equivalent": 0.0,
+     "cut_ins": {
+      "sdc": 395,
+      "human_beside_sdc": 499,
+      "human_elsewhere": 1998
+     }
+    },
+    "along_the_road, lanes": {
+     "studies": 300,
+     "odds_ratio": 1.457,
+     "sd_of_the_log": 0.0759,
+     "mean_se": 0.0914,
+     "interval_holds_the_truth": 0.867,
+     "difference_above_1": 0.993,
+     "difference_below_1": 0.0,
+     "equivalent": 0.0,
+     "cut_ins": {
+      "sdc": 395,
+      "human_beside_sdc": 499,
+      "human_elsewhere": 1998
+     }
+    },
+    "along_the_road, lanes by place": {
+     "studies": 300,
+     "odds_ratio": 1.314,
+     "sd_of_the_log": 0.0848,
+     "mean_se": 0.0916,
+     "interval_holds_the_truth": 0.97,
+     "difference_above_1": 0.857,
+     "difference_below_1": 0.0,
+     "equivalent": 0.003,
+     "cut_ins": {
+      "sdc": 395,
+      "human_beside_sdc": 499,
+      "human_elsewhere": 1998
+     }
+    },
+    "along_the_road, lanes by place; standard errors over drives alone": {
+     "studies": 300,
+     "odds_ratio": 1.314,
+     "sd_of_the_log": 0.0848,
+     "mean_se": 0.0885,
+     "interval_holds_the_truth": 0.96,
+     "difference_above_1": 0.877,
+     "difference_below_1": 0.0,
+     "equivalent": 0.003,
+     "cut_ins": {
+      "sdc": 395,
+      "human_beside_sdc": 499,
+      "human_elsewhere": 1998
+     }
+    }
+   },
+   "none, lanes with sd 0.3 over streets": {
+    "beside": {
+     "studies": 300,
+     "odds_ratio": 1.429,
+     "sd_of_the_log": 0.108,
+     "mean_se": 0.1782,
+     "interval_holds_the_truth": 0.48,
+     "difference_above_1": 0.52,
+     "difference_below_1": 0.0,
+     "equivalent": 0.0,
+     "cut_ins": {
+      "sdc": 350,
+      "human_beside_sdc": 691,
+      "human_elsewhere": 0
+     }
+    },
+    "beside, lanes": {
+     "studies": 300,
+     "odds_ratio": 1.002,
+     "sd_of_the_log": 0.1098,
+     "mean_se": 0.1072,
+     "interval_holds_the_truth": 0.937,
+     "difference_above_1": 0.043,
+     "difference_below_1": 0.02,
+     "equivalent": 0.367,
+     "cut_ins": {
+      "sdc": 350,
+      "human_beside_sdc": 691,
+      "human_elsewhere": 0
+     }
+    },
+    "along_the_road": {
+     "studies": 300,
+     "odds_ratio": 1.354,
+     "sd_of_the_log": 0.0908,
+     "mean_se": 0.1619,
+     "interval_holds_the_truth": 0.54,
+     "difference_above_1": 0.46,
+     "difference_below_1": 0.0,
+     "equivalent": 0.0,
+     "cut_ins": {
+      "sdc": 498,
+      "human_beside_sdc": 832,
+      "human_elsewhere": 3332
+     }
+    },
+    "along_the_road, lanes": {
+     "studies": 300,
+     "odds_ratio": 1.107,
+     "sd_of_the_log": 0.0849,
+     "mean_se": 0.093,
+     "interval_holds_the_truth": 0.813,
+     "difference_above_1": 0.187,
+     "difference_below_1": 0.0,
+     "equivalent": 0.333,
+     "cut_ins": {
+      "sdc": 498,
+      "human_beside_sdc": 832,
+      "human_elsewhere": 3332
+     }
+    },
+    "along_the_road, lanes by place": {
+     "studies": 300,
+     "odds_ratio": 1.005,
+     "sd_of_the_log": 0.0909,
+     "mean_se": 0.0876,
+     "interval_holds_the_truth": 0.927,
+     "difference_above_1": 0.047,
+     "difference_below_1": 0.027,
+     "equivalent": 0.66,
+     "cut_ins": {
+      "sdc": 498,
+      "human_beside_sdc": 832,
+      "human_elsewhere": 3332
+     }
+    },
+    "along_the_road, lanes by place; standard errors over drives alone": {
+     "studies": 300,
+     "odds_ratio": 1.005,
+     "sd_of_the_log": 0.0909,
+     "mean_se": 0.0726,
+     "interval_holds_the_truth": 0.877,
+     "difference_above_1": 0.07,
+     "difference_below_1": 0.053,
+     "equivalent": 0.767,
+     "cut_ins": {
+      "sdc": 498,
+      "human_beside_sdc": 832,
+      "human_elsewhere": 3332
+     }
+    }
+   },
+   "none, lanes with sd 0.45 over streets": {
+    "beside": {
+     "studies": 300,
+     "odds_ratio": 1.434,
+     "sd_of_the_log": 0.1304,
+     "mean_se": 0.1957,
+     "interval_holds_the_truth": 0.573,
+     "difference_above_1": 0.427,
+     "difference_below_1": 0.0,
+     "equivalent": 0.0,
+     "cut_ins": {
+      "sdc": 353,
+      "human_beside_sdc": 695,
+      "human_elsewhere": 0
+     }
+    },
+    "beside, lanes": {
+     "studies": 300,
+     "odds_ratio": 0.998,
+     "sd_of_the_log": 0.1292,
+     "mean_se": 0.1201,
+     "interval_holds_the_truth": 0.93,
+     "difference_above_1": 0.03,
+     "difference_below_1": 0.04,
+     "equivalent": 0.2,
+     "cut_ins": {
+      "sdc": 353,
+      "human_beside_sdc": 695,
+      "human_elsewhere": 0
+     }
+    },
+    "along_the_road": {
+     "studies": 300,
+     "odds_ratio": 1.361,
+     "sd_of_the_log": 0.116,
+     "mean_se": 0.1787,
+     "interval_holds_the_truth": 0.617,
+     "difference_above_1": 0.383,
+     "difference_below_1": 0.0,
+     "equivalent": 0.0,
+     "cut_ins": {
+      "sdc": 502,
+      "human_beside_sdc": 836,
+      "human_elsewhere": 3344
+     }
+    },
+    "along_the_road, lanes": {
+     "studies": 300,
+     "odds_ratio": 1.114,
+     "sd_of_the_log": 0.1007,
+     "mean_se": 0.1078,
+     "interval_holds_the_truth": 0.833,
+     "difference_above_1": 0.167,
+     "difference_below_1": 0.0,
+     "equivalent": 0.223,
+     "cut_ins": {
+      "sdc": 502,
+      "human_beside_sdc": 836,
+      "human_elsewhere": 3344
+     }
+    },
+    "along_the_road, lanes by place": {
+     "studies": 300,
+     "odds_ratio": 1.004,
+     "sd_of_the_log": 0.1163,
+     "mean_se": 0.1052,
+     "interval_holds_the_truth": 0.903,
+     "difference_above_1": 0.053,
+     "difference_below_1": 0.043,
+     "equivalent": 0.367,
+     "cut_ins": {
+      "sdc": 502,
+      "human_beside_sdc": 836,
+      "human_elsewhere": 3344
+     }
+    },
+    "along_the_road, lanes by place; standard errors over drives alone": {
+     "studies": 300,
+     "odds_ratio": 1.004,
+     "sd_of_the_log": 0.1163,
+     "mean_se": 0.0727,
+     "interval_holds_the_truth": 0.757,
+     "difference_above_1": 0.13,
+     "difference_below_1": 0.113,
+     "equivalent": 0.607,
+     "cut_ins": {
+      "sdc": 502,
+      "human_beside_sdc": 836,
+      "human_elsewhere": 3344
+     }
+    }
+   },
+   "1.33, lanes with sd 0.45 over streets": {
+    "beside": {
+     "studies": 300,
+     "odds_ratio": 1.929,
+     "sd_of_the_log": 0.13,
+     "mean_se": 0.1944,
+     "interval_holds_the_truth": 0.497,
+     "difference_above_1": 0.973,
+     "difference_below_1": 0.0,
+     "equivalent": 0.0,
+     "cut_ins": {
+      "sdc": 466,
+      "human_beside_sdc": 687,
+      "human_elsewhere": 0
+     }
+    },
+    "beside, lanes": {
+     "studies": 300,
+     "odds_ratio": 1.336,
+     "sd_of_the_log": 0.1284,
+     "mean_se": 0.1187,
+     "interval_holds_the_truth": 0.927,
+     "difference_above_1": 0.653,
+     "difference_below_1": 0.0,
+     "equivalent": 0.01,
+     "cut_ins": {
+      "sdc": 466,
+      "human_beside_sdc": 687,
+      "human_elsewhere": 0
+     }
+    },
+    "along_the_road": {
+     "studies": 300,
+     "odds_ratio": 1.828,
+     "sd_of_the_log": 0.1138,
+     "mean_se": 0.1789,
+     "interval_holds_the_truth": 0.643,
+     "difference_above_1": 0.983,
+     "difference_below_1": 0.0,
+     "equivalent": 0.0,
+     "cut_ins": {
+      "sdc": 663,
+      "human_beside_sdc": 827,
+      "human_elsewhere": 3320
+     }
+    },
+    "along_the_road, lanes": {
+     "studies": 300,
+     "odds_ratio": 1.478,
+     "sd_of_the_log": 0.1016,
+     "mean_se": 0.1053,
+     "interval_holds_the_truth": 0.817,
+     "difference_above_1": 0.953,
+     "difference_below_1": 0.0,
+     "equivalent": 0.0,
+     "cut_ins": {
+      "sdc": 663,
+      "human_beside_sdc": 827,
+      "human_elsewhere": 3320
+     }
+    },
+    "along_the_road, lanes by place": {
+     "studies": 300,
+     "odds_ratio": 1.342,
+     "sd_of_the_log": 0.1166,
+     "mean_se": 0.1052,
+     "interval_holds_the_truth": 0.907,
+     "difference_above_1": 0.757,
+     "difference_below_1": 0.0,
+     "equivalent": 0.013,
+     "cut_ins": {
+      "sdc": 663,
+      "human_beside_sdc": 827,
+      "human_elsewhere": 3320
+     }
+    },
+    "along_the_road, lanes by place; standard errors over drives alone": {
+     "studies": 300,
+     "odds_ratio": 1.342,
+     "sd_of_the_log": 0.1166,
+     "mean_se": 0.0691,
+     "interval_holds_the_truth": 0.753,
+     "difference_above_1": 0.923,
+     "difference_below_1": 0.0,
+     "equivalent": 0.043,
+     "cut_ins": {
+      "sdc": 663,
+      "human_beside_sdc": 827,
+      "human_elsewhere": 3320
+     }
+    }
+   }
+  },
+  "and_two_archives_of_train": {
+   "none": {
+    "beside": {
+     "studies": 100,
+     "odds_ratio": 1.44,
+     "sd_of_the_log": 0.0502,
+     "mean_se": 0.1593,
+     "interval_holds_the_truth": 0.17,
+     "difference_above_1": 0.83,
+     "difference_below_1": 0.0,
+     "equivalent": 0.0,
+     "cut_ins": {
+      "sdc": 984,
+      "human_beside_sdc": 1940,
+      "human_elsewhere": 0
+     }
+    },
+    "beside, lanes": {
+     "studies": 100,
+     "odds_ratio": 1.0,
+     "sd_of_the_log": 0.0521,
+     "mean_se": 0.0593,
+     "interval_holds_the_truth": 0.98,
+     "difference_above_1": 0.0,
+     "difference_below_1": 0.02,
+     "equivalent": 0.98,
+     "cut_ins": {
+      "sdc": 984,
+      "human_beside_sdc": 1940,
+      "human_elsewhere": 0
+     }
+    },
+    "along_the_road": {
+     "studies": 100,
+     "odds_ratio": 1.358,
+     "sd_of_the_log": 0.0386,
+     "mean_se": 0.1469,
+     "interval_holds_the_truth": 0.33,
+     "difference_above_1": 0.67,
+     "difference_below_1": 0.0,
+     "equivalent": 0.0,
+     "cut_ins": {
+      "sdc": 1392,
+      "human_beside_sdc": 2335,
+      "human_elsewhere": 9348
+     }
+    },
+    "along_the_road, lanes": {
+     "studies": 100,
+     "odds_ratio": 1.111,
+     "sd_of_the_log": 0.0407,
+     "mean_se": 0.0643,
+     "interval_holds_the_truth": 0.68,
+     "difference_above_1": 0.32,
+     "difference_below_1": 0.0,
+     "equivalent": 0.5,
+     "cut_ins": {
+      "sdc": 1392,
+      "human_beside_sdc": 2335,
+      "human_elsewhere": 9348
+     }
+    },
+    "along_the_road, lanes by place": {
+     "studies": 100,
+     "odds_ratio": 1.001,
+     "sd_of_the_log": 0.044,
+     "mean_se": 0.045,
+     "interval_holds_the_truth": 0.96,
+     "difference_above_1": 0.02,
+     "difference_below_1": 0.02,
+     "equivalent": 0.96,
+     "cut_ins": {
+      "sdc": 1392,
+      "human_beside_sdc": 2335,
+      "human_elsewhere": 9348
+     }
+    },
+    "along_the_road, lanes by place; standard errors over drives alone": {
+     "studies": 100,
+     "odds_ratio": 1.001,
+     "sd_of_the_log": 0.044,
+     "mean_se": 0.0434,
+     "interval_holds_the_truth": 0.96,
+     "difference_above_1": 0.02,
+     "difference_below_1": 0.02,
+     "equivalent": 0.96,
+     "cut_ins": {
+      "sdc": 1392,
+      "human_beside_sdc": 2335,
+      "human_elsewhere": 9348
+     }
+    }
+   },
+   "1.33": {
+    "beside": {
+     "studies": 100,
+     "odds_ratio": 1.926,
+     "sd_of_the_log": 0.0493,
+     "mean_se": 0.16,
+     "interval_holds_the_truth": 0.13,
+     "difference_above_1": 1.0,
+     "difference_below_1": 0.0,
+     "equivalent": 0.0,
+     "cut_ins": {
+      "sdc": 1302,
+      "human_beside_sdc": 1932,
+      "human_elsewhere": 0
+     }
+    },
+    "beside, lanes": {
+     "studies": 100,
+     "odds_ratio": 1.326,
+     "sd_of_the_log": 0.0563,
+     "mean_se": 0.0557,
+     "interval_holds_the_truth": 0.96,
+     "difference_above_1": 1.0,
+     "difference_below_1": 0.0,
+     "equivalent": 0.0,
+     "cut_ins": {
+      "sdc": 1302,
+      "human_beside_sdc": 1932,
+      "human_elsewhere": 0
+     }
+    },
+    "along_the_road": {
+     "studies": 100,
+     "odds_ratio": 1.823,
+     "sd_of_the_log": 0.0398,
+     "mean_se": 0.1473,
+     "interval_holds_the_truth": 0.23,
+     "difference_above_1": 1.0,
+     "difference_below_1": 0.0,
+     "equivalent": 0.0,
+     "cut_ins": {
+      "sdc": 1854,
+      "human_beside_sdc": 2323,
+      "human_elsewhere": 9323
+     }
+    },
+    "along_the_road, lanes": {
+     "studies": 100,
+     "odds_ratio": 1.476,
+     "sd_of_the_log": 0.0409,
+     "mean_se": 0.0617,
+     "interval_holds_the_truth": 0.65,
+     "difference_above_1": 1.0,
+     "difference_below_1": 0.0,
+     "equivalent": 0.0,
+     "cut_ins": {
+      "sdc": 1854,
+      "human_beside_sdc": 2323,
+      "human_elsewhere": 9323
+     }
+    },
+    "along_the_road, lanes by place": {
+     "studies": 100,
+     "odds_ratio": 1.336,
+     "sd_of_the_log": 0.045,
+     "mean_se": 0.0426,
+     "interval_holds_the_truth": 0.92,
+     "difference_above_1": 1.0,
+     "difference_below_1": 0.0,
+     "equivalent": 0.0,
+     "cut_ins": {
+      "sdc": 1854,
+      "human_beside_sdc": 2323,
+      "human_elsewhere": 9323
+     }
+    },
+    "along_the_road, lanes by place; standard errors over drives alone": {
+     "studies": 100,
+     "odds_ratio": 1.336,
+     "sd_of_the_log": 0.045,
+     "mean_se": 0.0409,
+     "interval_holds_the_truth": 0.91,
+     "difference_above_1": 1.0,
+     "difference_below_1": 0.0,
+     "equivalent": 0.0,
+     "cut_ins": {
+      "sdc": 1854,
+      "human_beside_sdc": 2323,
+      "human_elsewhere": 9323
+     }
+    }
+   },
+   "none, lanes with sd 0.45 over streets": {
+    "beside": {
+     "studies": 100,
+     "odds_ratio": 1.437,
+     "sd_of_the_log": 0.0973,
+     "mean_se": 0.1787,
+     "interval_holds_the_truth": 0.43,
+     "difference_above_1": 0.57,
+     "difference_below_1": 0.0,
+     "equivalent": 0.0,
+     "cut_ins": {
+      "sdc": 978,
+      "human_beside_sdc": 1928,
+      "human_elsewhere": 0
+     }
+    },
+    "beside, lanes": {
+     "studies": 100,
+     "odds_ratio": 1.005,
+     "sd_of_the_log": 0.0897,
+     "mean_se": 0.097,
+     "interval_holds_the_truth": 0.94,
+     "difference_above_1": 0.03,
+     "difference_below_1": 0.03,
+     "equivalent": 0.54,
+     "cut_ins": {
+      "sdc": 978,
+      "human_beside_sdc": 1928,
+      "human_elsewhere": 0
+     }
+    },
+    "along_the_road": {
+     "studies": 100,
+     "odds_ratio": 1.363,
+     "sd_of_the_log": 0.0858,
+     "mean_se": 0.1668,
+     "interval_holds_the_truth": 0.55,
+     "difference_above_1": 0.45,
+     "difference_below_1": 0.0,
+     "equivalent": 0.0,
+     "cut_ins": {
+      "sdc": 1391,
+      "human_beside_sdc": 2319,
+      "human_elsewhere": 9305
+     }
+    },
+    "along_the_road, lanes": {
+     "studies": 100,
+     "odds_ratio": 1.118,
+     "sd_of_the_log": 0.072,
+     "mean_se": 0.0939,
+     "interval_holds_the_truth": 0.81,
+     "difference_above_1": 0.18,
+     "difference_below_1": 0.01,
+     "equivalent": 0.28,
+     "cut_ins": {
+      "sdc": 1391,
+      "human_beside_sdc": 2319,
+      "human_elsewhere": 9305
+     }
+    },
+    "along_the_road, lanes by place": {
+     "studies": 100,
+     "odds_ratio": 1.006,
+     "sd_of_the_log": 0.0813,
+     "mean_se": 0.0893,
+     "interval_holds_the_truth": 0.94,
+     "difference_above_1": 0.04,
+     "difference_below_1": 0.02,
+     "equivalent": 0.7,
+     "cut_ins": {
+      "sdc": 1391,
+      "human_beside_sdc": 2319,
+      "human_elsewhere": 9305
+     }
+    },
+    "along_the_road, lanes by place; standard errors over drives alone": {
+     "studies": 100,
+     "odds_ratio": 1.006,
+     "sd_of_the_log": 0.0813,
+     "mean_se": 0.0441,
+     "interval_holds_the_truth": 0.79,
+     "difference_above_1": 0.13,
+     "difference_below_1": 0.08,
+     "equivalent": 0.79,
+     "cut_ins": {
+      "sdc": 1391,
+      "human_beside_sdc": 2319,
+      "human_elsewhere": 9305
+     }
+    }
+   }
+  }
+ },
+ "provenance": {
+  "external": "dev",
+  "tag": null,
+  "tag_commit": null,
+  "commit": "b3940591e1f129d6d993bce469989d6a81ed1448",
+  "code_modified_since_commit": false,
+  "argv": [
+   "/home/henry/Desktop/Drive/Waymo/fast/external/nuplan/variant_m5",
+   "--cache",
+   "/tmp/claude-1001/s/893868421996/scratchpad/d5/mini_near2.pkl"
+  ],
+  "deviation": null,
+  "manifest_sha256": null,
+  "software": {
+   "python": "3.12.4",
+   "numpy": "2.1.1",
+   "pandas": "2.2.2",
+   "scipy": "1.17.1",
+   "statsmodels": "0.15.0",
+   "patsy": "1.0.3",
+   "pyarrow": "23.0.1"
+  },
+  "software_changed_since_freeze": []
+ }
+}
