@@ -8,7 +8,8 @@
     python scripts/s62_nuplan_h1.py --check                  # reads the parts of val + test with scrambled labels, estimates nothing, prints how many
 
 Rows, strata and estimators of H1 by the code of s45, s46, s50 and womdcut.like_for_like; the ego of nuPlan in the place of the
-SDC; intervals over drives (womdcut/nuplan_h1.py). The logs that the mini split also contains are left out.
+SDC. The logs that the mini split also contains are left out. Standard errors: over drives and stretches of road at once (womdcut.nuplan_h1.stretches) for
+the first question in all its versions and for H2 to H5; over drives for `lane`, `registered`, `like_for_like` and `responses_near_the_ego`.
   first_question   the ego against the human followers beside it, at the same instant and outside junctions, with the lane of each held constant
                  (womdcut.beside, the estimator womdcut.nuplan_h1.PRIMARY): N1, the odds ratio is 1, by the rule of deviation D4; its ratio to WOMD's
                  as an estimate; the reading that the plan attaches to it
@@ -102,9 +103,10 @@ def recorded_with_noise(times: float) -> Iterator[None]:
         store.load_scenario = load
 
 
-def responses(cluster: pd.Series, drop: set[int], scramble: np.random.Generator | None = None) -> tuple[dict, dict, dict]:
-    """The estimates of H2-H5 with the models of s50, s48.near_sdc, and H3 with each NOISE; standard errors clustered by `cluster` (uid -> drive).
-    `scramble`: a dry run without the reference vehicle's events; one event in ten gets its label at random."""
+def responses(cluster: pd.Series, drop: set[int], scramble: np.random.Generator | None = None, road: pd.Series | None = None) -> tuple[dict, dict, dict]:
+    """The estimates of H2-H5 with the models of s50, s48.near_sdc, and H3 with each NOISE; standard errors clustered by `cluster` (uid -> drive), but for
+    near_sdc also by `road` (uid -> stretch) where that is given. `scramble`: a dry run without the reference vehicle's events; one event in ten gets
+    its label at random."""
     ev = s43.load()
     ev = ev[~ev["uid"].isin(drop)]
     if scramble is not None:
@@ -120,16 +122,19 @@ def responses(cluster: pd.Series, drop: set[int], scramble: np.random.Generator 
             rough[name] = ev["f_min_after"].where(~by_ego, s44.measure(bare[by_ego])["f_min_after"].reindex(ev.index) if by_ego.any() else np.nan)
     hc, hf = ev[~ev["is_sdc"]], ev[~ev["lag_is_sdc"]]
     hw = s48.measure(hc[[c for c in hc.columns if c not in ("a_before", "a_during", "response")]])
-    ev, hc, hf, hw = (d.assign(uid=d["uid"].astype(np.int64).map(cluster)) for d in (ev, hc, hf, hw))       # ols clusters on uid
-    out = {}
-    for h, d in {"H2": hc, "H3": hc, "H4": hw, "H5": hf}.items():
-        group, col = RESPONSES[h]
-        r = s50.ols(d.assign(follower_is_sdc=d["lag_is_sdc"], cutter_is_sdc=d["is_sdc"]), group, col, thw0="thw_0" if h == "H4" else None)
-        b, se = r["estimate"], r["se"]
-        out[h] = {"what": s50.SPEC[h][0], **r, "ci95": [round(b - 1.96 * se, 4), round(b + 1.96 * se, 4)], "p_uncorrected": nh.two_sided(b / se)}
-    human = hc.assign(follower_is_sdc=hc["lag_is_sdc"], cutter_is_sdc=hc["is_sdc"])
-    noisy = {name: {k: s50.ols(human.assign(f_min_after=v.reindex(human.index)), "follower_is_sdc", "f_min_after")[k] for k in ("estimate", "se")} for name, v in rough.items()}
-    return out, s48.near_sdc(ev[ev["mining"] == "neither"], hw), noisy
+
+    def on(d: pd.DataFrame, unit: pd.Series) -> pd.DataFrame:                           # the models cluster on uid
+        return d.assign(uid=d["uid"].astype(np.int64).map(unit), follower_is_sdc=d["lag_is_sdc"], cutter_is_sdc=d["is_sdc"])
+
+    def fits(unit: pd.Series) -> dict:
+        own = {h: s50.ols(on(d, unit), *RESPONSES[h], thw0="thw_0" if h == "H4" else None) for h, d in {"H2": hc, "H3": hc, "H4": hw, "H5": hf}.items()}
+        return own | {name: s50.ols(on(hc.assign(f_min_after=v.reindex(hc.index)), unit), *RESPONSES["H3"]) for name, v in rough.items()}
+
+    r = fits(cluster) if road is None else nh.two_ways(fits, cluster, road)
+    out = {h: {"what": s50.SPEC[h][0], **r[h], "ci95": [round(r[h]["estimate"] + z * r[h]["se"], 4) for z in (-1.96, 1.96)],
+               "p_uncorrected": nh.two_sided(r[h]["estimate"] / r[h]["se"])} for h in RESPONSES}
+    near = s48.near_sdc(on(ev[ev["mining"] == "neither"], cluster), on(hw, cluster))
+    return out, near, {name: {k: r[name][k] for k in ("estimate", "se")} for name in rough}
 
 
 def womd_files(folder: Path) -> dict[str, Path]:
@@ -229,15 +234,15 @@ def estimators(c: beside.Comparison, womd: dict) -> dict:
     return {o: {name: beside_womd(c.odds(name, o), known[o].get(name, {})) for name in ESTIMATORS} for o in ANSWERS}
 
 
-def taken_apart(c: beside.Comparison, near: dict, met: Met | None) -> dict:
-    """Versions of the first question. near: Sums.near; met: None in dry runs."""
+def taken_apart(c: beside.Comparison, near: dict, met: Met | None, road: pd.Series | None) -> dict:
+    """Versions of the first question. near: Sums.near; met: None in dry runs; road: as in analyse()."""
     x, how = c.rows, nh.PRIMARY
     ego = (x["sdc"] == 1).to_numpy()
     later = np.digitize(x["lag_gap"] + np.where(ego, LATE_S * x["v_c"], 0.0), s46.GAP_CUTS) * lfl.SPEEDS + x["vb"]        # of the vehicles in a row only the ego's box is not late
     return {"units_with_a_cut_in": c.odds(how)["units_with_one"], "by_band": c.by_band(how),
             "followers_of_a_cars_length": c.odds(how, among=x["length"].between(*s46.CAR, inclusive="left").to_numpy() | ego),
             "without_one_drive": c.without_one_unit(how), "boxes_late": c.odds(how, band=later.to_numpy(np.int64)),
-            "drives_that_met_as_one": None if met is None else {**beside.Comparison(near, met.cluster).odds(how), "clusters": int(met.cluster.nunique())},
+            "drives_that_met_as_one": None if met is None else {**beside.Comparison(near, met.cluster, road).odds(how), "clusters": int(met.cluster.nunique())},
             "without_segments_where_cars_met": None if met is None else c.odds(how, among=~x["uid"].isin(met.segments).to_numpy()),
             "lanes": c.lanes(), "how_the_ego_drives": c.how_it_drives()}
 
@@ -247,11 +252,13 @@ def difference(r: dict, womd: dict) -> dict:
     return {"estimate": d, "se": se, "ci95": [round(d - 1.96 * se, 4), round(d + 1.96 * se, 4)], "p_uncorrected": nh.two_sided(d / se)}
 
 
-def analyse(parts: Iterable[nh.Part], resp: tuple[dict, dict, dict], cluster: pd.Series, city: pd.Series | None, womd: dict, sums: Sums, met: Met | None = None) -> dict:
-    """The planned output from the parts of the tables and responses(). cluster: uid -> drive of every segment; sums: an empty one."""
+def analyse(parts: Iterable[nh.Part], resp: tuple[dict, dict, dict], cluster: pd.Series, city: pd.Series | None, womd: dict, sums: Sums, met: Met | None = None,
+            road: pd.Series | None = None) -> dict:
+    """The planned output from the parts of the tables and responses(). cluster: uid -> drive of every segment; sums: an empty one; road: uid -> stretch of
+    road (None: standard errors over drives alone)."""
     for p in parts:
         sums.add(p)
-    same, c = lfl.result(sums.same, nh.BOOT, cluster=cluster), beside.Comparison(sums.near, cluster)
+    same, c = lfl.result(sums.same, nh.BOOT, cluster=cluster), beside.Comparison(sums.near, cluster, road)
     first, tries = (nh.first_question(c.odds(nh.PRIMARY, o), counterpart(womd["like_for_like"], o), (womd["both"] or {}).get(o)) for o in ANSWERS)
     theirs = every_odds_ratio(womd["like_for_like"])
     for path, r in every_odds_ratio(same).items():
@@ -263,7 +270,7 @@ def analyse(parts: Iterable[nh.Part], resp: tuple[dict, dict, dict], cluster: pd
     registered = same["steps"]["registered"]["all_rows"]["all_followers"]
     ends = s46.attempts_from(sums.tries)
     res = {"first_question": {"estimate": nh.PRIMARY, **first}, "second_question": nh.second_question(hyp, noisy), "attempts_by_the_same_rule": tries,
-           "estimators": estimators(c, womd), "taken_apart": taken_apart(c, sums.near, met), "by_city": None if city is None else by_city(c, city), "lane": lane,
+           "estimators": estimators(c, womd), "taken_apart": taken_apart(c, sums.near, met, road), "by_city": None if city is None else by_city(c, city), "lane": lane,
            "registered": beside_womd(registered, {"log_odds_ratio": womd["H"]["H1"]["estimate"], "se": womd["H"]["H1"]["se"]}), "like_for_like": same,
            "attempts": {k: ends[k] for k in ("rows", "outcomes", "share_completed_of_resolved")}, "rows": s46.balance_from(sums.balance),
            "responses": {h: {**r, "minus_womd": difference(r, womd["H"][h])} for h, r in hyp.items()},
@@ -325,12 +332,12 @@ def nuplan(root: Path, blind: bool) -> dict:
     drop, cluster, city = set(left_out["uid"].tolist()), use.set_index("uid")["drive"], use.set_index("uid")["city"]
     known = json.loads(MET.read_text())
     met = None if blind else Met(joined(cluster, known["pairs_of_drives"]), set(known["uids"]))
-    rng = np.random.default_rng(20261222)
+    rng, road = np.random.default_rng(20261222), nh.stretches("nuplan_seg", root / "store")
     with in_place_of_womd(root):
-        resp, index = responses(cluster, drop, rng if blind else None), store.read_index("nuplan_seg")
+        resp, index = responses(cluster, drop, rng if blind else None, road), store.read_index("nuplan_seg")
         res = analyse(nh.read_parts(s46, drop, rng if blind else None), resp, cluster, city, womd_reference(WOMD_DEV) if blind else womd_reference(WOMD, WOMD_ALSO),
-                      Sums(lane_match.from_store(index), kerb.from_store(index, keeps_left(city))), met)
-    data = {"segments": len(use), "logs": int(use["log"].nunique()), "drives": int(use["drive"].nunique()),
+                      Sums(lane_match.from_store(index), kerb.from_store(index, keeps_left(city))), met, road)
+    data = {"segments": len(use), "logs": int(use["log"].nunique()), "drives": int(use["drive"].nunique()), "stretches_of_road": int(road.reindex(use["uid"]).nunique()),
             "hours": round(float(use["duration_s"].sum()) / 3600, 2), "logs_left_out": int(left_out["log"].nunique()),
             "segments_by_city": use["city"].value_counts().to_dict(), "logs_by_archive": use.groupby("archive")["log"].nunique().to_dict()}
     return {"data": data, **res}

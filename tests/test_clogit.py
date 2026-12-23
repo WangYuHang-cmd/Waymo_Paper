@@ -72,6 +72,39 @@ def test_the_covariance_is_that_of_the_estimate_over_clusters() -> None:
     assert np.mean(se) == pytest.approx(np.std(beta), rel=0.12)
 
 
+def crossed(seed: int, drives: int = 40, roads: int = 40, passes: int = 1200) -> tuple[np.ndarray, ...]:
+    """One stratum of six rows per pass of a drive along a road; one row in six is x = 1, with odds of its own on every road (mean 0 on the log scale)."""
+    rng = np.random.default_rng(seed)
+    drive, road, effect = rng.integers(0, drives, passes), rng.integers(0, roads, passes), rng.normal(0, 0.6, roads)
+    x = np.zeros((passes, 6))
+    x[:, 0] = 1.0
+    chance = np.exp(x * effect[road][:, None])
+    y = (np.arange(6) == (rng.random((passes, 1)) * chance.sum(1, keepdims=True) > np.cumsum(chance, axis=1)).sum(1, keepdims=True)).astype(float)
+    return x.reshape(-1, 1), y.ravel(), np.repeat(np.arange(passes), 6), np.repeat(drive, 6), np.repeat(road, 6)
+
+
+def test_two_ways_of_going_together_are_seen_in_repeated_samples() -> None:
+    got = []
+    for seed in range(300):
+        x, y, st, drive, road = crossed(seed)
+        pair = drive * 100 + road
+        r, codes = clogit.fit(x, np.ones(len(x)), y, st, pair), np.unique(pair)
+        both = clogit.two_ways(r, codes // 100, codes % 100)
+        got.append((r["beta"][0], np.sqrt(both["cov"][0, 0]), np.sqrt(clogit.fit(x, np.ones(len(x)), y, st, drive)["cov"][0, 0])))
+    beta, se, over_drives = np.array(got).T
+    assert np.mean(se) == pytest.approx(np.std(beta), rel=0.12) and np.mean(over_drives) < 0.85 * np.std(beta)
+
+
+def test_two_ways_with_one_kind_of_unit_is_the_covariance_over_it() -> None:
+    x, y, st = rows(7, one_event=False)
+    r = clogit.fit(x, np.ones(len(x)), y, st, st // 3)
+    unit = np.arange(len(r["influence"]))
+    for second in (unit, np.zeros_like(unit)):                    # the same units again; one unit that holds all, over which the influences add up to 0
+        both = clogit.two_ways(r, unit, second)
+        assert np.allclose(np.diag(both["cov"]), np.diag(r["cov"])) and both["beta"] is r["beta"]
+    assert clogit.two_ways({"converged": False}, unit, unit) == {"converged": False}
+
+
 def test_the_influence_of_a_cluster_is_what_beta_loses_without_it() -> None:
     x, y, st = rows(9, strata=400, one_event=False)
     d, cluster = y * np.random.default_rng(10).uniform(0.2, 2.0, len(y)), 900 - st // 4         # codes that fall as the strata rise

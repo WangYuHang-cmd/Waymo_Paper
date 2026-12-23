@@ -40,6 +40,7 @@ GRID = np.arange(0.0, 20.0, 0.5)
 PLACE = np.array([0.0, -8.0, 8.0, -25.0, 5.0])          # m along the road from the ego: follower 0 (the ego) to 4, the last on another road
 SIDE = np.array([0.0, 3.5, -3.5, 3.5, 9.0])             # m to its left
 REFERENCE = s62.womd_reference(REPO / "results" / "dev")
+ROAD = pd.Series(np.arange(2400) % 60, index=range(2400))           # the stretch of road of a segment
 
 
 def part(d: pd.DataFrame, lost: bool = False) -> s62.nh.Part:
@@ -88,7 +89,7 @@ def analysed(lost: bool) -> dict:
     reference = {**REFERENCE, "H": {h: {"estimate": 0.5 if h == "H1" else 0.1, "se": 0.05} for h in ("H1", "H2", "H3", "H4", "H5")}}
     met = s62.Met(pd.Series(uid // 16, index=uid), set(range(0, 2400, 7)))
     return s62.analyse((part(d[(d["uid"] >= a) & (d["uid"] < a + 600)], lost) for a in range(0, 2400, 600)), (resp, near, noisy),
-                       pd.Series(uid // 8, index=uid), pd.Series(np.where(uid % 3 == 0, "boston", "las_vegas"), index=uid), reference, s62.Sums(lanes, kerb_lanes), met)
+                       pd.Series(uid // 8, index=uid), pd.Series(np.where(uid % 3 == 0, "boston", "las_vegas"), index=uid), reference, s62.Sums(lanes, kerb_lanes), met, ROAD)
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -110,7 +111,7 @@ def comparison() -> beside.Comparison:
     for a in range(0, 2400, 600):
         p = part(d[(d["uid"] >= a) & (d["uid"] < a + 600)])
         beside.collect(near, p.h1, p.alike, p.records, kerb_lanes)
-    return beside.Comparison(near, pd.Series([f"d{u // 8}" for u in range(2400)], index=range(2400)))
+    return beside.Comparison(near, pd.Series([f"d{u // 8}" for u in range(2400)], index=range(2400)), ROAD)
 
 
 def same(a: dict, b: dict) -> bool:
@@ -128,7 +129,9 @@ def test_the_first_question_holds_the_lane_and_the_place(comparison, result):
 def test_without_the_lane_the_estimators_are_those_of_deviation_d4(result):
     ours, d4 = result["estimators"]["completed"], result["like_for_like"]
     main, place = d4["designs"]["outside_junctions"]["beside_sdc"]["completed"]["conditional_logit"], d4["by_place"]["outside_junctions"]["completed"]["sdc"]
-    assert same(ours["beside"], main) and same(ours["along_the_road"], place) and list(ours) == list(s62.ESTIMATORS)
+    for name, theirs in (("beside", main), ("along_the_road", place)):                          # theirs: standard errors over drives alone
+        assert ours[name]["log_odds_ratio"] == pytest.approx(theirs["log_odds_ratio"], abs=1e-9) and ours[name]["se"] >= theirs["se"] - 1e-12
+    assert list(ours) == list(s62.ESTIMATORS)
     assert ours["beside"]["over_womd"]["log_ratio"] == pytest.approx(main["over_womd"]["log_ratio"]) and ours["along_the_road"]["over_womd"]["log_ratio"] == pytest.approx(place["over_womd"]["log_ratio"])
 
 

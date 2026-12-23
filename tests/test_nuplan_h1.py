@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+import statsmodels.formula.api as smf
 from scipy.stats import norm
 
 from womdcut import events, paths, sample, store
@@ -135,6 +136,42 @@ def test_the_noise_is_that_of_the_nearest_standing_vehicle():
     first, second, third = load(), load(), load()
     assert nh.standing_noise(alone) is None and (first.xyz == alone.xyz).all() and (third.xyz[0] == second.xyz[0]).all()
     assert nh.standing_noise(scenario(xyz[[0, 2]])) is not None and nh.standing_noise(scenario(xyz[[0, 1]], vehicle=np.array([True, False]))) is None
+
+
+def test_the_stretch_of_road_is_where_the_ego_is_in_the_middle(monkeypatch):
+    xyz = np.zeros((1, 200, 3))
+    xyz[0, :, 0] = np.linspace(-90.0, 109.0, 200)                               # 10 m at the middle step
+
+    def at(uid: int, x: float, y: float, heading: float) -> ScenarioArrays:
+        s = scenario(xyz)
+        for name, value in {"uid": uid, "timestamps": np.arange(200) / 10, "origin": np.array([x, y, 0.0]), "heading": np.full((1, 200), heading)}.items():
+            object.__setattr__(s, name, value)
+        return s
+
+    for heading, quarter in ((0.3, 0), (3.0, 2), (-3.1, 2), (-1.6, 3), (1.5, 1)):
+        assert nh.stretch(at(1, 1000.0, 500.0, heading)) == (4, 2, quarter)
+    monkeypatch.setattr(nh.store, "list_parts", lambda split, root: [0, 1])
+    monkeypatch.setattr(nh.store, "read_part", lambda split, part, root, with_map: iter([at(7, 1000.0, 500.0, 0.3), at(8, 1100.0, 600.0, -0.2)] if part == 0
+                                                                                        else [at(9, 1300.0, 600.0, 0.3)]))
+    got = nh.stretches("nuplan_seg", None)
+    assert got.index.tolist() == [7, 8, 9] and got[7] == got[8] != got[9]
+
+
+def test_two_ways_is_that_of_statsmodels():
+    rng = np.random.default_rng(0)
+    n = 1500
+    d = pd.DataFrame({"uid": np.arange(n), "drive": rng.integers(0, 30, n), "road": rng.integers(0, 25, n), "g": (rng.random(n) < 0.3).astype(int)})
+    d = d.assign(y=0.2 * d["g"] + rng.normal(0, 0.5, 25)[d["road"]] * d["g"] + rng.normal(0, 0.3, 30)[d["drive"]] + rng.normal(0, 1, n))
+
+    def estimates(unit):
+        m = smf.ols("y ~ g", d).fit(cov_type="cluster", cov_kwds={"groups": d["uid"].map(unit).to_numpy()})
+        return {"H2": {"estimate": float(m.params["g"]), "se": float(m.bse["g"])}}
+
+    drive, road = d.set_index("uid")["drive"].astype(str), d.set_index("uid")["road"]
+    got = nh.two_ways(estimates, drive, road.sample(frac=1.0, random_state=1))["H2"]
+    want = smf.ols("y ~ g", d).fit(cov_type="cluster", cov_kwds={"groups": d[["drive", "road"]].to_numpy()})
+    assert got["se"] == pytest.approx(float(want.bse["g"]), rel=1e-6) and got["se"] > got["se_over_drives"] == estimates(drive)["H2"]["se"]
+    assert nh.two_ways(estimates, drive, drive.map(hash))["H2"]["se"] == pytest.approx(got["se_over_drives"])
 
 
 def test_the_texts_are_those_of_the_plan():

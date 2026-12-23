@@ -53,11 +53,11 @@ def count(rows: pd.DataFrame) -> np.ndarray:
     return rows["lane_b"].to_numpy()
 
 
-def comparison(*parts, cluster: pd.Series | None = None) -> beside.Comparison:
+def comparison(*parts, cluster: pd.Series | None = None, stretch: pd.Series | None = None) -> beside.Comparison:
     acc: dict = {}
     for rows, x, records in parts:
         beside.collect(acc, rows, x, records, count)
-    return beside.Comparison(acc, cluster)
+    return beside.Comparison(acc, cluster, stretch)
 
 
 def near(r: dict, want: float, most: float = 0.12) -> bool:
@@ -136,6 +136,24 @@ def test_by_band_and_without_one_unit() -> None:
     few = comparison(world(1.3, 60, seed=12))
     out = few.without_one_unit(name)
     assert out["units"] == few.odds(name)["units_with_one"] and out["smallest"]["log_odds_ratio"] <= few.odds(name)["log_odds_ratio"] <= out["largest"]["log_odds_ratio"]
+
+
+def test_standard_errors_over_drives_and_stretches_of_road() -> None:
+    """The estimates stay, the units are the drives; a stretch of road that is the same for all changes nothing, and stretches that are the drives neither."""
+    w, uid, name = world(1.3, 600, seed=9), np.arange(600), "along_the_road, lanes by place"
+    drive, road = pd.Series(uid // 10, index=uid), pd.Series([(u % 7, "north") for u in uid], index=uid)
+    alone, both = comparison(w, cluster=drive), comparison(w, cluster=drive, stretch=road)
+    a, b = alone.odds(name), both.odds(name)
+    assert a["log_odds_ratio"] == b["log_odds_ratio"] and a["se"] <= b["se"] and a["units_with_one"] == b["units_with_one"] and both.roads == 7
+    assert any(alone.odds(k, o)["se"] < both.odds(k, o)["se"] for k in beside.ESTIMATORS for o in ("completed", "attempts"))
+    assert alone.how_it_drives() == both.how_it_drives() and alone.lanes() == both.lanes()
+    one, two = alone.without_one_unit(name), both.without_one_unit(name)
+    assert one["units"] == two["units"] == a["units_with_one"] and one["largest"]["log_odds_ratio"] == pytest.approx(two["largest"]["log_odds_ratio"])
+    for same in (pd.Series(0, index=uid), drive):
+        c = comparison(w, cluster=drive, stretch=same)
+        assert c.odds(name)["se"] == pytest.approx(a["se"]) and c.by_band(name)["lag_gap"]["5_to_10_m"]["se"] == pytest.approx(alone.by_band(name)["lag_gap"]["5_to_10_m"]["se"])
+    with pytest.raises(ValueError):
+        comparison(w, cluster=drive, stretch=road[:-1])
 
 
 def test_where_and_how_the_reference_vehicle_drives() -> None:

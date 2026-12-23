@@ -7,6 +7,7 @@ conditional likelihood). Whatever is the same for all rows of a stratum drops ou
 The covariance is the sandwich over clusters of strata. `influence` [clusters, p], the clusters in the order of their codes:
 what each adds to beta to first order (its score x bread; NaN where cov is, None without convergence). cov is the sum of the
 products of its rows x m / (m - 1), m clusters; the influences of a difference of two fits are the differences of theirs.
+two_ways() is the covariance for strata that go together in two ways, e.g. within a drive and within a stretch of road.
 """
 from __future__ import annotations
 
@@ -85,3 +86,20 @@ def fit(x: np.ndarray, n: np.ndarray, d: np.ndarray, stratum: np.ndarray, cluste
         influence = np.full((len(g), p), np.nan)
         influence[:, free] = g @ bread
     return {"beta": beta, "cov": cov, "converged": bool(done), "influence": influence if done else None}
+
+
+def two_ways(r: dict, first: np.ndarray, second: np.ndarray) -> dict:
+    """The fit r, whose clusters are the pairs of two kinds of unit, with the covariance for strata that go together within a unit of either kind:
+    that over the first plus that over the second less that over the pairs (Cameron, Gelbach and Miller 2011). first, second [clusters]: the
+    units of each pair, in the order of the clusters. No variance is less than that over the first units alone."""
+    if not r["converged"]:
+        return r
+
+    def over(unit: np.ndarray) -> np.ndarray:
+        code = np.unique(unit, return_inverse=True)[1]
+        g = np.stack([np.bincount(code, weights=c) for c in r["influence"].T], axis=1)
+        return g.T @ g * (len(g) / max(len(g) - 1, 1))
+
+    one, cov = over(first), over(first) + over(second) - over(np.arange(len(first)))
+    np.fill_diagonal(cov, np.maximum(np.diag(cov), np.diag(one)))
+    return {**r, "cov": cov}

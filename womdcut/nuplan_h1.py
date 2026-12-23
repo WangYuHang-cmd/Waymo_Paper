@@ -10,7 +10,8 @@ womdcut.like_for_like, called here unchanged; the ego takes the place of the SDC
   - second_question()   H2 to H4, Holm over the three, each with its reading (RESPONSE_READINGS);
   - noisy_ego()   a scenario whose ego is recorded as roughly as the vehicles around it, for H3;
   - scramble()    the labels of a dry run that shows nothing about the ego.
-Every interval is one over drives: a nuPlan drive holds many consecutive 20 s segments.
+A nuPlan drive holds many consecutive 20 s segments, and drives of different days pass the same streets: the standard errors of both questions allow
+for events that go together within a drive and at one stretch of road (stretches(), two_ways()), those of the other results over drives alone.
 Run by scripts/s62_nuplan_h1.py.
 """
 from __future__ import annotations
@@ -27,7 +28,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import norm
 
-from womdcut import paths, sample
+from womdcut import paths, sample, store
 from womdcut import record_loss as rl
 from womdcut.scenario import ScenarioArrays, split_uid
 
@@ -38,6 +39,7 @@ RESPONSE_BOUND = 0.10          # m/s2 (H2, H3) and s (H4) to either side of 0, a
 WOMD_SIGN = {"H2": -1, "H3": -1, "H4": 1}
 NEAR = 60.0                    # m, the cutter's distance from the reference vehicle, as H1
 PRIMARY = "along_the_road, lanes by place"                                           # of womdcut.beside.ESTIMATORS; WOMD's counterpart is like_for_like.by_place
+CELL_M = 250.0                 # m, the side of a cell of stretch()
 STILL, CLOSE = 0.5, 30.0       # m: a standing vehicle moves less than this in a segment; the noise is that of one this close to the ego
 Z95, Z90 = 1.96, 1.645
 
@@ -226,6 +228,31 @@ def relabelled(d: pd.DataFrame, x: pd.DataFrame, rng: np.random.Generator) -> tu
     x = x.loc[d.index]
     group = np.where(d["sdc"] == 1, 0, x["group"])
     return d, x.assign(sdc=d["sdc"], group=group, cell=group * len(rl.DISTANCES) + x["cell"] % len(rl.DISTANCES))
+
+
+# ---- stretches of road -------------------------------------------------------------------------------------
+
+def stretch(s: ScenarioArrays) -> tuple[int, int, int]:
+    """The stretch of road of a segment: the cell of CELL_M x CELL_M and the quarter of the compass towards which the ego drives, at the middle step."""
+    ego, middle = s.sdc_track_index, s.n_steps // 2
+    x, y = s.global_xy(ego)[middle]
+    return int(x // CELL_M), int(y // CELL_M), int(np.rint(s.heading[ego, middle] / (np.pi / 2))) % 4
+
+
+def stretches(split: str, root: Path) -> pd.Series:
+    """uid -> the number of the stretch() of every segment of the store under `root`. nuPlan's coordinates are those of the city, so that the segments
+    of all drives along one stretch have the same number."""
+    found = {int(s.uid): stretch(s) for part in store.list_parts(split, root) for s in store.read_part(split, part, root, with_map=False)}
+    return pd.Series(pd.factorize(pd.Series(list(found.values()), dtype=object))[0], index=pd.Index(list(found), dtype=np.int64))
+
+
+def two_ways(estimates: Callable[[pd.Series], dict], drive: pd.Series, road: pd.Series) -> dict:
+    """estimates(uid -> cluster) -> {name: {estimate, se, ...}} with standard errors for events that go together within a drive and within a stretch
+    of road, as womdcut.clogit.two_ways: the squares over drives plus those over stretches less those over the pairs, never less than over drives."""
+    road = road.reindex(drive.index)
+    pair = pd.Series(pd.factorize(pd.MultiIndex.from_arrays([drive.to_numpy(), road.to_numpy()]))[0], index=drive.index)
+    one, two, both = (estimates(c) for c in (drive, road, pair))
+    return {k: {**r, "se": math.sqrt(max(r["se"] ** 2 + two[k]["se"] ** 2 - both[k]["se"] ** 2, r["se"] ** 2)), "se_over_drives": r["se"]} for k, r in one.items()}
 
 
 # ---- noise for H3 ------------------------------------------------------------------------------------------

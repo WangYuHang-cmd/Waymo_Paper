@@ -13,9 +13,11 @@ without_an_effect_of_the_ego    what each of the ESTIMATORS of womdcut.beside gi
                follower in its lane and place, with the same gap and speed: the estimate from very many events (each row counts with its odds)
 studies        simulated studies of the size of val + test, and with two more archives of Las Vegas: the instants of mini's drives, each as often as the
                hours ask, with cut-ins drawn by those odds (`by_place`) times the ego's true odds ratio; drives differ in how often anybody cuts in
-               (FREQUENCY) and, if asked, in the effect of the ego. Mean and spread of the estimates, their standard errors over drives, and how often
-               the plan's decision "difference" or "equivalent" comes out. Cut-ins are as frequent as ahead of mini's human followers, or, in the last
-               two CASES, as rare as on WOMD.
+               (FREQUENCY) and, if asked, in the effect of the ego. CASES may also give every stretch of road lanes that drivers like more or less than
+               its lanes to the kerb say, the same for all drives that pass it: the copies of mini's drives pass the streets of mini again, the worst case
+               for val and test. Mean and spread of the estimates, their standard errors over drives and stretches of road (womdcut.clogit.two_ways), how
+               often the 95% interval holds the truth, and how often the plan's decision "difference" or "equivalent" comes out; of the planned
+               estimator also with standard errors over drives alone. Cut-ins are as frequent as ahead of mini's human followers, or as rare as on WOMD.
 """
 from __future__ import annotations
 
@@ -24,6 +26,7 @@ import importlib.util
 import json
 import math
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 import pandas as pd
@@ -42,9 +45,21 @@ _spec.loader.exec_module(s62)
 SIZES = {"val_and_test": (117.526, 1), "and_two_archives_of_train": (117.526 + 210.9, 3)}
 FREQUENCY = 0.7                      # sd over drives of the log rate of cut-ins
 RARE = 0.6                           # WOMD's cut-ins per row of a human follower against mini's (development subset, instants with both)
-# the ego's odds ratio, its sd over drives (log), and how frequent cut-ins are against mini
-CASES = {"none": (1.0, 0.0, 1.0), "1.33": (1.33, 0.0, 1.0), "0.75": (0.75, 0.0, 1.0), "none, sd 0.5 over drives": (1.0, 0.5, 1.0),
-         "none, cut-ins as rare as on WOMD": (1.0, 0.0, RARE), "1.33, cut-ins as rare as on WOMD": (1.33, 0.0, RARE)}
+
+
+class Case(NamedTuple):
+    ratio: float = 1.0               # the ego's odds ratio
+    over_drives: float = 0.0         # its sd over drives (log)
+    frequent: float = 1.0            # how frequent cut-ins are against mini
+    of_a_street: float = 0.0         # sd over stretches of road of the log odds of each class of lane
+
+
+CASES = {"none": Case(), "1.33": Case(1.33), "0.75": Case(0.75), "none, sd 0.5 over drives": Case(over_drives=0.5),
+         "none, cut-ins as rare as on WOMD": Case(frequent=RARE), "1.33, cut-ins as rare as on WOMD": Case(1.33, frequent=RARE),
+         "none, lanes with sd 0.3 over streets": Case(of_a_street=0.3), "none, lanes with sd 0.45 over streets": Case(of_a_street=0.45),
+         "1.33, lanes with sd 0.45 over streets": Case(1.33, of_a_street=0.45)}
+OF_THE_LARGER = ("none", "1.33", "none, lanes with sd 0.45 over streets")           # the CASES that are simulated with two more archives as well
+BY_DRIVE = f"{nh.PRIMARY}; standard errors over drives alone"
 OUTCOMES = {"y": 0, "touch": np.nan, "reach": np.nan, "need": np.nan, "line": np.nan, "inside": 0}
 STUDIES = 300                        # of each case, a third of it for the larger size; with fewer nothing is written
 OUT = paths.RESULTS / "external" / "nuplan_design.json"
@@ -58,7 +73,8 @@ def blank(p: nh.Part) -> nh.Part:
 
 
 def read(root: Path) -> tuple[pd.DataFrame, dict]:
-    """The rows of womdcut.beside at every instant, and the counts of human records for the weights."""
+    """The rows of womdcut.beside at every instant, with the numbers of their drive (`unit`) and stretch of road (`street`), and the counts of human
+    records for the weights."""
     links = pq.read_table(root / "links" / "nuplan_seg.parquet", columns=["uid", "drive", "city"]).to_pandas().set_index("uid")
     rows, records = [], {}
     with s62.in_place_of_womd(root):
@@ -66,9 +82,10 @@ def read(root: Path) -> tuple[pd.DataFrame, dict]:
         for p in map(blank, nh.read_parts(s62.s46, set())):
             rl.collect(records, p.alike[((p.alike["sdc"] == 0) & (p.alike["junction"] == 0)).to_numpy()])
             rows.append(beside.near_rows(p.h1, p.alike, p.records, count, every_instant=True))
-    d = pd.concat(rows, ignore_index=True)
+    d, road = pd.concat(rows, ignore_index=True), nh.stretches("nuplan_seg", root / "store")
     code, names = pd.factorize(d["uid"])
-    d = d.assign(now=code.astype(np.int64) * 10_000 + d["step"].to_numpy(), unit=pd.factorize(links["drive"].reindex(names))[0][code], city=links["city"].reindex(d["uid"]).to_numpy())
+    d = d.assign(now=code.astype(np.int64) * 10_000 + d["step"].to_numpy(), unit=pd.factorize(links["drive"].reindex(names))[0][code],
+                 street=pd.factorize(road.reindex(names))[0][code], city=links["city"].reindex(d["uid"]).to_numpy())
     return d.sort_values("now", kind="stable").reset_index(drop=True), records
 
 
@@ -94,15 +111,22 @@ def human_odds(d: pd.DataFrame, records: dict, by_place: bool) -> tuple[dict, np
 
 
 def estimate(d: pd.DataFrame, event: np.ndarray, weight: np.ndarray) -> dict[str, dict]:
-    """beside.ESTIMATORS for the rows d with `event` (rows that hold one) and `weight`."""
-    own, every = lfl.followers(d, "beside_sdc"), np.ones(len(d), dtype=bool)
+    """beside.ESTIMATORS for the rows d with `event` (rows that hold one) and `weight`, and the planned one BY_DRIVE."""
+    own, every, streets = lfl.followers(d, "beside_sdc"), np.ones(len(d), dtype=bool), int(d["street"].max()) + 1
+    d = d.assign(unit=d["unit"].to_numpy(np.int64) * streets + d["street"].to_numpy(np.int64))
     tables = {rows: beside.counted(d[i], event[i], weight[i]) for rows, i in (("beside", own), ("along_the_road", every))}
-    return {name: beside.fit(tables[rows], lanes) for name, (rows, lanes) in beside.ESTIMATORS.items()}
+    out = {name: beside.fit(tables[rows], lanes, streets) for name, (rows, lanes) in beside.ESTIMATORS.items()}
+    rows, lanes = beside.ESTIMATORS[nh.PRIMARY]
+    return {**out, BY_DRIVE: beside.fit({**tables[rows], "unit": tables[rows]["unit"] // streets}, lanes)}
 
 
-def study(d: pd.DataFrame, start: np.ndarray, odds: np.ndarray, rate: float, times: float, case: tuple[float, float, float], rng: np.random.Generator) -> pd.DataFrame:
-    """One simulated study: mini's rows `times` over, each copy with drives of its own. Returns the rows of the instants with a cut-in and which hold one."""
-    ratio, spread, frequent = case
+def study(d: pd.DataFrame, start: np.ndarray, odds: np.ndarray, rate: float, times: float, case: Case, rng: np.random.Generator) -> pd.DataFrame:
+    """One simulated study: mini's rows `times` over, each copy with drives of its own on the same streets. Returns the rows of the instants with a cut-in and
+    which hold one."""
+    ratio, spread, frequent, of_a_street = case
+    if of_a_street:
+        liked = np.exp(rng.normal(0, of_a_street, (int(d["street"].max()) + 1, beside.KERB)))[d["street"].to_numpy(), d["kerb"].to_numpy()]
+        odds = odds * liked * odds.sum() / (odds * liked).sum()                         # as many cut-ins as without
     sdc, unit, units, instant = (d["sdc"] == 1).to_numpy(), d["unit"].to_numpy(), int(d["unit"].max()) + 1, np.repeat(np.arange(len(start) - 1), np.diff(start))
     rows, copies = [], int(np.ceil(times))
     for c in range(copies):
@@ -125,7 +149,7 @@ def study(d: pd.DataFrame, start: np.ndarray, odds: np.ndarray, rate: float, tim
 def summary(found: list[dict], ratio: float) -> dict:
     """What the studies give for each estimator."""
     out = {}
-    for name in beside.ESTIMATORS:
+    for name in (*beside.ESTIMATORS, BY_DRIVE):
         r = [f[name] for f in found if f[name]["log_odds_ratio"] is not None]
         b, se = (np.array([x[k] for x in r]) for k in ("log_odds_ratio", "se"))
         low, high = np.exp(b - nh.Z90 * se), np.exp(b + nh.Z90 * se)
@@ -152,7 +176,7 @@ def main(argv: list[str] | None = None) -> int:
             pd.to_pickle((d, records), a.cache)
     assert not (d.loc[d["sdc"] == 1, "y"] != 0).any() and not np.isfinite(d.loc[d["sdc"] == 1, "touch"]).any()
     both = beside.at_both(d[lfl.followers(d, "beside_sdc")])
-    res = {"rows": len(d), "instants_with_both": int(both["now"].nunique()), "by_city": both.groupby("city")["now"].nunique().to_dict(), "ego_rows": int((d["sdc"] == 1).sum()),
+    res = {"rows": len(d), "stretches_of_road": int(both["street"].nunique()), "instants_with_both": int(both["now"].nunique()), "by_city": both.groupby("city")["now"].nunique().to_dict(), "ego_rows": int((d["sdc"] == 1).sum()),
            "lanes": beside.lanes(both)}
     every, res["odds_by_lane"], res["without_an_effect_of_the_ego"] = np.ones(len(d), dtype=bool), {}, {}
     for name in ("alike", "by_place"):
@@ -166,6 +190,8 @@ def main(argv: list[str] | None = None) -> int:
     rng, res["studies"] = np.random.default_rng(20261223), {}
     for size, (h, one_in) in SIZES.items():
         for name, case in CASES.items():
+            if one_in > 1 and name not in OF_THE_LARGER:
+                continue
             found = []
             for _ in range(max(a.studies // one_in, 2)):
                 x = study(d, start, odds, rate, h / hours, case, rng)
