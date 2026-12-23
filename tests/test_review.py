@@ -88,3 +88,18 @@ def test_the_page_carries_neither_class_nor_kind_of_follower() -> None:
     assert "cls" not in built and "is_sdc" not in built
     template = (QC / "review_template.html").read_text()
     assert template.count("__DATA__") == 1 and "SDC" not in template
+
+
+def test_the_junction_flag_is_that_of_the_items_own_row(tmp_path: Path) -> None:
+    row = {"uid": 7, "cutter_id": 3, "side": "left", "follower_id": 4}
+    stored = pd.DataFrame([{**row, "t": 1.5, "lag_gap": 8.25, "junction": 0}, {**row, "t": 1.5, "lag_gap": 9.5, "junction": 1},      # two target lanes
+                           {**row, "t": 2.0, "lag_gap": 8.0, "junction": 1}, {**row, "uid": 8, "t": 1.5, "lag_gap": 8.25, "junction": 1}])
+    files = [tmp_path / "part-0.parquet", tmp_path / "part-1.parquet"]
+    stored.iloc[:2].to_parquet(files[0])
+    stored.iloc[2:].to_parquet(files[1])
+    files.append(tmp_path / "part-2.parquet")
+    stored.iloc[:0][["uid"]].to_parquet(files[2], index=False)                       # a stored part without rows
+    key = pd.DataFrame([{**row, "t": 1.4999, "lag_gap": 9.5}, {**row, "t": 1.5, "lag_gap": 8.25}, {**row, "t": 2.0, "lag_gap": 8.0}])
+    assert scoring.junction_of(key, files).tolist() == [1, 0, 1]
+    with pytest.raises(ValueError, match="without their row"):
+        scoring.junction_of(key.assign(lag_gap=5.0), files)
