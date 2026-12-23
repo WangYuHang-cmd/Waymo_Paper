@@ -30,7 +30,8 @@ Neither dataset tests H1-H5 on an automated vehicle, and neither is presented as
   with scrambled labels: the ego's rows dropped, and in its place in each segment a human follower drawn at random among those that
   were beside it, with the rows in which they were. Comparisons among human followers (by their place along the road, and in the ego's
   lane against other lanes) were computed on mini as they are. The logs of mini are not among those analysed below. Of val and
-  test: file names and sizes, then the converted segments, whose tables were built but not analysed. TODO-N: say what was counted.
+  test: file names and sizes, then the converted segments, whose tables were built but not analysed. The logs of these jobs give the
+  numbers of segments, lane changes and opportunity rows of each part, never by kind of vehicle.
 - **TGSIM.** All five sites: loading, row counts, lane geometry. The development site 6a6e-vfvi (I-90/I-94 moving): everything
   in section 4. From published server-side aggregates, a rough count of human lane entries ahead of the ACC cars on I-294
   (16-36 within 40-150 m) and 420 human lane changes there.
@@ -84,8 +85,12 @@ nuPlan's operators were told to drive "safely, confidently and assertively" (nuP
 on less than the average human follower, which would hide an effect of look or viewpoint. The cities, roads and label pipelines
 differ too, and WOMD's segments were selected while nuPlan's were not. This is said wherever N1 and N2 are read.
 
-**Power.** TODO-N: from the standard error of the main comparison on the WOMD development subset (0.31 from 25 and 34 cut-ins in
-informative instants) and the cut-ins ahead of the ego projected from mini.
+**Power.** On the WOMD development subset the main comparison has a standard error of 0.31. It rests on 25 and 33 cut-ins in informative
+instants, the 25 being 16% of the 160 cut-ins ahead of the SDC on the rows of H1. In proportion to the hours, the count on mini
+projects to about 940 cut-ins ahead of the ego in val and test. At the same share, some 150 of them would be informative and the
+standard error about 0.13, more if the cut-ins of one drive go together. N1 at the smaller of Holm's two levels (0.025) then has 80%
+power for a factor of 1.48 or 0.68; for a true factor of 1 it would end as "equivalent" in one case of ten only. "Inconclusive" is
+therefore a likely outcome unless the difference is large, and it is not evidence of no difference.
 
 **Secondary** (no correction for multiple tests, labelled as such)
 1. H1 as registered for WOMD, and its ratio to WOMD's H1; the steps from there to the main comparison.
