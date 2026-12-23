@@ -1,0 +1,335 @@
+{
+ "note": "simulated traffic; directions, not sizes",
+ "replicates": 1000,
+ "seeds": [
+  11,
+  21,
+  31
+ ],
+ "cases": {
+  "ordinary": {
+   "speed_m_s": {
+    "sdc": 11.73,
+    "all": 11.72
+   },
+   "main": {
+    "odds_ratio": 0.912,
+    "se_of_log": 0.0486
+   },
+   "control": {
+    "odds_ratio": 0.959,
+    "se_of_log": 0.062
+   },
+   "ahead.lane": {
+    "odds_ratio": 0.875,
+    "se_of_log": 0.0515
+   },
+   "ahead.beyond_the_lane": {
+    "odds_ratio": 1.061,
+    "se_of_log": 0.0615
+   },
+   "ahead.sdc_vs_beside": {
+    "odds_ratio": 0.929,
+    "se_of_log": 0.0419
+   },
+   "ahead_and_behind.lane": {
+    "odds_ratio": 0.713,
+    "se_of_log": 0.0395
+   },
+   "ahead_and_behind.beyond_the_lane": {
+    "odds_ratio": 1.307,
+    "se_of_log": 0.0483
+   },
+   "ahead_and_behind.sdc_vs_beside": {
+    "odds_ratio": 0.933,
+    "se_of_log": 0.0376
+   }
+  },
+  "sought_after": {
+   "speed_m_s": {
+    "sdc": 11.72,
+    "all": 11.72
+   },
+   "main": {
+    "odds_ratio": 0.998,
+    "se_of_log": 0.0463
+   },
+   "control": {
+    "odds_ratio": 0.985,
+    "se_of_log": 0.0617
+   },
+   "ahead.lane": {
+    "odds_ratio": 0.909,
+    "se_of_log": 0.0513
+   },
+   "ahead.beyond_the_lane": {
+    "odds_ratio": 1.147,
+    "se_of_log": 0.0604
+   },
+   "ahead.sdc_vs_beside": {
+    "odds_ratio": 1.042,
+    "se_of_log": 0.0397
+   },
+   "ahead_and_behind.lane": {
+    "odds_ratio": 0.722,
+    "se_of_log": 0.0394
+   },
+   "ahead_and_behind.beyond_the_lane": {
+    "odds_ratio": 1.464,
+    "se_of_log": 0.0473
+   },
+   "ahead_and_behind.sdc_vs_beside": {
+    "odds_ratio": 1.058,
+    "se_of_log": 0.036
+   }
+  },
+  "10_percent_slower": {
+   "speed_m_s": {
+    "sdc": 11.33,
+    "all": 11.68
+   },
+   "main": {
+    "odds_ratio": 1.86,
+    "se_of_log": 0.0372
+   },
+   "control": {
+    "odds_ratio": 1.367,
+    "se_of_log": 0.0689
+   },
+   "ahead.lane": {
+    "odds_ratio": 1.398,
+    "se_of_log": 0.0549
+   },
+   "ahead.beyond_the_lane": {
+    "odds_ratio": 1.285,
+    "se_of_log": 0.0615
+   },
+   "ahead.sdc_vs_beside": {
+    "odds_ratio": 1.796,
+    "se_of_log": 0.0346
+   },
+   "ahead_and_behind.lane": {
+    "odds_ratio": 0.827,
+    "se_of_log": 0.0413
+   },
+   "ahead_and_behind.beyond_the_lane": {
+    "odds_ratio": 2.114,
+    "se_of_log": 0.047
+   },
+   "ahead_and_behind.sdc_vs_beside": {
+    "odds_ratio": 1.749,
+    "se_of_log": 0.0313
+   }
+  },
+  "20_percent_slower": {
+   "speed_m_s": {
+    "sdc": 10.64,
+    "all": 11.61
+   },
+   "main": {
+    "odds_ratio": 3.864,
+    "se_of_log": 0.0306
+   },
+   "control": {
+    "odds_ratio": 1.779,
+    "se_of_log": 0.0883
+   },
+   "ahead.lane": {
+    "odds_ratio": 1.996,
+    "se_of_log": 0.0684
+   },
+   "ahead.beyond_the_lane": {
+    "odds_ratio": 1.814,
+    "se_of_log": 0.0706
+   },
+   "ahead.sdc_vs_beside": {
+    "odds_ratio": 3.621,
+    "se_of_log": 0.0292
+   },
+   "ahead_and_behind.lane": {
+    "odds_ratio": 0.706,
+    "se_of_log": 0.0494
+   },
+   "ahead_and_behind.beyond_the_lane": {
+    "odds_ratio": 4.765,
+    "se_of_log": 0.0523
+   },
+   "ahead_and_behind.sdc_vs_beside": {
+    "odds_ratio": 3.363,
+    "se_of_log": 0.0267
+   }
+  },
+  "longer_headway": {
+   "speed_m_s": {
+    "sdc": 11.49,
+    "all": 11.7
+   },
+   "main": {
+    "odds_ratio": 0.805,
+    "se_of_log": 0.0433
+   },
+   "control": {
+    "odds_ratio": 2.237,
+    "se_of_log": 0.0787
+   },
+   "ahead.lane": {
+    "odds_ratio": 1.888,
+    "se_of_log": 0.068
+   },
+   "ahead.beyond_the_lane": {
+    "odds_ratio": 0.405,
+    "se_of_log": 0.0745
+   },
+   "ahead.sdc_vs_beside": {
+    "odds_ratio": 0.765,
+    "se_of_log": 0.0396
+   },
+   "ahead_and_behind.lane": {
+    "odds_ratio": 0.707,
+    "se_of_log": 0.0489
+   },
+   "ahead_and_behind.beyond_the_lane": {
+    "odds_ratio": 1.018,
+    "se_of_log": 0.054
+   },
+   "ahead_and_behind.sdc_vs_beside": {
+    "odds_ratio": 0.721,
+    "se_of_log": 0.0356
+   }
+  },
+  "never_changes_lanes": {
+   "speed_m_s": {
+    "sdc": 11.27,
+    "all": 11.71
+   },
+   "main": {
+    "odds_ratio": 0.947,
+    "se_of_log": 0.0565
+   },
+   "control": {
+    "odds_ratio": 2.01,
+    "se_of_log": 0.0546
+   },
+   "ahead.lane": {
+    "odds_ratio": 2.007,
+    "se_of_log": 0.0442
+   },
+   "ahead.beyond_the_lane": {
+    "odds_ratio": 0.451,
+    "se_of_log": 0.0588
+   },
+   "ahead.sdc_vs_beside": {
+    "odds_ratio": 0.904,
+    "se_of_log": 0.0489
+   },
+   "ahead_and_behind.lane": {
+    "odds_ratio": 1.319,
+    "se_of_log": 0.0335
+   },
+   "ahead_and_behind.beyond_the_lane": {
+    "odds_ratio": 0.778,
+    "se_of_log": 0.0481
+   },
+   "ahead_and_behind.sdc_vs_beside": {
+    "odds_ratio": 1.026,
+    "se_of_log": 0.0422
+   }
+  },
+  "slower_longer_headway_never_changes_lanes": {
+   "speed_m_s": {
+    "sdc": 10.97,
+    "all": 11.66
+   },
+   "main": {
+    "odds_ratio": 1.593,
+    "se_of_log": 0.0379
+   },
+   "control": {
+    "odds_ratio": 5.297,
+    "se_of_log": 0.0799
+   },
+   "ahead.lane": {
+    "odds_ratio": 5.514,
+    "se_of_log": 0.0737
+   },
+   "ahead.beyond_the_lane": {
+    "odds_ratio": 0.269,
+    "se_of_log": 0.0775
+   },
+   "ahead.sdc_vs_beside": {
+    "odds_ratio": 1.485,
+    "se_of_log": 0.0359
+   },
+   "ahead_and_behind.lane": {
+    "odds_ratio": 1.017,
+    "se_of_log": 0.0548
+   },
+   "ahead_and_behind.beyond_the_lane": {
+    "odds_ratio": 1.379,
+    "se_of_log": 0.0578
+   },
+   "ahead_and_behind.sdc_vs_beside": {
+    "odds_ratio": 1.402,
+    "se_of_log": 0.0321
+   }
+  },
+  "in_the_lane_most_entered": {
+   "speed_m_s": {
+    "sdc": 11.17,
+    "all": 11.71
+   },
+   "main": {
+    "odds_ratio": 1.025,
+    "se_of_log": 0.0541
+   },
+   "control": {
+    "odds_ratio": 2.462,
+    "se_of_log": 0.0531
+   },
+   "ahead.lane": {
+    "odds_ratio": 2.387,
+    "se_of_log": 0.0429
+   },
+   "ahead.beyond_the_lane": {
+    "odds_ratio": 0.403,
+    "se_of_log": 0.0573
+   },
+   "ahead.sdc_vs_beside": {
+    "odds_ratio": 0.963,
+    "se_of_log": 0.0467
+   },
+   "ahead_and_behind.lane": {
+    "odds_ratio": 1.564,
+    "se_of_log": 0.0317
+   },
+   "ahead_and_behind.beyond_the_lane": {
+    "odds_ratio": 0.691,
+    "se_of_log": 0.0466
+   },
+   "ahead_and_behind.sdc_vs_beside": {
+    "odds_ratio": 1.081,
+    "se_of_log": 0.0406
+   }
+  }
+ },
+ "provenance": {
+  "sample": "dev",
+  "commit": "ea7e5ec5b439a8e63015f05f0aeac2685c51b961",
+  "code_modified_since_commit": false,
+  "argv": [],
+  "deviation": null,
+  "manifest_sha256": "ab35f524f45740fc4782f56b30652db51b55382167849753eb445df805fe07a0",
+  "software": {
+   "python": "3.12.4",
+   "numpy": "2.1.1",
+   "pandas": "2.2.2",
+   "scipy": "1.17.1",
+   "statsmodels": "0.15.0",
+   "patsy": "1.0.3",
+   "pyarrow": "23.0.1"
+  },
+  "software_changed_since_freeze": [],
+  "tag": null,
+  "sample_manifest_sha256": null
+ }
+}

@@ -80,40 +80,50 @@ def test_a_lane_is_followed_no_farther_than_told() -> None:
 # ---- a world with a known truth ------------------------------------------------------------------------
 
 LOSS = {0: 0.01, 1: 0.03, 2: 0.06}              # 1/s, by group: the SDC, beside it, elsewhere
+SECONDS = np.arange(10) * 0.5
 
 
-def world(lane: float, sdc: float, n_seg: int, seed: int) -> tuple[pd.DataFrame, pd.DataFrame]:
+def world(lane: float, sdc: float, n_seg: int, seed: int, near_own: bool = False, farther: float | None = None, passed: float | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Rows as record_loss.columns() gives them and vehicle records: 10 instants per segment, each with the SDC, a human beside it, and
     30 m ahead one in each of their lanes and one in a third lane. The odds of a cut-in are `lane` times as high in the SDC's lane, and
-    `sdc` times as high again in front of the SDC; in the third lane they are halved. Records end early at the rates LOSS."""
+    `sdc` times as high again in front of the SDC; in the third lane they are halved. Records end early at the rates LOSS.
+    near_own: one more human in the SDC's lane, 10 m ahead of it. farther: in half of the segments those 30 m ahead are 45 m ahead, and
+    the factor of the lane is this one. passed: half of the cutters ahead start behind the SDC, and once they are past it the odds in
+    its lane are this many times as high again."""
     rng = np.random.default_rng(seed)
-    n = 50 * n_seg
-    who = np.tile(np.arange(5), 10 * n_seg)
-    uid, t = np.repeat(np.arange(n_seg), 50), np.tile(np.repeat(np.arange(10) * 0.5, 5), n_seg)
-    group = np.array([0, 1, 2, 2, 2])[who]
-    gb, vb = rng.integers(0, 3, n), np.repeat(rng.integers(0, 2, n_seg), 50)
-    odds = np.repeat(rng.uniform(0.01, 0.05, n_seg), 50) * np.array([0.7, 1.0, 1.4])[gb] * np.array([lane * sdc, 1.0, lane, 1.0, 0.5])[who]
+    m = 6 if near_own else 5
+    n = 10 * m * n_seg
+    who = np.tile(np.arange(m), 10 * n_seg)
+    uid, t = np.repeat(np.arange(n_seg), 10 * m), np.tile(np.repeat(SECONDS, m), n_seg)
+    group = np.array([0, 1, 2, 2, 2, 2])[who]
+    gb, vb = rng.integers(0, 3, n), np.repeat(rng.integers(0, 2, n_seg), 10 * m)
+    odds = np.repeat(rng.uniform(0.01, 0.05, n_seg), 10 * m) * np.array([0.7, 1.0, 1.4])[gb] * np.array([lane * sdc, 1.0, lane, 1.0, 0.5, lane])[who]
+    far = (uid % 2 == 1) & np.isin(who, (2, 3, 4)) & (farther is not None)
+    late = (rng.random((n_seg, m)) < 0.5)[uid, who] & np.isin(who, (2, 3, 4)) & (passed is not None)              # the cutters that pass the SDC
+    odds = np.where(far & (who == 2), odds * (farther or 1.0) / lane, odds) * np.where(late & (who == 2) & (t > 0), passed or 1.0, 1.0)
     move = rng.random(n) < odds / (1 + odds)
     line, need, seg_left = rng.uniform(0.8, 2.5, n), rng.uniform(2.6, 4.5, n), rng.uniform(6.0, 20.0, n)
     left = np.minimum(rng.exponential(1 / np.array([LOSS[g] for g in group])), seg_left)
     y, tried = move & (left >= need), move & (left >= line)
-    lat = np.array([0.0, 3.6, 0.3, 3.7, -3.6])[who]
-    x = pd.DataFrame({"uid": uid, "t": t, "cutter_id": 1000 + who, "follower_id": np.array([SDC, BESIDE, 200, 201, 202])[who], "gb": gb, "vb": vb, "junction": 0,
-                      "sdc": (who == 0).astype(int), "y": y.astype(int), "group": group, "lon": np.array([0.0, 5.0, 30.0, 30.0, 30.0])[who], "lat": lat, "near": True,
-                      "cell": group * len(rl.DISTANCES) + rng.integers(0, 4, n), "left": left, "seg_left": seg_left, "need": np.where(y, need, np.nan),
+    lat = np.array([0.0, 3.6, 0.3, 3.7, -3.6, 0.2])[who]
+    x = pd.DataFrame({"uid": uid, "t": t, "cutter_id": 1000 + who, "follower_id": np.array([SDC, BESIDE, 200, 201, 202, 203])[who], "gb": gb, "vb": vb, "junction": 0,
+                      "sdc": (who == 0).astype(int), "y": y.astype(int), "group": group, "lon": np.where(far, 45.0, np.array([0.0, 5.0, 30.0, 30.0, 30.0, 10.0])[who]), "lat": lat,
+                      "near": True, "cell": group * len(rl.DISTANCES) + rng.integers(0, 4, n), "left": left, "seg_left": seg_left, "need": np.where(y, need, np.nan),
                       "line": np.where(y, line, np.nan), "touch": np.where(tried, line, np.nan), "reach": np.where(tried, 0.5, np.nan), "inside": False,
-                      **{k: 0.0 for k in lfl.COVARIATES}})
-    records = pd.DataFrame({"uid": np.repeat(np.arange(n_seg), 2), "object_id": np.tile([SDC, BESIDE], n_seg), "is_sdc": np.tile([True, False], n_seg)})
-    grid = np.arange(10) * 0.5
-    return (x.assign(lost=x["seg_left"] - x["left"] >= rl.GOES_ON_S),
-            records.assign(grid_t=[grid] * len(records), with_sdc=[np.ones(10, int)] * len(records), place_lon=[np.full(10, 5.0 * (i % 2)) for i in range(len(records))],
-                           place_lat=[np.full(10, 3.6 * (i % 2)) for i in range(len(records))]))
+                      **{k: rng.normal(size=n) for k in lfl.COVARIATES}})
+    records = pd.DataFrame({"uid": np.repeat(np.arange(n_seg), 2), "object_id": np.tile([SDC, BESIDE], n_seg), "is_sdc": np.tile([True, False], n_seg),
+                            "place_lon": [np.full(10, 5.0 * (i % 2)) for i in range(2 * n_seg)], "place_lat": [np.full(10, 3.6 * (i % 2)) for i in range(2 * n_seg)]})
+    if passed is not None:                                                                   # the records of the cutters: 20 m behind at first, or not
+        c = pd.DataFrame({"uid": uid, "object_id": 1000 + who, "late": late}).drop_duplicates(["uid", "object_id"])
+        records = pd.concat([records, c.assign(is_sdc=False, place_lon=[np.where((SECONDS == 0) & v, -20.0, 20.0) for v in c["late"]],
+                                               place_lat=[np.zeros(10)] * len(c)).drop(columns="late")], ignore_index=True)
+    return x.assign(lost=x["seg_left"] - x["left"] >= rl.GOES_ON_S), records.assign(grid_t=[SECONDS] * len(records), with_sdc=[np.ones(10, int)] * len(records))
 
 
 def known(rows: pd.DataFrame, beside: pd.DataFrame) -> np.ndarray:
     """The lanes of world() by the follower's id; the vehicle beside the SDC must have been found."""
     assert set(beside["object_id"]) == {BESIDE} and set(beside["lat"]) == {3.6}
-    return rows["follower_id"].map({200: 0, 201: 1, 202: 2}).to_numpy()
+    return rows["follower_id"].map({200: 0, 201: 1, 202: 2}).to_numpy()          # not 203: such followers need no map
 
 
 def run(parts: list[tuple[pd.DataFrame, pd.DataFrame]], drive=None) -> dict:
@@ -142,6 +152,88 @@ def test_the_lane_and_what_is_left_for_the_sdc(lane: float, sdc: float) -> None:
             assert abs(both[name]["log_odds_ratio"] - math.log(want)) < 3 * both[name]["se"], (outcome, name, want, both[name])
         assert both["beyond_the_lane"]["se"] < pairs["beyond_the_lane"]["se"] and both == r["together"]["ahead_and_behind"]["map"][outcome]
         assert both["events_in_those_strata"].keys() == {"sdc", "own", "neighbour", "other"}
+
+
+def near_truth(got: dict, want: float) -> bool:
+    return abs(got["log_odds_ratio"] - math.log(want)) < 3 * got["se"] < 0.45
+
+
+def test_human_followers_right_ahead_of_the_sdc_tell_more_of_the_lane() -> None:
+    r = run([world(1.5, 1.2, 4000, seed=11, near_own=True)])
+    for outcome in ("completed", "attempts"):
+        more, first = r["variants"]["own_lane_within_15_m"][outcome], r["together"]["ahead"]["map"][outcome]
+        assert near_truth(more["lane"], 1.5) and near_truth(more["beyond_the_lane"], 1.2) and near_truth(more["sdc_vs_beside"], 1.8)
+        assert more["events_in_those_strata"]["own"] > 1.5 * first["events_in_those_strata"]["own"] and more["lane"]["se"] < 0.95 * first["lane"]["se"]
+    r = run([world(1.5, 1.2, 1500, seed=12)])
+    assert r["variants"]["own_lane_within_15_m"]["completed"] == r["together"]["ahead"]["map"]["completed"]                   # there are none: the same
+
+
+def test_the_lane_by_distance() -> None:
+    r = run([world(1.0, 1.3, 6000, seed=13, farther=2.0)])
+    apart, one = r["variants"]["lane_by_distance"]["completed"], r["together"]["ahead"]["map"]["completed"]
+    assert near_truth(apart["lane"], 1.0) and near_truth(apart["lane_30_60_m"], 2.0) and near_truth(apart["beyond_the_lane"], 1.3)
+    assert 0.2 < one["lane"]["log_odds_ratio"] < 0.6 and one["beyond_the_lane"]["log_odds_ratio"] < apart["beyond_the_lane"]["log_odds_ratio"] - 0.1
+    assert run([world(1.0, 1.3, 300, seed=14)])["variants"]["lane_by_distance"]["completed"]["lane_30_60_m"]["log_odds_ratio"] is None
+
+
+def test_without_the_cutters_that_were_behind_the_sdc() -> None:
+    """Here only drivers who have passed the SDC prefer its lane."""
+    r = run([world(1.0, 1.0, 6000, seed=15, passed=3.0)])
+    for outcome in ("completed", "attempts"):
+        without, every = r["variants"]["never_behind_the_sdc"][outcome], r["together"]["ahead"]["map"][outcome]
+        assert near_truth(without["lane"], 1.0) and near_truth(without["beyond_the_lane"], 1.0)
+        assert every["lane"]["log_odds_ratio"] > 0.35 and every["beyond_the_lane"]["log_odds_ratio"] < -0.2
+        assert without["events_in_those_strata"]["sdc"] == every["events_in_those_strata"]["sdc"]
+
+
+def test_a_neighbours_lane_that_only_a_possible_cutter_tells() -> None:
+    """Without the vehicles that may cut in themselves nobody is beside the SDC here: no neighbour's lane is left farther ahead."""
+    x, records = world(1.5, 1.0, 900, seed=17)
+    told: list[int] = []
+
+    def tell(rows: pd.DataFrame, beside: pd.DataFrame) -> np.ndarray:
+        told.append(len(beside))
+        lane = rows["follower_id"].map({200: 0, 201: 1, 202: 2}).to_numpy()
+        return lane if len(beside) else np.where(lane == 1, 2, lane)
+
+    acc: dict = {}
+    lm.collect(acc, x.assign(cutter_id=np.where(x["follower_id"] == SDC, BESIDE, x["cutter_id"])), records, tell)       # the vehicle beside it is the SDC's possible cutter
+    r = lm.estimates(acc)
+    every, without = r["together"]["ahead"]["map"]["completed"], r["variants"]["neighbours_without_possible_cutters"]["completed"]
+    assert told[0] > 0 and told[1] == 0 and every["events_in_those_strata"]["other"] < without["events_in_those_strata"]["other"]
+    assert every["events_in_those_strata"]["own"] == without["events_in_those_strata"]["own"]
+    acc = {}
+    lm.collect(acc, x, records, tell)                                                       # here it is no possible cutter: nothing changes
+    r = lm.estimates(acc)
+    assert r["variants"]["neighbours_without_possible_cutters"]["completed"] == r["together"]["ahead"]["map"]["completed"]
+
+
+def test_the_control_alone_has_the_standard_error_of_d4() -> None:
+    x, records = world(1.3, 1.1, 1500, seed=18)
+    acc: dict = {}
+    lfl.collect(acc, x)
+    want = lfl.result(acc, 20)["lane_control"]["outside_junctions"]
+    got = run([(x, records)])["lane"]["ahead_15_40_m"]["place"]["sdc_vs_others"]
+    for outcome in lm.OUTCOMES:
+        assert got[outcome]["log_odds_ratio"] == pytest.approx(want[outcome]["conditional_logit"]["log_odds_ratio"], abs=1e-7)
+        assert got[outcome]["se"] == pytest.approx(want[outcome]["conditional_logit"]["se"], rel=1e-6)
+
+
+def test_covariates_that_do_nothing_change_little() -> None:
+    r = run([world(1.4, 1.2, 4000, seed=16)])
+    with_, one = r["variants"]["covariates"]["completed"], r["together"]["ahead"]["map"]["completed"]
+    for k in ("lane", "beyond_the_lane", "sdc_vs_beside"):
+        assert abs(with_[k]["log_odds_ratio"] - one[k]["log_odds_ratio"]) < 0.4 * one[k]["se"] and with_[k]["se"] == pytest.approx(one[k]["se"], rel=0.05)
+    assert with_["events_in_those_strata"] == one["events_in_those_strata"]
+
+
+def test_when_a_vehicle_was_first_behind_the_sdc() -> None:
+    grid = np.arange(4) * 0.5
+    rec = pd.DataFrame({"uid": [1, 1, 1, 2], "object_id": [1, 7, 8, 7], "is_sdc": [True, False, False, False], "grid_t": [grid] * 4,
+                        "with_sdc": [np.ones(4), np.array([0, 1, 1, 1]), np.ones(4), np.ones(4)],
+                        "place_lon": [np.zeros(4), np.array([-9.0, -4.0, -1.0, 3.0]), np.array([1.0, np.nan, 2.0, 3.0]), np.full(4, -5.0)]})
+    assert lm.first_behind(rec, np.array([1])).to_dict() == {(1, 7): 5} and lm.first_behind(rec, np.array([1, 2])).to_dict() == {(1, 7): 5, (2, 7): 0}
+    assert len(lm.first_behind(rec, np.array([3]))) == 0
 
 
 def test_the_main_comparison_is_that_of_d4() -> None:
@@ -173,6 +265,7 @@ def test_units_and_jackknife() -> None:
     j = one["jackknife"]
     assert j["parts"] == lm.PARTS and 0.7 < j["completed"]["se"] / one["by_drive"]["completed"]["se"] < 1.4
     assert j["completed"]["log_odds_ratio"] == pytest.approx(one["by_drive"]["completed"]["log_odds_ratio"])
+    assert one["one_by_one"]["completed"]["se"] == pytest.approx(one["by_drive"]["completed"]["se"], rel=0.03)
 
 
 def test_a_segment_without_a_drive_is_an_error() -> None:
