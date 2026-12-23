@@ -94,6 +94,7 @@ SIDEWAYS_S = 1.0        # s
 SENSOR_M = 2.18         # m, height of the roof lidar above the road (V4)
 VISIBLE_MIN = 0.2       # share of a box that must be visible (V4)
 RAYS = 24               # per box and step (V4)
+MAX_PAIRS = 1_000_000   # pairs of boxes and steps in one scene (V4); about 1 GB. Scenes of the study have fewer than a tenth of it
 ID_STEP = 1_000_000     # object_id of piece k = vehicle + k * ID_STEP
 STEP_S = tgsim.STEP_S
 GAP_STEPS = round(ID_GAP_S / STEP_S)     # longest gap in steps
@@ -313,6 +314,8 @@ class Sight:
         shared[np.arange(len(shared)), np.arange(len(shared))] = False
         i, t, j = np.nonzero(np.moveaxis(shared, 1, 2))              # sorted by target and step
         del shared
+        if i.size > MAX_PAIRS:
+            raise MemoryError(f"{i.size} pairs of boxes in one direction, more than {MAX_PAIRS}: split the scene")
         angle = mid[i, t][:, None] + half[i, t][:, None] * ((2 * np.arange(RAYS) + 1) / RAYS - 1.0)
         ray = np.cos(angle).astype(np.float32), np.sin(angle).astype(np.float32)
 

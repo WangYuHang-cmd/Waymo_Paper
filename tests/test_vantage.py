@@ -268,8 +268,9 @@ def test_absences_begin_three_times_as_often_while_a_vehicle_moves_sideways() ->
     x[::2, 80:120, 1], x[::2, 120:, 1] = np.linspace(0, 2.0, 40), 2.0
     s = scene_of(x)
     quiet = replace(INPUTS, heights=FLAT)
-    same, more = (np.mean([vantage.degrade(s, S[name], quiet, k).extra["vantage"]["absent"][:-1] for k in range(3)], axis=0)
-                  for name in ("published", "lateral"))
+    # without hiding: the vehicles stand at one place, each in front of every other
+    same, more = (np.mean([vantage.degrade(s, replace(S[name], hidden=None), quiet, k).extra["vantage"]["absent"][:-1]
+                           for k in range(3)], axis=0) for name in ("published", "lateral"))
     assert np.array_equal(same[1::2], more[1::2]) and np.array_equal(same[:, :75], more[:, :75])
     assert more[::2, 85:120].mean() > 2 * same[::2, 85:120].mean()
 
