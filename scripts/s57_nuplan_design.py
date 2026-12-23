@@ -11,7 +11,8 @@ lanes          the number of lanes between the follower and the kerb, for the eg
 odds_by_lane   among human followers alone: the odds of a cut-in by that number, with the place along the road and H1's bands as covariates; `alike` at
                every place, and `by_place`: apart for the followers beside the ego and for those farther along the road
 without_an_effect_of_the_ego    what each of the ESTIMATORS of womdcut.beside gives if drivers cut in ahead of the ego as often as those odds say for a human
-               follower in its lane and place, with the same gap and speed: the estimate from very many events (each row counts with its odds)
+               follower in its lane and place, with the same gap and speed: the estimate from very many events (each row counts with its odds).
+               single_lanes, single_lanes_attempts: the odds `by_place` times what the cut-ins, or attempts, of other days tell of every lane of the map
 single_lanes   among human followers alone: how well the cut-ins of other days in the same lane of the map foretell those of a day (womdcut.beside.entered:
                the power of the ratio, and what it adds to the log likelihood), for completed cut-ins and for attempts; and the same with as many
                simulated cut-ins, if every lane of the map has odds of its own on top of those of its place: normal log odds with each standard deviation
@@ -19,7 +20,7 @@ single_lanes   among human followers alone: how well the cut-ins of other days i
 studies        simulated studies of the size of val + test in Las Vegas: the instants of mini's drives, each as often as the hours ask and each time as a part
                of a drive of val + test, with cut-ins drawn by those odds (`by_place`) times the ego's true odds ratio. The days of a vehicle differ in the
                effect of the ego, if asked, the drives in how often anybody cuts in (FREQUENCY). CASES give every lane of the map, or every class of lane
-               on every stretch of road, odds of its own, the same on all days: the studies pass the streets of mini again and again, as val and test do.
+               in every square of SQUARE_M, odds of its own, the same on all days: the studies pass the streets of mini again and again, as val and test do.
                Mean and spread of the estimates, their standard errors over the days of each vehicle and stretches of road (womdcut.clogit.two_ways), how
                often the 95% interval holds the truth, and how often the plan's decision "difference" or "equivalent" comes out; of the planned
                estimator also with standard errors over the days of each vehicle alone. Cut-ins are as frequent as ahead of mini's human followers, or as
@@ -49,25 +50,27 @@ _spec = importlib.util.spec_from_file_location("s62", Path(__file__).with_name("
 s62 = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(s62)
 
-FREQUENCY = 0.7                      # sd over drives of the log rate of cut-ins
+FREQUENCY = 0.7                      # sd over drives of the log rate of cut-ins (assumed; the results hardly depend on it)
 RARE = 0.6                           # WOMD's cut-ins per row of a human follower against mini's (development subset, instants with both)
 TRIED = (0.0, 0.3, 0.6, 0.9, 1.2)    # sd of the log odds of single lanes, against mini's human followers
 SINGLE = 0.9                         # the one that fits them
+SQUARE_M, OF_SQUARES = 62.5, 0.75    # m and sd: classes of lane that differ by squares go together among mini's human followers as much as the cut-ins do
 
 
 class Case(NamedTuple):
     ratio: float = 1.0               # the ego's odds ratio over all cut-ins
     of_a_lane: float = 0.0           # sd over the lanes of the map of the log odds of each
-    of_a_street: float = 0.0         # sd over stretches of road of the log odds of each class of lane
+    of_a_square: float = 0.0         # sd over squares of SQUARE_M of the log odds of each class of lane
     over_days: float = 0.0           # sd over the days of a vehicle of the ego's log odds ratio
     frequent: float = 1.0            # how frequent cut-ins are against mini
 
 
 CASES = {"lanes by their place alone": Case(), "lanes by their place alone, 1.33": Case(1.33),
          **{f"single lanes{f', {r}' if r != 1 else ''}": Case(r, SINGLE) for r in (1.0, 1.33, 0.75, 1.1, 1.2)},
-         "single lanes with sd 0.6": Case(1.0, 0.6), "single lanes with sd 1.2": Case(1.0, 1.2), "classes of lane by street": Case(of_a_street=0.45),
+         "single lanes with sd 0.6": Case(1.0, 0.6), "single lanes with sd 1.2": Case(1.0, 1.2),
+         "classes of lane by squares": Case(of_a_square=OF_SQUARES), "classes of lane by squares, 1.33": Case(1.33, of_a_square=OF_SQUARES),
          "single lanes, sd 0.5 over days": Case(1.0, SINGLE, over_days=0.5), "single lanes, cut-ins as rare as on WOMD": Case(1.0, SINGLE, frequent=RARE),
-         "single lanes, 1.33, cut-ins as rare as on WOMD": Case(1.33, SINGLE, frequent=RARE)}
+         "single lanes, 1.33, cut-ins as rare as on WOMD": Case(1.33, SINGLE, frequent=RARE), "single lanes, 1.25": Case(1.25, SINGLE)}
 BY_DAY = f"{nh.PRIMARY}; standard errors over days alone"
 OUTCOMES = {"y": 0, "touch": np.nan, "reach": np.nan, "need": np.nan, "line": np.nan, "inside": 0}
 STUDIES = 400                        # of each case; with fewer nothing is written
@@ -81,9 +84,21 @@ def blank(p: nh.Part) -> nh.Part:
     return p._replace(alike=alike, h1=p.h1.assign(y=np.where(ego, 0, p.h1["y"])))
 
 
+def squares(root: Path) -> pd.Series:
+    """(uid, step) -> the number of the square of SQUARE_M in which the ego is, with the quarter of the compass towards which it drives. The grid is moved by
+    half a square against that of womdcut.nuplan_h1.stretch: what drivers like need not end where the units of the standard errors do."""
+    found = {}
+    for part in store.list_parts("nuplan_seg", root / "store"):
+        for s in store.read_part("nuplan_seg", part, root / "store", with_map=False):
+            ego = s.sdc_track_index
+            found[int(s.uid)] = pd.DataFrame(np.column_stack([np.floor(s.global_xy(ego) / SQUARE_M + 0.5), np.rint(s.heading[ego] / (np.pi / 2)) % 4]).astype(np.int64))
+    x = pd.concat(found)
+    return pd.Series(pd.MultiIndex.from_frame(x).factorize()[0], index=x.index)
+
+
 def read(root: Path) -> tuple[pd.DataFrame, dict]:
-    """The rows of womdcut.beside at every instant, with the numbers of their drive (`unit`), stretch of road (`street`), `lane` of the map and `day`, and
-    the counts of human records for the weights."""
+    """The rows of womdcut.beside at every instant, with the numbers of their drive (`unit`), stretch of road (`street`), `square`, `lane` of the map and
+    `day`, and the counts of human records for the weights."""
     links = pq.read_table(root / "links" / "nuplan_seg.parquet", columns=["uid", "drive", "city", "start_us"]).to_pandas()
     links = links.assign(date=nh.dates(links)).set_index("uid")
     rows, records = [], {}
@@ -97,7 +112,7 @@ def read(root: Path) -> tuple[pd.DataFrame, dict]:
     of = links.loc[names]
     d = d.assign(now=code.astype(np.int64) * 10_000 + d["step"].to_numpy(), unit=pd.factorize(of["drive"])[0][code], street=pd.factorize(road.reindex(names))[0][code],
                  city=of["city"].to_numpy()[code], day=pd.MultiIndex.from_frame(of[["city", "date"]]).factorize()[0][code])
-    d["lane"] = pd.MultiIndex.from_frame(d[["city", "lane"]]).factorize()[0]
+    d["lane"], d["square"] = pd.MultiIndex.from_frame(d[["city", "lane"]]).factorize()[0], squares(root).loc[pd.MultiIndex.from_frame(d[["uid", "step"]])].to_numpy()
     return d.sort_values("now", kind="stable").reset_index(drop=True), records
 
 
@@ -178,7 +193,7 @@ def fleet(city: str = "las_vegas") -> pd.DataFrame:
 def study(d: pd.DataFrame, start: np.ndarray, odds: np.ndarray, rate: float, times: float, drives: pd.DataFrame, case: Case, rng: np.random.Generator) -> pd.DataFrame:
     """One simulated study: mini's rows `times` over, each copy of a drive of mini as a part of one of the `drives` of val + test (fleet()), drawn by its
     hours. Returns the rows of the instants with a cut-in and which hold one; `unit` is the vehicle's day."""
-    odds = liked(d, liked(d, odds, ["lane"], case.of_a_lane, rng), ["street", "kerb"], case.of_a_street, rng)
+    odds = liked(d, liked(d, odds, ["lane"], case.of_a_lane, rng), ["square", "kerb"], case.of_a_square, rng)
     sdc, unit, units, instant = (d["sdc"] == 1).to_numpy(), d["unit"].to_numpy(), int(d["unit"].max()) + 1, np.repeat(np.arange(len(start) - 1), np.diff(start))
     shift, date, rows = drives["shift"].to_numpy(), drives["date"].to_numpy(), []
     many, effect = often(len(drives), rng), rng.normal(-case.over_days ** 2 / 2, case.over_days, shift.max() + 1)[shift]       # the mean of the odds ratios is the case's
@@ -250,6 +265,11 @@ def main(argv: list[str] | None = None) -> int:
 
     res["single_lanes"] = single_lanes(d, odds, a.studies, np.random.default_rng(20261223))
     print(json.dumps(res["single_lanes"], indent=1), flush=True)
+    for name, k, event in (("completed", "single_lanes", d["y"] == 1), ("attempts", "single_lanes_attempts", np.isfinite(d["touch"]))):
+        kind = np.where(d["sdc"] == 1, 0, beside.KINDS - 1)                             # a code of the ego and one of a human follower
+        told = beside.entered({"kind": kind, "stratum": d["now"].to_numpy(), "n": every, "d": event.to_numpy(float), "lane": d["lane"].to_numpy(), "day": d["day"].to_numpy()}, odds)
+        res["without_an_effect_of_the_ego"][k] = {e: r["odds_ratio"] for e, r in estimate(d, every, odds * np.exp(res["single_lanes"][name]["mini"]["power"] * told)).items()}
+        print(k, res["without_an_effect_of_the_ego"][k], flush=True)
 
     human, drives = (d["sdc"] == 0).to_numpy(), fleet()
     rate, start = float(d["y"][human].sum() / odds[human].sum()), np.append(np.flatnonzero(np.diff(d["now"], prepend=-1)), len(d))

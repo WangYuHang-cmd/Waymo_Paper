@@ -85,12 +85,18 @@ Keys are dotted, <subject>.<sample>.<detail>, sample = conf (confirmation part),
                                (qc/nuplan_detection_check.py): cases, does (what detection does to them), left (what the correction leaves), place (what
                                one by distance would): min, max; check.rougher the tracks of mini's followers against those of recording cars
   design                       the design of nuPlan's first question on mini (s57): rows.sdc|hdv.<lanes to the kerb>, odds.<lanes> among human
-                               followers, alone(.place) D4's comparison if the ego had no effect; simulated studies: se, equivalent (a true 1),
-                               found (a true 1.33); .rare, .streets the two harder cases; side.rows.sdc|hdv.<lanes>, side.alone(.place) the
-                               same on WOMD's development subset (qc/external_side_numbers.py)
+                               followers, alone(.place) D4's comparison if the ego had no effect; single: the first question without the
+                               cut-ins of other days, if the ego had no effect and they told the truth; gain(.try) of the log likelihood by the
+                               cut-ins of other days, .chance the same by chance; simulated studies with single lanes that are liked for
+                               themselves: se, covers (the interval a true 1), equivalent (a true 1), found (a true 1.33); .rare with fewer
+                               cut-ins, .best with lanes liked by their place alone, .squares with classes of lane liked by squares; .without the
+                               cut-ins of other days;
+                               side.rows.sdc|hdv.<lanes>, side.alone(.place) as the first two on WOMD's development subset
+                               (qc/external_side_numbers.py)
   nu.apart.<part>              the first question with followers of a car's length (carsize), the boxes put right in time (late), without the
-                               segments where recording cars met (nevermet), their drives as one (metasone), without one drive
-                               (onedrive.smallest, .largest); nu.speed.<band>, nu.gap.<band>, nu.city.<city>: or, ci, nsdc, nbeside, nelse
+                               segments where recording cars met (nevermet), errors over the drives, theirs as one (metasone), without
+                               one day of a vehicle or one stretch of road (oneday., onestretch.smallest, .largest); nu.speed.<band>,
+                               nu.gap.<band>, nu.city.<city>: or, ci, nsdc, nbeside, nelse
   nu.drives.speed|room|headway how the ego drives against those beside it: sdc, hdv, diff, ci; nu.n.*, nu.rows|hours|onsets|rate|completion.*
   tg.<setting>.<design>        TGSIM (s63): ordinary cars in the place of the SDC, everyone else recorded as such a car would see
                                them; setting = complete, range, womd, published; design = registered, beside, every, notlane,
@@ -187,7 +193,8 @@ SEEN_TWICE = "external/nuplan_cars_seen_twice.json"                             
 DETECTION, SIDE = "external/nuplan_detection_check.json", "external/side_numbers.json"
 NUPLAN_DESIGN, PLANNED = "external/nuplan_design.json", "along_the_road, lanes by place and other days"        # s57, the estimator of the plan
 WITHOUT_DAYS = "along_the_road, lanes by place"                                                                   # the same without the cut-ins of other days
-DESIGN_CASES = {"single lanes": "", "lanes by their place alone": ".best", "single lanes, cut-ins as rare as on WOMD": ".rare"}      # with their twins, where the ego's odds ratio is 1.33
+DESIGN_CASES = {"single lanes": "", "lanes by their place alone": ".best", "single lanes, cut-ins as rare as on WOMD": ".rare",
+                "classes of lane by squares": ".squares"}                                                          # with their twins, where the ego's odds ratio is 1.33
 FAR = {"all": "all", "0_15_m": "near", "15_30_m": "m15", "30_45_m": "m30", "45_60_m": "m45", "beyond_60_m": "m60", "same_way": "same", "other_way": "other"}
 APART = {"followers_of_a_cars_length": "carsize", "boxes_late": "late", "drives_that_met_as_one": "metasone", "without_segments_where_cars_met": "nevermet"}
 LANE_CHECKS = {"by_drive": "drive", "independent_segments": "apart", "jackknife": "jack", "one_by_one": "one"}
@@ -1079,6 +1086,7 @@ def nuplan_design(n: Numbers) -> None:
             odds(n, f"design.odds.{k}", x["odds_by_lane"]["alike"]["against_two_lanes_to_the_kerb"][name], "ci95")
     for lanes, k in (("alike", "alone"), ("by_place", "alone.place")):
         n.put(f"design.{k}", x["without_an_effect_of_the_ego"][lanes]["beside"], fix(2))
+    n.put("design.single", x["without_an_effect_of_the_ego"]["single_lanes"][WITHOUT_DAYS], fix(2))
     for o, k in {"completed": "", "attempts": ".try"}.items():
         n.put(f"design.gain{k}", x["single_lanes"][o]["mini"]["gain"], fix(1))
         n.put(f"design.gain{k}.chance", x["single_lanes"][o]["sd 0.0"]["gain"], fix(1))
@@ -1135,9 +1143,10 @@ def nuplan(n: Numbers) -> None:
         for name in apart["by_band"][band].value:
             events_by_place(n, f"nu.{k}.{''.join(re.findall('[a-z0-9]+', name))}", apart["by_band"][band][name])
     n.put("nu.n.units", apart["units_with_a_cut_in"], count)
-    for end in ("smallest", "largest"):
-        if apart["without_one_drive"].value is not None and not too_few(x["first_question"]["N1"]):
-            odds(n, f"nu.apart.onedrive.{end}", apart["without_one_drive"][end], "ci95")
+    for name, k in {"without_one_day_of_a_vehicle": "oneday", "without_one_stretch": "onestretch"}.items():
+        if not too_few(x["first_question"]["N1"]) and apart[name].value is not None:
+            for end in ("smallest", "largest"):
+                odds(n, f"nu.apart.{k}.{end}", apart[name][end], "ci95")
     for name, (k, nd) in {"speed_m_s": ("speed", 1), "gap_ahead_m": ("room", 0), "headway_s": ("headway", 1)}.items():
         q = apart["how_the_ego_drives"][name]
         for who, g in (("reference", "sdc"), ("beside_it", "hdv"), ("difference", "diff")):
