@@ -1,6 +1,6 @@
 # External checks on nuPlan and TGSIM
 
-**Status: DRAFT 5, 2026-12-23. Not frozen. No comparison between a reference vehicle and other vehicles has been computed on
+**Status: DRAFT 6, 2026-12-23. Not frozen. No comparison between a reference vehicle and other vehicles has been computed on
 nuPlan, and none on TGSIM outside the development site.** The plan is frozen by the git tag `prereg-v1-external` together with
 the code and a manifest of the inputs (`prereg/data_manifest_external.json`, checked by `womdcut/external.py`); each analysis
 script is then run once. Later changes need an entry `X<n>` in `prereg/DEVIATIONS.md`.
@@ -32,8 +32,9 @@ Neither dataset tests H1-H5 on an automated vehicle, and neither is presented as
   lane against other lanes) were computed on mini as they are. The logs of mini are not among those analysed below. Of val and
   test: file names and sizes, then the converted segments, whose tables were built but not analysed. The logs of these jobs give the
   numbers of segments, lane changes and opportunity rows of each part, never by kind of vehicle.
-- **TGSIM.** All five sites: loading, row counts, lane geometry. The development site 6a6e-vfvi (I-90/I-94 moving): everything
-  in section 4. From published server-side aggregates, a rough count of human lane entries ahead of the ACC cars on I-294
+- **TGSIM.** All five sites: loading, row counts, lane geometry, sizes of the vehicle boxes by run. The development site 6a6e-vfvi
+  (I-90/I-94 moving): everything in section 4; its results (`results/external/dev/tgsim_bench.json`) were known when the statements
+  below were chosen. From published server-side aggregates, a rough count of human lane entries ahead of the ACC cars on I-294
   (16-36 within 40-150 m) and 420 human lane changes there.
 - **WOMD.** Everything of the confirmation part and the validation split (docs/CONFIRMATION.md, docs/VALIDATION.md). The
   repeatability of tracks was estimated on 64 pairs of overlapping development segments
@@ -118,7 +119,78 @@ therefore a likely outcome unless the difference is large, and it is not evidenc
 
 ## 4. TGSIM: how large an excess can the viewpoint create?
 
-TODO-T: text of the bench workflow.
+**Idea.** TGSIM films a road from the air or from an overpass. Every vehicle is measured by one method, and nothing sets one car
+apart from the others. In the bench a human-driven car, the reference, takes the part of the SDC. The same 20 s are analysed twice
+by the code of the WOMD analyses: as filmed, and as the reference would have recorded them. **B** is the odds ratio of the second
+analysis over that of the first: the factor that the viewpoint alone puts on an odds ratio. The bench says nothing about look or
+driving, because the reference is an ordinary car.
+
+**Data.** Five highway sites; a run is used if `tgsim.usable()` accepts it, from the road files alone: positions within 0.6 m
+(spread) of the centrelines of their lanes, and a lane spacing within 10% of 12 ft, so that the images hold still and are to scale.
+
+| Site | Runs used | Not used |
+|---|---|---|
+| 6a6e-vfvi, I-90/I-94 moving (development) | 1-4 | |
+| 7zjf-a4zf, I-294 L1 | 1, 3, 7, 8, 9, 11, 18, 19, 20, 21 | |
+| tpsq-zrwa, I-294 L2 | 5, 23, 28, 29, 30, 31, 33, 36, 38, 41, 42 | 35 (spacing 4.03 m) |
+| 9uas-hf8b, I-90/I-94 stationary | 4 | 1, 2, 6 (spread), 3 and 5 (spacing 4.03 and 3.02 m) |
+| 97n2-kuqi, I-395 | none | 1 (spacing 4.23 m) |
+
+Runs that are out of scale are not rescaled. The size of the cars cannot confirm a factor: the released boxes end at 6.0 m, or have
+one length for all cars (I-395). The main result comes from the 22 unseen runs, which hold 1.17 times the rows of the development
+site. The development site alone and all sites together are reported beside it.
+
+**Scenes** (`womdcut/window_design.py`, `womdcut/tgsim.py`). For each human-driven car, at most 2,500 per site, one window of 20 s
+drawn at random, and one more around every lane change into the gap directly ahead of it (up to 60 m), with weights that make the
+sample as good as one drawn at random. Rows with one of the project's automated cars or with interpolated, displaced or stray positions
+are left out in all views alike. Seed 20261221.
+
+**Views** (`womdcut/vantage.py`; the constants are in its docstring, the rates in `results/external/dev/vantage_calibration.json`
+and `results/external/womd_repeatability.json`, both in the manifest)
+
+| View | What the reference records | Draws |
+|---|---|---|
+| `complete` | everything that was filmed | 1 |
+| `range` | vehicles within 78 m | 1 |
+| **`womd`** | the same with errors of position and length that grow with distance, and with records that break off, come back or start late as often as those of WOMD's development segments, by distance | 5 |
+| `published` | the same errors, boxes missed at the highest published rate, vehicles hidden behind others | 5 |
+
+**`womd` decides**, because its losses are those of WOMD's own records. `published` is a harsher case. It is reported beside `womd` in
+every table and sentence, and decides nothing. What the length of the records alone would do to an odds ratio of 1 is 1.06 in `womd`,
+1.07 to 1.09 on the development subset of WOMD (followers that drive with the SDC, outside junctions) and 1.19 in `published`.
+
+**Estimates.** Per view, the comparisons of deviation D4 by the same code: H1's estimator without weights ("registered"), and the main
+comparison, the reference against the human-driven vehicles beside it at the same instant, weighted for records that end early.
+Intervals: jackknife influences over blocks of 60, 120 and 180 s, the length with the widest interval, t distribution with blocks - 1
+degrees of freedom. The sites are taken as they are, so no interval covers other roads.
+
+**Statements**, one-sided, each against the WOMD estimate that it protects (confirmation part). False means "not shown".
+
+| | True if | Sentence if true (view `womd`) |
+|---|---|---|
+| T1 | H1's estimator among the followers that drive with the SDC outside junctions, 1.755 [1.526, 2.018], divided by B(registered), has its lower 95% limit above 1 | losses and errors like those of WOMD's records do not by themselves produce the registered odds ratio among vehicles that drive with the SDC |
+| T2 | the upper 95% limit of B(main comparison) is below the odds ratio of the main comparison, 1.325 | nor that of the main comparison |
+| T3, T4 | the 95% interval of the difference "reference - human" that measurement alone creates in `response` (H2) and in `f_min_after` (H3) ends before the estimate, -0.106 and -0.090 m/s², seen from 0 | nor the differences of H2 and H3 |
+
+If a statement is false in `womd`, the paper says that the viewpoint may account for the result in question; for T2 the abstract says
+so too. If `published` gives another answer than `womd`, the same sentence says so. TGSIM has one direction of travel and no junctions,
+so T1 uses the followers that TGSIM has; the inflation of H1 over all followers and roads is larger (docs/LIKE_FOR_LIKE.md).
+
+**Known from the development site.** B(registered) is 1.12 [0.97, 1.30] in `womd` and 1.48 [1.15, 1.90] in `published`; B(main
+comparison) 0.93 [0.78, 1.11] and 1.00 [0.79, 1.27]; measurement creates -0.008 [-0.021, 0.005] m/s² in H2 and +0.032 [0.016, 0.048] m/s² in H3.
+There all statements are true in `womd`, and T1 is false in `published`. With errors of the same size on the unseen runs, T1 comes out true if B(registered)
+is below about 1.4, and T2 if B(main comparison) is below about 1.14.
+
+**Descriptive, without statements.** The other comparisons of D4 (all followers, the same cutter, attempts, places ahead and behind, the
+reference's lane against other lanes); all of it for windows that are filmed far enough ahead and behind, and for the random windows
+alone; whether cut-ins are credited to the right follower. For completed cut-ins the lane control rests on some 20 events a side
+and decides nothing.
+
+**Limits.** (1) The losses of `womd` depend on distance only. WOMD loses cutters ahead of human followers somewhat more often than
+ahead of the SDC at equal distance; on the development subset the length of the records alone gives 1.02 for the SDC against the
+followers beside it. `womd` lacks this, `published` overstates it. (2) Highway traffic in one direction. No factor B is used to correct
+a WOMD estimate for city streets. (3) No wording such as "free of bias" or "removed": the bench shows how large an effect of recording
+is in simulated views, not that none is left in WOMD.
 
 ## 5. Procedure
 
