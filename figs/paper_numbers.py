@@ -34,7 +34,8 @@ Keys are dotted, <subject>.<sample>.<detail>, sample = conf (confirmation part),
                                hi, nsdc, nhdv; road = out (outside junctions), all (all rows); design = beside (like.S.out.beside is
                                the main comparison; also p, ci90, reading, and like.both.out.beside, the mean over conf and val),
                                beside10|20|30, notlane (no cutters from the SDC's lane),
-                               cutter (the same cutter), along, every, lane (control: the SDC's lane without the SDC); .plain without
+                               cutter (the same cutter), along, every, lane (control: the SDC's lane without the SDC; and
+                               like.S.out.beside.overlane, the main comparison divided by this control); .plain without
                                weights, .twice weights squared, .try attempts, .reach those 0.3 m or more over the line; then .adj with
                                the covariates of the hazard model, .mh Mantel-Haenszel in H1's strata
   step.S.<road>.registered|near.every|along|beside   H1 on fewer rows and followers, every cut-in counted once
@@ -803,6 +804,12 @@ def like_for_like(n: Numbers, s: str) -> None:
     n.derive(f"{key}.p", math.erfc(abs(b / se) / math.sqrt(2)), pval, f"two-sided p of log_odds_ratio / se of {q.source}")
     n.derive(f"{key}.ci90", [math.exp(b - Z90 * se), math.exp(b + Z90 * se)], interval(2), f"90% interval of {q.source}")
     n.derive(f"{key}.reading", reads(b, se, n.entries["H1.bounds"]["value"]), str, f"rule of deviation D4 applied to {q.source}")
+    c = x["lane_control"][MAIN]["completed"]["conditional_logit"]
+    if c["log_odds_ratio"].value is not None:      # not planned: added once the control had come out above 1 in the confirmation part
+        rest, sd = b - c["log_odds_ratio"].value, math.hypot(se, c["se"].value)
+        how = f"{q.source} divided by {c.source}, the two taken as independent"
+        n.derive(f"{key}.overlane.or", math.exp(rest), fix(2), how)
+        n.derive(f"{key}.overlane.ci", [math.exp(rest - Z95 * sd), math.exp(rest + Z95 * sd)], interval(2), f"95% interval of {how}")
     records = x["records"]["all_rows"]
     for name, g in FOLLOWERS.items():
         for i, t in enumerate(records["seconds_shown"].value):

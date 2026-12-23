@@ -161,3 +161,11 @@ Mean acceleration around the crossing (lane changes with a complete record from 
   followers of the SDC slowed more), the largest difference being -0.51 m/s² [-0.81, -0.24] at 1 s. H5 measures the
   span from onset to crossing on 128 lane changes; it does not say that followers gave way less over the whole lane
   change.
+
+## H1 between followers recorded alike (deviation D4, post hoc)
+
+H1's human followers are not recorded like the SDC. Against the human cars beside it, at the same instant, outside junctions
+and with weights for the records that end early, the odds ratio is **1.33 [1.04, 1.69]** (run once on 2026-12-23,
+`results/confirm/cutin_checks.D4.json`). By the reading fixed before the run, H1 stays evidence of more frequent cut-ins in
+front of the SDC, with this factor and not 1.67. A control without the SDC is above 1 too (1.74 [1.27, 2.39], humans in its lane
+against humans in other lanes), so part of the factor, or all of it, may belong to the lane it drives in. `docs/LIKE_FOR_LIKE.md`.

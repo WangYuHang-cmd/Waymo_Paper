@@ -672,8 +672,7 @@ def fig10_records(v: Values, main: str = "conf") -> Figure:
         for i, side in ((1, "behind the SDC (m)"), (5, "ahead of the SDC (m)")):
             b.text(i, -0.27, side, transform=b.get_xaxis_transform(), ha="center", va="top", fontsize=PT)
         b.set_ylabel("odds vs. human beside")
-        b.annotate("SDC", (3, min(v(f"place.{main}.out.sdc{o}.ci")[0] for o in ("", ".try"))), (0, -3), textcoords="offset points", ha="center", va="top",
-                   fontsize=SMALL)
+        b.annotate("SDC", (3 - 0.12, v(f"place.{main}.out.sdc.or")), (-5, 0), textcoords="offset points", ha="right", va="center", fontsize=SMALL)
         b.legend(loc="upper left", handletextpad=0.1, borderaxespad=0.1, labelspacing=0.2, ncol=2, columnspacing=0.8)
         hgrid(b)
     else:

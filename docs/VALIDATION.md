@@ -176,3 +176,8 @@ The SDC's mean acceleration after a cut-in again falls below that of human follo
 [-0.49, -0.17] at the crossing; 100 / 374 events) but returns to near zero difference by 2 s. For human followers of
 the SDC there are 20 events, too few to confirm or exclude the dip seen in the confirmation part (+0.02 [-0.70, 0.79]
 at 1 s).
+
+## H1 between followers recorded alike (deviation V2, post hoc)
+
+The comparison of deviation D4 on the validation split, run once on 2026-12-23: 1.04 [0.63, 1.72], too wide to tell; the mean with
+the confirmation part is 1.27 [1.02, 1.58]. Against the human pairs near the SDC, H2 to H5 keep their signs. `docs/LIKE_FOR_LIKE.md`.
