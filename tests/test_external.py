@@ -115,6 +115,22 @@ def test_the_code_of_one_checkout_does_not_work_with_the_files_of_another(world,
         external.name()
 
 
+def test_a_worktree_of_its_own_at_the_tag_is_not_stopped_by_work_in_another_checkout(world, monkeypatch, tmp_path) -> None:
+    """A final run takes several starts; between two of them somebody adds a comment in the shared checkout."""
+    own = tmp_path / "own"
+    _git(world, "worktree", "add", "-q", "--detach", str(own), TAG)
+    assert external.name() == "final"
+    (world / "womdcut" / "b.py").write_text("y = 2\n# a comment\n")
+    _clear()
+    with pytest.raises(sample.NotFrozen, match="differ from"):
+        external.name()
+    for module, name, value in ((sample, "REPO", own), (paths, "CODE", own), (paths, "RESULTS", own / "results")):
+        monkeypatch.setattr(module, name, value)
+    _run_as(monkeypatch, own / "scripts" / "a.py")
+    _clear()
+    assert external.name() == "final" and external.output_file("x.json") == own / "results" / "external" / "x.json"
+
+
 def test_a_final_result_is_written_once(world, monkeypatch) -> None:
     out = external.output_file("bench.json")
     assert out == world / "results" / "external" / "bench.json"

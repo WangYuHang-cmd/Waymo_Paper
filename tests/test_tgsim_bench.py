@@ -186,6 +186,47 @@ def test_the_events_and_measures_of_the_responses_are_those_of_s43_and_s44(
     assert np.isfinite(got["clean_response"]).any() and np.isfinite(got["clean_f_min_after"]).any()
 
 
+def test_which_lane_changes_count_for_the_responses() -> None:
+    ev = {"junction": False, "t_on_censored": False, "lag_track": 3, "lag_id_on": 9, "lag_id": 9, "lag_gap_path_on": 40.0,
+          "track_index": 1, "object_id": 5, "side": "left", "t_on": 4.0, "t_x": 6.0, "lag_v_rear_on": 20.0,
+          "lag_v_rear_x": 20.0, "lag_closing_on": 0.0}
+
+    def n(marks=None, **what) -> int:
+        view = SimpleNamespace(changes=[{**ev, **what}], s=SimpleNamespace(sdc_track_index=2))
+        return len(s63.response_events(view, marks))
+
+    assert n() == 1
+    for what in ({"lag_gap_path_on": 40.1}, {"lag_gap_path_on": 0.0}, {"track_index": 2}, {"junction": True},
+                 {"t_on_censored": True}, {"lag_id_on": 8}, {"lag_track": -1}, {"lag_closing_on": np.nan}):
+        assert n(**what) == 0, what
+    asked = []
+    marks = SimpleNamespace(hit=lambda who, a, b: asked.append((*who, *a, *b)) or np.zeros(len(who), bool))
+    assert n(marks) == 1 and asked == [(5, 2.0, 9.0), (9, 2.0, 9.0)]       # from t_on - (t_x - t_on) to 3 s after t_x
+
+
+def test_a_lane_change_with_a_marked_row_has_no_response(scene, clean, monkeypatch) -> None:
+    monkeypatch.setattr(s63, "VIEWS", (("complete", 0), ("womd", 0)))
+    monkeypatch.setattr(s63, "MEASURED", 1)
+    ev = s63.response_events(clean)
+    interp = scene.extra["interp"].copy()
+    interp[scene.object_id == 88, int(10 * ev.set_index("cutter").loc[88, "t_x"])] = True
+    got = s63.scene_work(replace(scene, extra={**scene.extra, "interp": interp}), INPUTS)["responses"]
+    assert set(s63.responses(clean, ev, clean)["cutter"]) - set(got["cutter"]) == {88} and len(got)
+
+
+def test_a_follower_with_a_new_number_is_measured_after_the_crossing_and_another_one_is_not_found(clean, graph) -> None:
+    ev = s63.response_events(clean)
+    ev = ev[ev["cutter"] == 55].reset_index(drop=True)
+    s, f, u = clean.s, int(ev["follower_track"].iloc[0]), int(round(5 * (ev["t_on"].iloc[0] + ev["t_x"].iloc[0])))
+    valid = s.valid.copy()
+    valid[f, u - 4:u + 4] = False                                                    # between the onset and the crossing
+    seen = s63.see(vantage.degrade(replace(s, valid=valid), S["range"], INPUTS), graph)
+    r = s63.responses(clean, ev, seen).iloc[0]
+    assert np.isnan(r["seen_response"]) and r["seen_f_min_after"] == pytest.approx(r["clean_f_min_after"], abs=0.02)
+    r = s63.responses(clean, ev.assign(follower=2000), clean).iloc[0]                # the view has 66 behind the cutter
+    assert not r["found"] and np.isnan(r["own_response"])
+
+
 def test_a_planted_acceleration_of_the_follower_is_the_error_of_its_response(clean, graph) -> None:
     ev = s63.response_events(clean)
     ev = ev[ev["cutter"] == 55].reset_index(drop=True)
@@ -295,13 +336,15 @@ def test_marked_and_automated_vehicles_leave_the_rows_with_and_without_a_cut_in_
     def of(x: pd.DataFrame, vehicle: int) -> pd.Series:
         return (x["cutter"] == vehicle) | (x["follower"] == vehicle)
 
-    before = rows(run_of(tmp_path))
-    r = run_of(tmp_path)
-    r.rows["interp"][(r.rows["vehicle"] == 88) & (r.rows["step"] == 100)] = True     # 8 s into the scene
-    key = ["t", "cutter", "follower", "side"]
-    gone = before.merge(rows(r)[key], on=key, how="left", indicator=True).query("_merge == 'left_only'")
-    assert set(gone["t"]) == set(np.arange(2.0, 9.01, 0.5)) & set(before.loc[of(before, 88), "t"])
-    assert of(gone, 88).all() and gone["y"].sum() == 1 and (gone["y"] == 0).any()
+    before, key = rows(run_of(tmp_path)), ["t", "cutter", "follower", "side"]
+    there = before.loc[of(before, 88), "t"]
+    for step, first, last, cut_ins in ((100, 2.0, 9.0, 1), (60, 0.0, 5.0, 0)):       # 8 s and 4 s into the scene
+        r = run_of(tmp_path)
+        r.rows["interp"][(r.rows["vehicle"] == 88) & (r.rows["step"] == step)] = True
+        gone = before.merge(rows(r)[key], on=key, how="left", indicator=True).query("_merge == 'left_only'")
+        assert set(gone["t"]) == set(there[there.between(first, last)]) and of(gone, 88).all()
+        assert gone["y"].sum() == cut_ins and (gone["y"] == 0).any()
+    assert {4.5, 5.0, 5.5} <= set(there)
     human, automated = (rows(run_of(tmp_path, replace(BETWEEN, lane=1, s0=110.0, automated=a))) for a in (False, True))
     assert of(human, 44).sum() > 20 and len(automated) == len(human) - of(human, 44).sum()
     assert not of(automated, 44).any()
@@ -363,6 +406,38 @@ def world(tmp_path, monkeypatch) -> Path:
     tgsim.load_run.cache_clear()
 
 
+@pytest.fixture
+def no_work(monkeypatch) -> None:
+    """The scenes are built but not analysed."""
+    monkeypatch.setattr(s63, "scene_work", lambda s, inputs: {q: pd.DataFrame({"setting": ["x"]}) for q in ("rows", "responses")})
+
+
+def test_the_table_of_scenes_holds_the_windows_as_drawn(world, no_work) -> None:
+    w = s63.draw_windows(["mini"])[1]
+    w = w.assign(weight=np.linspace(0.2, 0.9, len(w)), random=np.arange(len(w)) % 2 == 0)
+    assert s63.work((world, "a", w, math.inf))["status"] == "done"
+    t, r = pd.read_parquet(world / "scenes-a.parquet"), tgsim.load_run("mini", 1)
+    assert all(t[c].tolist() == w[c].tolist() for c in ("site", "run", "vehicle", "weight", "random")) and len(t) >= 3
+    for q in t.itertuples():
+        near, wide = (tgsim.scene(r, q.vehicle, q.t0, **what).n_tracks for what in ({}, {"radius": s63.SCENE_M}))
+        assert q.vehicles == wide > near and q.cover_ahead != q.cover_behind
+        assert (q.cover_ahead, q.cover_behind) == tgsim.cover(r, q.vehicle, q.t0)
+
+
+def test_the_run_hands_the_right_estimates_and_draws_to_the_statements(world, no_work, monkeypatch) -> None:
+    got = []
+    monkeypatch.setattr(s63.bench_results, "read_out", lambda *a: got.extend(a) or {})
+    monkeypatch.setattr(s63.bench_results, "headlines", lambda result: {})
+    monkeypatch.setattr(s63, "DRAWS", {**s63.DRAWS, "womd": 3})
+    assert s63.main([]) == 0
+    confirmed, share, womd, draws, site = got[3:]
+    results, dev = paths.RESULTS, json.loads((paths.RESULTS / "dev/cutin_checks.json").read_text())["post_hoc_h1_like_for_like"]
+    assert confirmed == s63.confirmed(*(results / "confirm" / q for q in ("confirmatory.json", "cutin_checks.D4.json")))
+    assert womd == {what: dev[what]["outside_junctions"] for what in ("records", "by_place")} and site == "mini"
+    human = json.loads(vantage.CALIBRATION.read_text())["human_followers_in_womd"]
+    assert share == human["share_by_distance"] and draws == s63.DRAWS and draws["womd"] == 3
+
+
 def test_the_run_stops_in_time_resumes_and_writes_its_result(world, monkeypatch, capsys) -> None:
     out_file = world / "results" / "external" / "dev" / "tgsim_bench.json"
     monkeypatch.setattr(s63, "JOB_S", -1.0)
@@ -416,6 +491,11 @@ def test_the_estimates_of_womd_that_the_statements_are_about() -> None:
     assert {name: round(q[name]["estimate"], 3) for name in ("H2", "H3")} == {"H2": -0.106, "H3": -0.090} and set(q) == {"registered", "main", "H2", "H3"}
 
 
+def test_the_numbers_of_the_plan() -> None:
+    assert (s63.SEED, s63.MAX_CARS, s63.SCENE_M, s63.MATCH_S) == (20261221, 2500, 150.0, 2.0)
+    assert s63.DRAWS == {"complete": 1, "range": 1, "womd": 5, "published": 5}
+
+
 def test_windows_chunks_and_key(world, monkeypatch) -> None:
     monkeypatch.setattr(s63, "MAX_CARS", 25)
     runs, w = s63.draw_windows(["mini"])
@@ -427,6 +507,13 @@ def test_windows_chunks_and_key(world, monkeypatch) -> None:
     files = [tgsim.table_path("mini")]
     key = s63.run_key(files, w)
     assert key == s63.run_key(files, w) and key != s63.run_key(files, w[:-1])
+    for block, name in (("heights", "heights_m"), ("womd_losses", "mean_distance_m")):
+        c = json.loads(vantage.CALIBRATION.read_text())
+        c[block][name][0] = 1.0
+        (world / "c.json").write_text(json.dumps(c))
+        with monkeypatch.context() as m:
+            m.setattr(vantage, "CALIBRATION", world / "c.json")
+            assert s63.run_key(files, w) != key, block
     files[0].write_bytes(files[0].read_bytes() + b" ")
     assert key != s63.run_key(files, w)
     monkeypatch.setattr(tgsim, "SPREAD_MAX", 0.0)

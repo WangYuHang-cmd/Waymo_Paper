@@ -71,6 +71,7 @@ def test_a_site_draws_every_car_once_at_random_and_once_per_entry_close_ahead_of
     c = pd.concat([candidates({v: [(0, 300)] for v in range(10)}), candidates({3: [(0, 50), (200, 260)]}, run=2)])
     entered = pd.DataFrame([(1, 150, 77, 4, 20.0), (1, 220, 78, 4, wd.GAP_M), (1, 150, 77, 5, wd.GAP_M + 0.1), (2, 150, 79, 3, 5.0), (1, 150, 77, 99, 5.0)],
                            columns=["run", "step", "cutter", "follower", "gap_m"])
+    assert wd.GAP_M == 60.0
     w = wd.draw_site(c, entered, 100, 7)
     assert list(w.columns) == wd.COLUMNS and w.equals(wd.draw_site(c, entered, 100, 7)) and not w.equals(wd.draw_site(c, entered, 100, 8))
     per = w.groupby(["run", "vehicle"])
@@ -81,6 +82,8 @@ def test_a_site_draws_every_car_once_at_random_and_once_per_entry_close_ahead_of
     assert (w.loc[~w["vehicle"].isin([4]) & (w["run"] == 1), "weight"] == 1.0).all()
     few = wd.draw_site(c, entered, 4, 7)
     assert few.groupby(["run", "vehicle"]).ngroups == 4 and few.equals(w[: len(few)])        # the first cars of the same order, all their draws
+    drawn = [wd.draw_site(c, entered, 4, seed) for seed in range(40)]
+    assert {car for q in drawn for car in zip(q["run"], q["vehicle"], strict=True)} == set(per.groups)      # any car can be among them
 
 
 def test_entries_name_the_vehicle_directly_behind(tmp_path) -> None:
