@@ -664,13 +664,18 @@ def development_only(n: Numbers) -> None:
 
 
 def simulation(n: Numbers) -> None:
-    """s52, the estimators of deviation D4 on simulated cut-ins (development subset). alone: H1 were the records the only difference;
+    """s52, the estimators of deviation D4 on simulated cut-ins (development subset). alone: the odds ratio were the records the only
+    difference, for H1 (h1, h1out), the followers beside the SDC (beside, logit.beside) and the control of the lane (logit.lane);
     mh: how much too high Mantel-Haenszel comes out, as the rows after a cut-in change in the data and if those of other cutters
     change as well; logit: the largest error of the model within the instant; above, hold: share of the studies of the
-    confirmation part's size whose 95% interval lies above, or holds, the odds ratio put in."""
-    f = n.file("dev/estimator_simulation.json")["comparisons"]
+    confirmation part's size whose 95% interval lies above, or holds, the odds ratio put in; logit.every, hold.every: the model
+    within the instant for all human followers, all rows."""
+    file = n.file("dev/estimator_simulation.json")
+    f = file["comparisons"]
     for k, (name, road) in {"h1": ("all_followers", "all_rows"), "h1out": ("all_followers", "outside_junctions"), "beside": ("beside_sdc", "outside_junctions")}.items():
         n.put(f"sim.alone.{k}", f[name][road]["records_alone"]["mantel_haenszel"], fix(2))
+    n.put("sim.alone.logit.beside", f["beside_sdc"]["outside_junctions"]["records_alone"]["conditional_logit"], fix(2))
+    n.put("sim.alone.logit.lane", file["lane_control"]["outside_junctions"]["records_alone"]["conditional_logit"], fix(2))
 
     def cases(name: str, roads: tuple, after: tuple, estimator: str) -> list[Node]:
         return [f[name][road][a][o][estimator] for road in roads for a in after for o in f[name][road][a].value]
@@ -686,7 +691,10 @@ def simulation(n: Numbers) -> None:
     n.derive("sim.logit.max", max(abs(r["factor"].value - 1) for r in cases("beside_sdc", both, data, "conditional_logit")), percent(), f"largest |factor - 1|, {how}")
     hold = [r["studies"]["interval_holds_the_value"].value for r in cases("beside_sdc", both, data, "conditional_logit")]
     above = [f["beside_sdc"][road][a]["odds_ratio_1"]["mantel_haenszel"]["studies"]["interval_above_it"].value for road in both for a in data]
-    for k, v in (("logit.hold", hold), ("mh.above", above)):
+    every = cases("all_followers", ("all_rows",), data, "conditional_logit")
+    n.derive("sim.logit.every.max", max(abs(r["factor"].value - 1) for r in every), percent(), f"largest |factor - 1|, all human followers, {how}")
+    hold_every = [r["studies"]["interval_holds_the_value"].value for r in every]
+    for k, v in (("logit.hold", hold), ("logit.every.hold", hold_every), ("mh.above", above)):
         n.derive(f"sim.{k}.lo", min(v), percent(), f"smallest share, {how}")
         n.derive(f"sim.{k}.hi", max(v), percent(), f"largest share, {how}")
 
