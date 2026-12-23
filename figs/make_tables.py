@@ -53,6 +53,7 @@ FAMILY = ("<{h}.{s}.{b}> <{h}.{s}.ci>", "<{h}.{s}.pholm>", "<{h}.{s}.nsdc> / <{h
 THREATS = (
     ("mining", (("pairs", "<mine.{s}.cutins.sdc.pair> / <mine.{s}.cutins.hdv.pair>"),)),
     ("sensing", (("rates", "<det.{s}.0to30.rate> / <det.{s}.30to60.rate> / <det.{s}.60to100.rate>"),)),
+    ("lost", (("ends", "<more.{s}.lost.sdc> / <more.{s}.lost.hdv>"),)),
     ("room", (("leader", "<bal.{s}.sdc.haslead.mean> / <bal.{s}.hdv.haslead.mean>"),
               ("gap", "<bal.{s}.sdc.leadgap.mean> / <bal.{s}.hdv.leadgap.mean>"))),
     ("pressure", ()),
@@ -62,7 +63,7 @@ THREATS = (
     ("before", (("follower", "<resp.{s}.b4.before.neither.diff> <resp.{s}.b4.before.neither.ci>"),
                 ("cutter", "<resp.{s}.b2.before.neither.diff> <resp.{s}.b2.before.neither.ci>"))),
     ("identity", (("same", "<ident.{s}.sdc.same> / <ident.{s}.hdv.same>"),)),
-    ("completed", ()),
+    ("completed", (("ended", "<more.{s}.completion.sdc> / <more.{s}.completion.hdv>"),)),
     ("detector", ()),
 )
 
