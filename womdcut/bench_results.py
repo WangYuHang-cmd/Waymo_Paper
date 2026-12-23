@@ -1,10 +1,10 @@
-"""The results of the measurement bench from the tables of scripts/s63_tgsim_bench.py (prereg/EXTERNAL_PLAN.md, section 4).
+"""The results of the measurement bench, from the tables of scripts/s63_tgsim_bench.py (prereg/EXTERNAL_PLAN.md, 4).
 
 Odds ratios: the odds of an event ahead of the reference against ahead of human followers, or ahead of two kinds of
 human followers, with the functions of deviation D4 (womdcut/like_for_like.py, womdcut/record_loss.py),
 Mantel-Haenszel within scene x lag-gap band x cutter-speed band.
   designs   registered      all rows of H1, every cut-in counts once: H1 as registered
-            all_followers   near rows, all human followers (`with_sdc` there: TGSIM's roads have one direction of travel)
+            all_followers   near rows, all human followers (`with_sdc` there: a road of TGSIM has one direction)
             beside_sdc      near rows, the followers within 15 m of the reference along the road: the main comparison
             same_cutter     near rows, within the cutter instead of scene and bands
             behind, ahead   near rows without the reference: the human followers more than 15 m behind it, or ahead of
@@ -94,6 +94,8 @@ def parts(rows: Rows, scenes: pd.DataFrame, weight: np.ndarray, only: str | None
     segment)."""
     known = pd.Index(scenes["uid"])
     for x in rows():
+        if x.empty:                              # scenes without a row: no columns either
+            continue
         i = known.get_indexer(x["uid"])
         x = x.assign(scene=i, w=np.where(i >= 0, weight[i], 0.0))
         x = x[(x["w"] > 0) & ((x["setting"] == only) if only else True)]
@@ -284,13 +286,14 @@ def statements(o: dict, h1: dict) -> dict:
             "repair": {name: {"B": q["B"]["value"], "ci95": q["B"]["ci95"], "verdict": verdict(*q["B"]["ci95"])}
                        for name, q in found.items() if name != "/".join(REGISTERED)},
             "power": {name: {**{c: q["planted_kept"][c] for c in ("value", "ci95")},
-                             "inside": EQUAL[0] <= q["planted_kept"]["value"] <= EQUAL[1]} for name, q in found.items()}}
+                             "inside": EQUAL[0] <= q["planted_kept"]["value"] <= EQUAL[1]}
+                      for name, q in found.items()}}
     return out
 
 
 def analyse(rows: Rows, scenes: pd.DataFrame, weight: np.ndarray, h1: dict, n_draws: dict[str, int], draws: Draws
             ) -> tuple[dict, dict, dict]:
-    """(the odds ratios of the scenes with the weights `weight` and what belongs to them; their logs(); their records)."""
+    """(the odds ratios of the scenes with the weights `weight` and what goes with them; the logs(); the records)."""
     records, counts = collect(rows, scenes, weight)
     sums, events = scene_sums(rows, scenes, weight, records)
     o, used = logs(sums, draws), weight > 0
@@ -417,7 +420,8 @@ def read_out(rows: Rows, scenes: pd.DataFrame, answers: pd.DataFrame, hypotheses
         main["responses"] = responses(answers, first, weight, draws, share, hypotheses)
     main["coverage"], well = coverage(first)
     main["well_covered_windows"] = analyse(rows, first, weight * well, h1, n_draws, draws)[0]
-    main["random_windows"] = against_random(analyse(rows, first, first["random"].to_numpy(float), h1, n_draws, draws)[1], o)
+    alone = analyse(rows, first, first["random"].to_numpy(float), h1, n_draws, draws)[1]
+    main["random_windows"] = against_random(alone, o)
     out = {"main": main}
     if len(first) < len(scenes):
         by_site = {name: d.reset_index(drop=True) for name, d in (("all_sites", scenes), *scenes.groupby("site"))}
@@ -428,7 +432,8 @@ def read_out(rows: Rows, scenes: pd.DataFrame, answers: pd.DataFrame, hypotheses
 
 def headlines(result: dict) -> dict:
     """What a run prints: the statements, and every B with its interval."""
-    main = result["main"]
-    b = {s: {f"{d}/{k}": [q["B"].get(c) for c in ("value", "ci95")] for d, by in of.items() for k, q in by.items() if "B" in q}
-         for s, of in main["odds_ratios"].items()}
+    main, b = result["main"], {}
+    for setting, of in result["main"]["odds_ratios"].items():
+        b[setting] = {f"{design}/{outcome}": [q["B"].get(c) for c in ("value", "ci95")]
+                      for design, by in of.items() for outcome, q in by.items() if "B" in q}
     return {"windows": main["windows"], "statements": main["statements"], "B": b}

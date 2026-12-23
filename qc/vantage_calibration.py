@@ -9,9 +9,10 @@ womd_losses   how the records of vehicles that move (MOVING) in the SDC's direct
               attempts.WITH_SDC apart) are interrupted, by distance from the SDC (BANDS), from tally():
                 gap    missing steps inside a track, per second in which such a vehicle is on record, and their number
                 back   the track ends although the vehicle is expected within tgsim.RECORD_M of the SDC a second later
-                       (its velocity and the SDC's recorded path) and within BACK_S a new track begins where the vehicle
-                       should be (on its line, ACROSS_M to the side at most, and as far ahead as its speed takes it, plus
-                       or minus 2 m + 0.75 m/s^2 x t^2); per second on record, and the missing steps in between
+                       (its velocity and the SDC's recorded path) and within BACK_S a new track begins where the
+                       vehicle should be (on its line, ACROSS_M to the side at most, and as far ahead as its speed
+                       takes it, plus or minus 2 m + 0.75 m/s^2 x t^2); per second on record, and the missing steps in
+                       between
                 gone   such an end without such a beginning
                 late   a track begins although the vehicle was expected within the range a second earlier, and no track
                        ended that it continues; per second on record
@@ -25,9 +26,9 @@ constants     two constants of womdcut/vantage.py by their rules:
                 ID_GAP_S        the longest gap inside WOMD's tracks (all but a share of 1e-4 of the gaps)
                 ABSENT_MEAN_S   an absence that ends within ID_GAP_S is a gap inside a track, a longer one ends it. For
                                 absences with a constant rate of ending, mean M, the share of the longer ones is
-                                (1 - 0.1 s / M)^n, n the steps of ID_GAP_S. In WOMD this share is e / (e + g), e and g the
-                                ends and the gaps per second within 60 m; ends of other causes (a vehicle turns off) are
-                                in it, so M comes out too long rather than too short.
+                                (1 - 0.1 s / M)^n, n the steps of ID_GAP_S. In WOMD this share is e / (e + g), e and g
+                                the ends and the gaps per second within 60 m; ends of other causes (a vehicle turns
+                                off) are in it, so M comes out too long rather than too short.
 Writes results/external/dev/vantage_calibration.json (aggregates only), an input of the bench.
 """
 from __future__ import annotations
@@ -61,14 +62,15 @@ K = len(NAMES)
 # ---- losses ---------------------------------------------------------------------------------------
 
 def empty() -> dict[str, np.ndarray]:
-    return {"scenes": np.zeros(1), **{c: np.zeros(K) for c in ("seen", "far", "at_risk", "ends", "at_risk_back", "late")},
-            "gaps": np.zeros((K, MAX_GAP + 1)), "back": np.zeros((K, vantage.BREAK_STEPS))}
+    by_band = ("seen", "far", "at_risk", "ends", "at_risk_back", "late")
+    return {"scenes": np.zeros(1), **{c: np.zeros(K) for c in by_band}, "gaps": np.zeros((K, MAX_GAP + 1)),
+            "back": np.zeros((K, vantage.BREAK_STEPS))}
 
 
 def tally(s: ScenarioArrays) -> dict[str, np.ndarray]:
-    """Additive counts of one scene by distance band (module docstring): vehicle-steps on record (seen; far, their summed
-    distance), at risk of ending and, back in time, of beginning; gaps by missing steps (index 1 and up); ends, back by
-    missing steps (index 0 and up), late."""
+    """Additive counts of one scene by distance band (module docstring): vehicle-steps on record (seen; far, their
+    summed distance), at risk of ending and, back in time, of beginning; gaps by missing steps (index 1 and up); ends,
+    back by missing steps (index 0 and up), late."""
     out, ref = empty(), int(s.sdc_track_index)
     out["scenes"][0] = 1
     who = np.flatnonzero(s.is_vehicle & s.valid.any(axis=1) & (np.arange(s.n_tracks) != ref))
@@ -172,7 +174,7 @@ def mean_absence(t: dict[str, np.ndarray], id_gap_steps: int) -> float:
 # ---- boxes ----------------------------------------------------------------------------------------
 
 def boxes(s: ScenarioArrays) -> np.ndarray:
-    """[n, 2] median length and height (m) of every vehicle track but the SDC over its steps within HEIGHT_M of the SDC."""
+    """[n, 2] median length and height (m) of every vehicle track but the SDC, over its steps within HEIGHT_M of it."""
     ref = int(s.sdc_track_index)
     with np.errstate(invalid="ignore"):
         near = s.valid & (np.hypot(*np.moveaxis(s.xyz[..., :2] - s.xyz[ref, :, :2], -1, 0)) <= HEIGHT_M)
@@ -191,7 +193,7 @@ def heights(size: np.ndarray) -> dict:
 # ---- WOMD -----------------------------------------------------------------------------------------
 
 def womd(n_parts: int) -> tuple[dict[str, np.ndarray], np.ndarray]:
-    """(counts of tally(), boxes) of the development segments, from all store parts or n_parts of them drawn with SEED."""
+    """(counts of tally(), boxes) of the development segments, from all store parts or n_parts of them, drawn."""
     split = "training_20s"
     index = store.read_index(split)
     shard = np.array([split_uid(int(u))[1] for u in index.column("uid").to_numpy()])
@@ -206,7 +208,7 @@ def womd(n_parts: int) -> tuple[dict[str, np.ndarray], np.ndarray]:
                 continue
             add(out, tally(s))
             size.append(boxes(s))
-        print(f"part {n + 1}/{len(parts)}: {int(out['scenes'][0])} segments, {time.perf_counter() - t0:.0f} s", flush=True)
+        print(f"part {n + 1}/{len(parts)}, {time.perf_counter() - t0:.0f} s", flush=True)
     return out, np.concatenate(size)
 
 
@@ -232,13 +234,14 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     ingest.lower_priority()
     out_file = external.output_file(vantage.CALIBRATION.name)
-    records = json.loads((paths.RESULTS / "dev" / "cutin_checks.json").read_text())["post_hoc_h1_like_for_like"]["records"]
+    checks = json.loads((paths.RESULTS / "dev" / "cutin_checks.json").read_text())
     counts, size = womd(a.parts)
     longest = longest_gap(counts)
     rules = {"ID_GAP_S": round(longest * tgsim.STEP_S, 1), "ABSENT_MEAN_S": round(mean_absence(counts, longest), 3)}
-    result = {"note": external.describe(), "constants": {**{c: getattr(vantage, c) for c in rules}, "by_the_rules": rules},
+    result = {"note": external.describe(),
+              "constants": {**{c: getattr(vantage, c) for c in rules}, "by_the_rules": rules},
               "womd_losses": losses(counts), "heights": heights(size), "human_followers_in_womd": human_followers(),
-              "still_on_record_in_womd": records}
+              "still_on_record_in_womd": checks["post_hoc_h1_like_for_like"]["records"]}
     out_file.write_text(json.dumps(external.stamp(result), indent=1) + "\n")
     print(json.dumps(result))
     return 0
