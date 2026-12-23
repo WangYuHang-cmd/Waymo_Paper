@@ -52,10 +52,20 @@ Keys are dotted, <subject>.<sample>.<detail>, sample = conf (confirmation part),
                                m30, m60.mh|segments|strata (both estimators within 30 and 60 m on the same rows): or, ci, nsdc, nhdv
   more.S.full|other.H2 ...     H2, H3, H5 for followers on record throughout, and for the others: b, ci, nsdc, nhdv
   n.S, seg.S, overlap, stitch, ooi, data, box    counts
+  like.nu, step.nu, place.nu, kept.nu, weight.nu, near.nu    nuPlan (s62, the frozen external plan): as above, with the hand-driven
+                               ego in the place of the SDC (sdc) and human followers (hdv); .over the ratio to WOMD's
+                               confirmation part: or, ci
+  nu.N1, nu.N2                 the family of the external plan: p, pholm, decision, ci90 (N2: ratio, ci); nu.reading its reading
+  nu.H1 ... nu.H5              H1 to H5 as registered for WOMD, on nuPlan: or | b, ci, nsdc, nhdv; .over or .minus: beside WOMD's
+  nu.city.<city>               the main comparison within a city; nu.n.*, nu.rate.* size and rates
+  tg.<setting>.<design>        TGSIM (s63): ordinary cars in the place of the SDC, everyone else recorded as such a car would see
+                               them; setting = complete, range, womd, published; design = registered, beside, every, notlane,
+                               cutter, lane, with .plain without weights and .try attempts: or, ci; .B the factor by which the
+                               setting changes the odds ratio: or, ci; .kept the share of a planted effect that is kept
   b0, accgap                   headways behind the SDC and accepted gaps (development subset)
   itsc                         the conference comparison: pub, centre, dedup, y05, v, closest, family, normal, pass, map
-The post hoc blocks of s46 and s48 (deviations D3, D4, V1 and V2) are read when they exist; until then their keys are left out
-and listed. Any other missing path stops the program.
+The post hoc blocks of s46 and s48 (deviations D3, D4, V1 and V2) and the results of the external plan are read when they exist;
+until then their keys are left out and listed. Any other missing path stops the program.
 """
 from __future__ import annotations
 
@@ -96,6 +106,8 @@ FILES = {
             "post_checks": "dev/cutin_checks.json", "post_headway": "dev/headway_recovery.json",
             "alike": "dev/cutin_checks.json", "near": "dev/headway_recovery.json"},
 }
+NUPLAN = "external/nuplan_h1.json"       # s62, run once after the tag prereg-v1-external
+BENCH = "external/tgsim_bench.json"      # s63, the same
 HYPOTHESES = ("H1", "H2", "H3", "H4", "H5")
 MINING = ("all", "pair", "one", "neither")
 GROUPS = ("sdc", "hdv")
@@ -137,7 +149,7 @@ ATTEMPTS = {"attempts": "try", "attempts_reach_0.3_m": "reach", "completed": "do
 COMPLETE = {"complete": "full", "other": "other"}
 MEASURES = {"H2": ("follower_is_sdc", "H2_response"), "H3": ("follower_is_sdc", "H3_f_min_after"), "H5": ("cutter_is_sdc", "H5_response")}
 # keys that come from the post hoc blocks: extra strata, exposure and balance of H1's rows, event-time curves, D4
-POST_HOC = re.compile(rf"H1\.\w+\.({'|'.join(EXTRA_STRATA.values())}|rate|hours|rows)\.|bal\.|curve\.|(like|step|place|kept|weight|near|more)\.")
+POST_HOC = re.compile(rf"H1\.\w+\.({'|'.join(EXTRA_STRATA.values())}|rate|hours|rows)\.|bal\.|curve\.|(like|step|place|kept|weight|near|more|nu|tg)\.")
 Z95, Z90 = 1.96, 1.645      # as s50 and s51
 MIN_EVENTS = 15             # as the contrasts of s43, s44 and s48
 
@@ -780,11 +792,19 @@ def conference(n: Numbers) -> None:
 
 
 def like_for_like(n: Numbers, s: str) -> None:
-    """s46, deviations D4 and V2: the SDC against human followers recorded alike, the steps from H1 to it, the control of the SDC's
-    lane, the places along the road, how long records last, and the weights of the cut-ins."""
+    """s46, deviations D4 and V2: H1 between followers recorded alike."""
     x = n.block(s, "alike", "post_hoc_h1_like_for_like")
     if x is None:
         return
+    recorded_alike(n, s, x)
+    q = main_comparison(x)
+    n.derive(f"like.{s}.{ROADS[MAIN]}.beside.reading", reads(q["log_odds_ratio"].value, q["se"].value, n.entries["H1.bounds"]["value"]), str,
+             f"rule of deviation D4 applied to {q.source}")
+
+
+def recorded_alike(n: Numbers, s: str, x: Node) -> None:
+    """A block of womdcut/like_for_like.py: the SDC (nuPlan: the ego) against human followers recorded alike, the steps from H1 to it, the
+    control of its lane, the places along the road, how long records last, and the weights of the cut-ins."""
     for road, r in ROADS.items():
         for rows in ("registered", "near"):
             for name in ("all_followers", "with_sdc", "beside_sdc"):
@@ -803,7 +823,6 @@ def like_for_like(n: Numbers, s: str) -> None:
     b, se = q["log_odds_ratio"].value, q["se"].value
     n.derive(f"{key}.p", math.erfc(abs(b / se) / math.sqrt(2)), pval, f"two-sided p of log_odds_ratio / se of {q.source}")
     n.derive(f"{key}.ci90", [math.exp(b - Z90 * se), math.exp(b + Z90 * se)], interval(2), f"90% interval of {q.source}")
-    n.derive(f"{key}.reading", reads(b, se, n.entries["H1.bounds"]["value"]), str, f"rule of deviation D4 applied to {q.source}")
     c = x["lane_control"][MAIN]["completed"]["conditional_logit"]
     if c["log_odds_ratio"].value is not None:      # not planned: added once the control had come out above 1 in the confirmation part
         rest, sd = b - c["log_odds_ratio"].value, math.hypot(se, c["se"].value)
@@ -839,6 +858,75 @@ def both_samples(n: Numbers) -> None:
     how = "inverse-variance mean of the main comparisons of D4 on the confirmation part and the validation split"
     n.derive("like.both.out.beside.or", math.exp(mean), fix(2), how)
     n.derive("like.both.out.beside.ci", [math.exp(mean - Z95 * sd), math.exp(mean + Z95 * sd)], interval(2), f"95% interval of the {how}")
+
+
+def nuplan(n: Numbers) -> None:
+    """The nuPlan part of the external plan (scripts/s62_nuplan_h1.py): the ego, driven by hand, in the place of the SDC."""
+    if not (n.results / NUPLAN).exists():
+        n.pending.append(f"results/{NUPLAN} (s62, after the tag prereg-v1-external)")
+        return
+    x = n.file(NUPLAN)
+    same, tests = x["like_for_like"], x["family"]["tests"]
+    recorded_alike(n, "nu", same)
+    for name in ("N1", "N2"):
+        for k, fmt in (("p", pval), ("p_holm", pval), ("decision", str), ("ci90", interval(2))):
+            n.put(f"nu.{name}.{k.replace('_', '')}", tests[name][k], fmt)
+    over(n, "nu.N2", tests["N2"])
+    n.put("nu.reading", tests["reading"]["text"], str)
+    for road, r in ROADS.items():
+        for name, d in (*DESIGNS.items(), ("lane", "lane")):
+            q = (same["lane_control"][road] if d == "lane" else same["designs"][road][name])["completed"]["conditional_logit"]
+            if q["over_womd"].value is not None:
+                over(n, f"like.nu.{r}.{d}.over", q["over_womd"])
+    if x["beyond_the_lane"].value is not None:
+        over(n, "like.nu.out.beside.overlane.over", x["beyond_the_lane"]["over_womd"])
+    events_or_none(n, "nu.H1", x["registered"])
+    over(n, "nu.H1.over", x["registered"]["over_womd"])
+    for h in HYPOTHESES[1:]:
+        difference(n, f"nu.{h}", x["responses"][h])
+        for limit, k in LIMITS.items():
+            difference(n, f"near.nu.{k}.{h}", x["responses_near_the_ego"][limit][h])
+        q = x["responses"][h]["minus_womd"]
+        n.put(f"nu.{h}.minus.b", q["estimate"], fix(3))
+        n.put(f"nu.{h}.minus.ci", q["ci95"], interval(3))
+    for city in x["by_city"].value or ():
+        if x["by_city"][city].value is not None:
+            events_or_none(n, f"nu.city.{city.replace('_', '')}", x["by_city"][city])
+    for name, fmt in (("segments", count), ("logs", count), ("drives", count), ("hours", fix(1))) if "data" in x else ():
+        n.put(f"nu.n.{name}", x["data"][name], fmt)
+    for g in GROUPS:
+        for name, k, fmt in (("rows", "rows", count), ("opportunity_hours", "hours", fix(1)), ("cut_ins", "onsets", count), ("per_1000_s", "rate", fix(2))):
+            n.put(f"nu.{k}.{g}", x["rows"][g][name], fmt)
+        n.put(f"nu.completion.{g}", x["attempts"]["share_completed_of_resolved"][g], percent())
+
+
+def tgsim(n: Numbers) -> None:
+    """The TGSIM part of the external plan (scripts/s63_tgsim_bench.py): how large an excess the view from one car creates."""
+    if not (n.results / BENCH).exists():
+        n.pending.append(f"results/{BENCH} (s63, after the tag prereg-v1-external)")
+        return
+    main = n.file(BENCH)["main"]
+    names = {**DESIGNS, "registered": "registered", "lane_control": "lane"}
+    outcomes = {"completed": "", "completed_unweighted": ".plain", "attempts": ".try", "attempts_unweighted": ".try.plain"}
+    for setting, designs in main["odds_ratios"].value.items():
+        for design, x in designs.items():
+            for outcome in x if design in names else ():
+                q = main["odds_ratios"][setting][design][outcome]
+                key = f"tg.{setting}.{names[design]}{'' if design == 'registered' else outcomes[outcome]}"
+                odds(n, key, q["odds_ratio"], "ci95", "value")
+                if "B" in q:
+                    odds(n, f"{key}.B", q["B"], "ci95", "value")
+                if "planted_kept" in q:
+                    n.put(f"{key}.kept", q["planted_kept"]["value"], percent())
+                    n.put(f"{key}.kept.ci", q["planted_kept"]["ci95"], lambda v: f"{dec(v[0], 0, 100)} to {dec(v[1], 0, 100)}" + r"\%")
+    for name in ("windows", "cars"):
+        n.put(f"tg.n.{name}", main[name], count)
+
+
+def over(n: Numbers, key: str, r: Node) -> None:
+    """A ratio of two odds ratios with its interval; rounded once, from its logarithm."""
+    n.derive(f"{key}.or", math.exp(r["log_ratio"].value), fix(2), f"exp of {r['log_ratio'].source}")
+    n.put(f"{key}.ci", r["ci95"], interval(2))
 
 
 def reads(log: float, se: float, bounds: list[float]) -> str:
@@ -952,6 +1040,8 @@ def build(results: Path = RESULTS) -> Numbers:
                 if str(e) not in n.pending:
                     n.pending.append(str(e))
     both_samples(n)
+    nuplan(n)
+    tgsim(n)
     criterion(n)
     sizes(n)
     structure(n)
