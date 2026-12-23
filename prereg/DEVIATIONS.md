@@ -110,17 +110,20 @@ unchanged.
 
 **Why.** H1 compares the cut-ins in front of the SDC with those in front of every human follower whose cutter is
 within 60 m of the SDC. While preparing the external datasets we found three things that its strata do not hold.
-(Numbers of this section: development subset.)
+(Numbers of this section: development subset. Those that `results/dev/` holds neither now nor in its history are side
+calculations made while the design was checked.)
 1. Records end early. A cut-in counts when its cutter stays on record until 1 s after the crossing, some 3.5 s after
    the row. After 4 s, 89% of the cutters in front of the SDC are still on record, 80% of those in front of a human
    beside it, and 48% of those in front of a human who drives in another direction (97, 94 and 85% where the cutter is
    expected to stay within 60 m of the SDC). Once a cutter has touched the line it is lost more often in front of a
-   human than in front of the SDC (2 s later 91% and 99% on record), probably because the follower hides it. This
-   raises H1's odds ratio: were the true one 1, the loss of records alone would give 1.26 (outside junctions 1.29).
+   human than in front of the SDC (2 s later 90% and 99% on record), probably because the follower hides it. This
+   raises H1's odds ratio: were the true one 1, the loss of records alone would give 1.25 (outside junctions 1.32;
+   `scripts/s52_estimator_simulation.py`).
 2. Place. The human followers are elsewhere. In front of humans who drive with the SDC, 15 m or more behind it, lane
-   changes are recorded at 0.57 to 0.71 of the rate in front of humans beside it (outside junctions 0.54 to 0.93);
-   ahead of the SDC they are not recorded less often. This may raise H1's odds ratio; how much is not known (the step
-   to the followers beside the SDC is a factor of 0.93 [0.65, 1.33]).
+   changes are recorded at 0.66 to 0.80 of the rate in front of humans beside it (outside junctions 0.61 to 0.94; at
+   15 to 30 m the interval leaves out 1, 0.66 [0.46, 0.95]); ahead of the SDC no such deficit is clear (1.20 and 0.81
+   at 15 to 30 and 30 to 45 m, both intervals hold 1). This may raise H1's odds ratio; how much is not known (in the
+   first version of the comparison the step to the followers beside the SDC was a factor of 0.93 [0.65, 1.33]).
 3. Junctions. In a junction the lanes are turning paths drawn on the map. In about 85% of the cut-ins counted there
    (41 of 48 in front of the SDC, 67 of 80 in front of humans beside it) the follower was already behind the cutter:
    their lane parts into two paths, and the car ahead takes the other one. Nothing is cut in.
@@ -129,7 +132,9 @@ within 60 m of the SDC. While preparing the external datasets we found three thi
 `scripts/s25_attempts.py`; new blocks in `scripts/s46_dev_cutin_checks.py` and `s48_dev_headway_recovery.py`; one more
 column read by `s43_dev_interactions.py`). `s25` writes two tables beside the opportunity rows: lane-change attempts
 (every move up to or over the line to a neighbour lane, completed or not) and vehicle records (when a vehicle is on
-record, its direction, place and expected distance relative to the SDC). `s46` then writes, on the rows of H1:
+record, its direction, place and expected distance relative to the SDC). The data manifests, frozen before, do not hold
+them: `scripts/s53_attempt_tables.py` pins every part by its hash in `prereg/attempt_tables.json`, and on a frozen sample
+`s46` refuses any other. `s46` writes, on the rows of H1:
 - `post_hoc_h1_like_for_like`: the comparison below and its companions;
 - `post_hoc_h1_attempts` (attempts instead of completed lane changes, how they end), `post_hoc_h1_records` (how often
   the record ends within 5 s), `post_hoc_h1_junction`, `post_hoc_h1_lane_strata` (the same target lane, the side,
@@ -138,7 +143,7 @@ record, its direction, place and expected distance relative to the SDC). `s46` t
 On the confirmation part and the validation split `s46` leaves out the blocks written before D4, whose results are on
 file. `s48` adds `post_hoc_complete_records` (H2, H3 and H5 for the events whose follower is on record throughout, and
 for the others) and `post_hoc_near_sdc` (H2 to H5 against those pairs of human-driven vehicles whose follower is
-within 15, 30 or 45 m of the SDC).
+within 15, 30 or 45 m of the SDC); it gives counts only where either group has fewer than 15 events.
 
 **Main comparison** (`designs.outside_junctions.beside_sdc.completed.conditional_logit`). H1's question, between
 followers recorded alike. One estimate:
@@ -149,16 +154,18 @@ followers recorded alike. One estimate:
   heading;
 - outcome: that of H1. A recorded cut-in counts 1/P, P being the probability that such a cutter stays on record as
   long as the cut-in needed (`womdcut/record_loss.py`): Kaplan-Meier curves by kind of follower and expected distance
-  up to the line, by kind of follower from the line on, from the rows of the same kind of road;
+  up to the line, by kind of follower from the line on, both from the rows with the same kind of road and the same
+  limit of 60 m. The needed time is that of the cutter's next lane change, on whichever side it is recorded;
 - estimator: conditional logistic regression within the instant (segment x time step) with H1's bands of lag gap and
   cutter speed as covariates; standard error clustered by segment.
 The estimator is not H1's because Mantel-Haenszel pools the rows of a whole segment, and a cut-in changes the rows
 that follow it: its cutter leaves the rows for some seconds and often comes back with another kind of follower. In
-simulations on the development rows with a known odds ratio, Mantel-Haenszel is 8 to 14% too high for followers beside
-the SDC (outside junctions 11 to 18%), whatever the size of the sample; were the true odds ratio 1, it would read
-"more frequent" in one study of five. Within an instant the past is the same for all rows, as in a partial likelihood;
-there the same simulations give an error of 0 to 2%. H1 itself, with all human followers, is off by 1 to 3% for this
-reason.
+simulations on the development rows with a known odds ratio (`scripts/s52_estimator_simulation.py`), Mantel-Haenszel is
+6 to 8% too high for followers beside the SDC (outside junctions 5 to 10%), and 11 to 16% if the rows of the cutters
+farther ahead change as well, whatever the size of the sample; were the true odds ratio 1, it would read "more
+frequent" in 9 to 27% of the studies of the confirmation part's size. Within an instant the past is the same for all
+rows, as in a partial likelihood; there the same simulations give an error of 0 to 4%, towards the smaller ratio. H1
+itself, with all human followers, comes out 0 to 3% too high for this reason, and 4 to 7% in the second case.
 
 **Reading, fixed now**, by the decision rule of the plan:
 (a) p < 0.05 (the 95% interval leaves out 1): cut-ins are more frequent (less frequent) in front of the SDC than in
@@ -181,12 +188,14 @@ H1's. In all other cases it says that H1 describes the cut-ins on record in fron
 - the same cutter at the same instant, with the SDC behind it on one side and a human follower on the other;
 - without the cutters that leave the SDC's own lane for the lane next to it, behind most of which the SDC drives;
 - for each of these: cut-ins without weights, with the weights squared (records lost twice as often), attempts, and
-  attempts that come 0.3 m or more over the line;
+  attempts that come 0.3 m or more over the line. An attempt belongs to the nearest follower among all stored rows of
+  its cutter, chosen before the rows of H1 are;
 - `lane_control`: human followers 15 to 40 m ahead of the SDC, those in its lane against those in other lanes. Do
   drivers cut in more often in the lane the SDC drives in, whoever is there? If this control lies above 1, the paper
   says that part of the main estimate may belong to the lane;
-- `by_place`, `steps` (from H1 to the followers beside the SDC, by Mantel-Haenszel without weights), and how long
-  records last.
+- `by_place`: the SDC and the human followers at other places against those beside the SDC, by the same estimator with
+  the junction as one more covariate, over all segments, also those without a cutter in front of the SDC;
+- `steps` (from H1 to the followers beside the SDC, by Mantel-Haenszel without weights), and how long records last.
 
 **What the estimate speaks of.** It rests on the instants at which the SDC and a human car beside it both had a
 possible cutter. It says nothing of the SDC without a car beside it. It includes the effect of how the SDC is driven,
@@ -213,10 +222,10 @@ estimate, which they move in different directions:
 - the estimator.
 For the followers of the first version the new estimator gives 1.21 [0.77, 1.89] on all rows and 1.25 [0.69, 2.26]
 outside junctions. The value of the main comparison as it now stands was not known when the design was committed
-(f6967a6); it is at the end of this section. Other designs looked at on the development subset and not used as the main one: near
-rows and weights with all followers (1.04) or those that drive with the SDC (1.09); only cutters ahead of the SDC
-(0.92, 0.97); the same cutter (Mantel-Haenszel over all its rows, too high for the same reason: 1.33 [0.99, 1.79],
-outside junctions 1.66 [1.15, 2.40]); the conditional logit within the segment, too high as well (1.16 [0.81, 1.65];
+(f6967a6); it is at the end of this section. Other designs looked at on the development subset and not used as the main
+one: near rows and weights with all followers (1.04) or those that drive with the SDC (1.09); only cutters ahead of the
+SDC (0.92, 0.97); the same cutter (Mantel-Haenszel over all its rows, too high for the same reason: 1.33 [0.99, 1.79],
+outside junctions 1.66 [1.15, 2.40]); the conditional logit within the segment, too high as well (1.15 [0.81, 1.65];
 outside junctions 1.77 [1.11, 2.84]); with vehicles of a mined pair included (1.23 [1.02, 1.49]). Bands of the room
 ahead, the closing speed, the lane's place across the road and its end as covariates change little on all rows;
 outside junctions the logit within the segment falls from 1.74 to about 1.55. H2 and H3 against human pairs within 15
@@ -227,11 +236,19 @@ front of a human beside it at the instants with both; p = 0.42), which is case (
 Mantel-Haenszel 1.01 [0.57, 1.80]; more covariates 1.30 [0.67, 2.49]; no weights 1.40 [0.77, 2.56], weights squared
 1.17 [0.64, 2.14]; attempts 1.40 [0.91, 2.16]; the same cutter 1.31 [0.55, 3.09]; without cutters from the SDC's lane
 1.31 [0.63, 2.71]; all human followers 1.45 [1.08, 1.95]; the control, the SDC's lane without the SDC, 0.80 [0.31,
-2.03]. With junctions: 1.15 [0.73, 1.82]. Nothing was changed after these numbers were seen.
+2.03]. With junctions: 1.15 [0.73, 1.82]. After these numbers were seen, neither the main comparison nor its reading
+was changed. A second recomputation by independent code then reproduced the main estimate and led to these repairs,
+which leave it as it was to the last digit: the optimiser of the conditional logit lost its way in small tables (one
+companion had no estimate, the control on all rows with the weights squared and more covariates); `by_place` had left
+out the segments without a cutter in front of the SDC; the bootstrap of Mantel-Haenszel had left out the segments whose
+weighted sums are below zero (two companions move in the fourth digit); and this text did not state four definitions of
+the code (the limit of 60 m for the curves from the line on, the side of the lane change, the follower an attempt
+belongs to, the junction as a covariate of `by_place`).
 
 **Results affected.** None of the earlier results. Confirmation part: run once from the branch `confirm-d4` (that of
 D3 with these changes) with `WOMD_ALLOW_DEVIATION=D4`, writing `results/confirm/cutin_checks.D4.json` and
-`headway_recovery.D4.json`. In the first, `steps.registered.all_rows.all_followers` must equal the registered H1.
+`headway_recovery.D4.json`. In the first, the log odds ratio and the cut-ins of `steps.registered.all_rows.all_followers`
+must equal those of the registered H1 (0.5110416199437591, 841 and 2,231); the interval differs by the bootstrap's draws.
 
 ## V2
 

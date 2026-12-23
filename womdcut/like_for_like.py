@@ -8,7 +8,7 @@ same place along the road. Its cutters start partly in the SDC's lane and partly
 long; the weights allow for this.
 
 All comparisons use the near rows and, but for `completed_unweighted`, the weights of womdcut.record_loss, whose curves come from
-the rows of the same kind of road.
+the rows of the same kind of road (those from the line on from its near rows).
     ROADS     outside_junctions: the main rows, as for H2 to H5: lanes run side by side and a lane change crosses a lane line.
               all_rows: as H1. In a junction the lanes are turning paths drawn on the map, and in most cut-ins counted there
               the follower was already behind the cutter: their lane parts, and the car ahead takes the other branch.
@@ -29,10 +29,11 @@ ESTIMATORS of each:
               with another follower. Within an instant the past is the same for all rows, as in a partial likelihood.
     conditional_logit_adjusted   the same with the covariates of the registered hazard model added (COVARIATES).
     mantel_haenszel     H1's own, within segment x lag-gap band x cutter-speed band (same_cutter: cutter x time) with a
-              bootstrap over segments. It pools the rows of a whole segment and comes out too high here, by 8 to 18% in
-              simulations on the development rows.
+              bootstrap over segments. It pools the rows of a whole segment and comes out too high here, by 5 to 16% in
+              simulations on the development rows (scripts/s52_estimator_simulation.py).
     by_place  conditional logit within the instant over the followers that drive with the SDC: the odds of a recorded cut-in and
-              of an attempt for the SDC and for human followers at other PLACES, against those beside the SDC.
+              of an attempt for the SDC and for human followers at other PLACES, against those beside the SDC. Every segment
+              counts, also those without a cutter in front of the SDC; `junction` is a further covariate.
     steps     H1 itself, by Mantel-Haenszel, over the followers of three of the designs: all rows (registered) and near rows, no weights.
 
     acc = {}
@@ -151,7 +152,7 @@ def ratio(log: float, se: float) -> dict:
 def bootstrap(p: dict, units: int, n_boot: int, seed: int) -> dict:
     """The odds ratio of mantel_haenszel()'s sums with its bootstrap standard error (of the log), normal and percentile 95%
     intervals. `units`: how many units (segments) the sample has; those that add nothing to the sums are drawn as well."""
-    use = (p["num"] > 0) | (p["den"] > 0)
+    use = (p["num"] != 0) | (p["den"] != 0)                               # below 0 where weighted events exceed the rows of a stratum
     num, den, k = p["num"][use], p["den"][use], int(use.sum())
     if not (num.sum() > 0 and den.sum() > 0):
         return {"log_odds_ratio": None, "events_in_those_strata": p["events"]}
@@ -207,15 +208,18 @@ def compare(x: pd.DataFrame, event: np.ndarray, weight: np.ndarray, units: int, 
     return dict(zip(ESTIMATORS, (logit, adjusted, bootstrap(sums, units, n_boot, seed)), strict=True))
 
 
-def by_place(x: pd.DataFrame, event: np.ndarray, weight: np.ndarray) -> dict:
-    """The odds of `event` for the SDC, for the human followers in its lane within rl.BESIDE m of it and for those at each of PLACES,
-    against those beside the SDC, within the instant."""
-    keep = ((x["group"] <= 2) & np.isfinite(x["lon"])).to_numpy()
-    x, event, weight = x[keep], event[keep], weight[keep]
+def places(x: pd.DataFrame) -> np.ndarray:
+    """int: where the follower of each row is, of those that drive with the SDC: 0 the SDC, 1 beside it, 2 in its lane within
+    rl.BESIDE m of it, 3 and more one of PLACES."""
     group, lon = x["group"].to_numpy(), x["lon"].to_numpy()
     low = [v[0] for v in PLACES.values()]
-    place = np.select([group == 0, group == 1, np.abs(lon) <= rl.BESIDE], [0, 1, 2], 2 + np.searchsorted(low, lon, side="right"))
-    names = ["sdc", "human_beside_sdc", "in_the_sdcs_lane_within_15_m", *PLACES]
+    return np.select([group == 0, group == 1, np.abs(lon) <= rl.BESIDE], [0, 1, 2], 2 + np.searchsorted(low, lon, side="right"))
+
+
+def by_place(x: pd.DataFrame, event: np.ndarray, weight: np.ndarray) -> dict:
+    """The odds of `event` for the SDC, for the human followers in its lane within rl.BESIDE m of it and for those at each of PLACES,
+    against those beside the SDC, within the instant. x: rows of several_places()."""
+    place, names = places(x), ["sdc", "human_beside_sdc", "in_the_sdcs_lane_within_15_m", *PLACES]
     kind = (place * 2 + (x["junction"].to_numpy() != 0)) * BANDS + x["band"].to_numpy(np.int64)
     t = table(instants(x), kind, place, event, weight, x["unit"].to_numpy())
     p, junction = t["kind"] // (2 * BANDS), t["kind"] // BANDS % 2
@@ -231,6 +235,13 @@ def both_kinds(d: pd.DataFrame) -> pd.DataFrame:
     """The near rows of the segments that hold such rows of both kinds of follower and a cut-in or an attempt."""
     d = d[d["near"].to_numpy() == 1]
     return d[useful(d["segment"].to_numpy(), d["sdc"].to_numpy(), ((d["y"] == 1) | np.isfinite(d["touch"])).to_numpy())]
+
+
+def several_places(d: pd.DataFrame) -> pd.DataFrame:
+    """The near rows of the followers that drive with the SDC, at the instants with a cut-in or an attempt and followers at two
+    places() or more."""
+    d = d[((d["near"] == 1) & (d["group"] <= 2)).to_numpy()]
+    return d[useful(instants(d), places(d), ((d["y"] == 1) | np.isfinite(d["touch"])).to_numpy())]
 
 
 def collect(acc: dict, x: pd.DataFrame) -> None:
@@ -261,6 +272,7 @@ def collect(acc: dict, x: pd.DataFrame) -> None:
                 acc.setdefault("steps", {}).setdefault((rows, road, name), []).append(mantel_haenszel(t, t["kind"] >= BANDS, t["kind"] % BANDS))
     acc.setdefault("rows", []).append(both_kinds(d))
     acc.setdefault("lane_rows", []).append(both_kinds(control))
+    acc.setdefault("place_rows", []).append(several_places(d))
 
 
 def by_unit(p: dict, unit: np.ndarray) -> dict:
@@ -297,8 +309,8 @@ def result(acc: dict, n_boot: int = 2000, seed: int = 20261213, cluster: pd.Seri
         if name.isna().any():
             raise ValueError("a segment of the rows has no cluster")
         unit, units = pd.factorize(name.to_numpy())[0], int(cluster.nunique())
-    every, control = (pd.concat(acc[k], ignore_index=True) for k in ("rows", "lane_rows"))
-    every, control = (d.assign(unit=unit[d["segment"].to_numpy()]) for d in (every, control))
+    every, control, placed = (pd.concat(acc[k], ignore_index=True) for k in ("rows", "lane_rows", "place_rows"))
+    every, control, placed = (d.assign(unit=unit[d["segment"].to_numpy()]) for d in (every, control, placed))
     out: dict = {"segments": len(uids), **({} if cluster is None else {"clusters": units}), "draws": n_boot,
                  "records": {}, "after_touching_the_line_expected": {}, "weight": {}, "steps": {}, "designs": {}, "lane_control": {}, "by_place": {}}
     done = (every["y"] == 1).to_numpy()
@@ -320,6 +332,8 @@ def result(acc: dict, n_boot: int = 2000, seed: int = 20261213, cluster: pd.Seri
         for name in DESIGNS:
             i, of = followers(x, name), "cutter" if name == "same_cutter" else "segment"
             out["designs"][road][name] = {k: compare(x[i & risk], event[i & risk], w[i & risk], units, n_boot, seed, of) for k, (event, w, risk) in what.items()}
+        x = placed[on_road(placed, road)]
+        what = outcomes(x, *rl.weights(x, cells, after))
         out["by_place"][road] = {k: by_place(x[risk], event[risk], w[risk]) for k, (event, w, risk) in what.items() if k in ("completed", "attempts")}
         x = control[on_road(control, road)]
         what = outcomes(x, *rl.weights(x, *rl.curves(acc["lane_records"][road])))

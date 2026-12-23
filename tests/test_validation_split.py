@@ -64,7 +64,8 @@ def _events(uids: list[int]) -> pd.DataFrame:
         "lag_is_sdc": False, "lag_track": 1, "lag_id": 5, "lag_id_on": 5, "t_on": 2.0, "t_x": 4.0,
         "t_on_censored": False, "lag_gap_path_on": 12.0, "lag_gap_path_x": 10.0, "lag_v_rear_on": 9.0,
         "lag_v_rear_x": 8.5, "lag_closing_on": 0.5, "peak_v_lat": 0.6, "side": "left", "lane_type_to": 2,
-        "cutter_in_ooi": False, "lag_in_ooi": False, "cutter_v_on": 9.5, "object_id": np.arange(n, dtype=np.int64) + 100})
+        "cutter_in_ooi": False, "lag_in_ooi": False, "cutter_v_on": 9.5, "object_id": np.arange(n, dtype=np.int64) + 100,
+        "sdc_dist_lag_x": 20.0})
 
 
 def _opportunity(uids: list[int], dev: list[bool]) -> pd.DataFrame:
