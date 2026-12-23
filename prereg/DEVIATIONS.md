@@ -378,9 +378,9 @@ standard error of the main comparison is 0.307 over segments and over drives ali
 there, so that this check says nothing on this subset; one segment left out at a time gives 0.323; the jackknife 0.309, but it depends on the
 division (30 others gave 0.27 to 0.43 with the weights kept). On the independent segments alone the estimate is 1.12 [0.55, 2.27]. With the lanes to the
 kerb the main comparison is 1.29 [0.71, 2.34] in place of 1.28 [0.70, 2.34], and with the followers at all places 1.30 [0.85, 1.98] in place of 1.32
-[0.88, 1.99]: the SDC and the vehicles beside it are spread much alike over the lanes. Because the recorded time steps vary by fractions of a millisecond, a
-lane change that begins exactly at a step can be credited at two instants (1 of 856 cut-ins outside junctions; the main comparison does not change
-without it).
+[0.88, 1.99]: the lanes of the SDC and of the vehicles beside it differ, but the effects nearly cancel. Because the recorded time steps vary by
+fractions of a millisecond, a lane change that begins exactly at a step can be credited at two instants (1 of 856 cut-ins outside junctions; the main
+comparison does not change without it).
 
 **Results affected.** None on file. Confirmation part: one run of `scripts/s46_dev_cutin_checks.py` from the branch `confirm-d5` (that of D4 with the
 files named above and this text) with `WOMD_SAMPLE=confirm WOMD_ALLOW_DEVIATION=D5`, writing `results/confirm/lane_match.D5.json`. The guard reads a frozen
