@@ -43,7 +43,9 @@ Updated: 2026-12-21
 
 - 2026-12-21: deviations D3 (confirmation part) and V1 (validation split), post hoc and descriptive: H1 persists within strata of the cutter's distance, the room ahead and the cutter's own headway (all three: 1.60 [1.27, 2.00] and 1.94 [1.12, 3.37]); event-time curves show the SDC's lower acceleration after a cut-in but not H5 (`docs/CONFIRMATION.md`, `docs/VALIDATION.md`). `figs/` generates every number, table and data figure of the manuscript.
 
-- 2026-12-23: deviations D4 (confirmation part) and V2 (validation split), post hoc: H1 between followers recorded alike (`docs/LIKE_FOR_LIKE.md`). While the external datasets were prepared, three things turned up that H1's strata do not hold: records that end early, the places of the human followers, junctions. Against the human cars beside the SDC the odds ratio is 1.33 [1.04, 1.69] (validation split 1.04 [0.63, 1.72]) instead of 1.67. The control without the SDC, its lane against other lanes, is 1.74 [1.27, 2.39]: the data do not tell the vehicle from its lane.
+- 2026-12-23: deviations D4 (confirmation part) and V2 (validation split), post hoc: H1 between followers recorded alike (`docs/LIKE_FOR_LIKE.md`). While the external datasets were prepared, three things turned up that H1's strata do not hold: records that end early, the places of the human followers, junctions. Against the human cars beside the SDC the odds ratio is 1.33 [1.04, 1.69] (validation split 1.04 [0.63, 1.72]) instead of 1.67. The control without the SDC, its lane against other lanes, is 1.74 [1.27, 2.39]: the data do not tell the vehicle from its lane. H2 to H5 keep their signs against only the human pairs near the SDC; the interval of H5 then holds zero.
+
+- 2026-12-23: a blinded packet for the manual review of the lane-change detector on the development subset (`docs/MANUAL_REVIEW.md`); no labels yet.
 
 ## Next steps
 
