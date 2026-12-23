@@ -1,4 +1,4 @@
-"""Tables I-IV of the manuscript and S1-S3 of its supplement as LaTeX. Every number is a macro \\nv{key} of paper/numbers.tex.
+"""Tables I-IV of the manuscript and S1-S5 of its supplement as LaTeX. Every number is a macro \\nv{key} of paper/numbers.tex.
 
     python figs/make_tables.py            # write paper/tables/*.tex
     python figs/make_tables.py --check    # write nothing; exit 1 if a table is stale or uses an unknown key
@@ -100,6 +100,14 @@ ALIKE = (
     *((name, f"like.{{s}}.{{r}}.{name}") for name in ("cutter", "along", "every", "lane")),
 )
 ALIKE_CELLS = ("<{k}.or> <{k}.ci>", "<{k}.nsdc> / <{k}.nhdv>", "<{k}.mh.or> <{k}.mh.ci>")      # within the instant, H1's estimator
+
+# Table S4: the other checks of deviations D4 and V2 on H1 as registered, H1's estimator unless the row names another
+MORE = ("registered", RULE, "lane", "side", "bands", "lanebands", "carsize", RULE, "outside", "inside", RULE, "try", "reach", "done", "trydist", "reachdist",
+        "completion", RULE, "lostcounted", RULE, "m60.mh", "m60.segments", "m60.strata", "m30.mh", "m30.segments", "m30.strata")
+MORE_CELLS = ("<{k}.or> <{k}.ci>", "<{k}.nsdc> / <{k}.nhdv>")
+
+# Table S5: H2, H3 and H5 for the events whose follower is on record throughout, and for the others
+COMPLETE = ("full", "other")
 
 # Table S3: H2 to H5 against the pairs of human-driven vehicles whose follower is near the SDC, one row per limit
 NEAR = ("all", "within45", "within30", "within15")
@@ -212,8 +220,34 @@ def table_near(text: dict) -> str:
     return table(text, "@{}lcccc@{}", [row(["", *text["columns"]])], body)
 
 
+def more_cells(name: str, s: str) -> list[str]:
+    """The cells of one sample in Table S4. The odds ratio of completing an attempt counts no cut-ins; the shares stand there."""
+    k = f"H1.{s}" if name == "registered" else f"more.{s}.{name}"
+    count = "<{k}.sdc> / <{k}.hdv>" if name == "completion" else MORE_CELLS[1]
+    return [c.replace("{k}", k) for c in (MORE_CELLS[0], count)]
+
+
+def table_more(text: dict) -> str:
+    head = [row(["", *(rf"\multicolumn{{2}}{{c}}{{{c}}}" for c in text["samples"])]), r"\cmidrule(lr){2-3}\cmidrule(l){4-5}", row(["", *(text["columns"] * 2)])]
+    body = [r"\addlinespace[2pt]" if x is RULE else row([text["rows"][x.replace(".", "_")], *(nv(c) for s in ("conf", "val") for c in more_cells(x, s))])
+            for x in MORE]
+    return table(text, "@{}lclcl@{}", head, body)
+
+
+def table_complete(text: dict) -> str:
+    hypotheses = tuple(pn.MEASURES)
+    body = []
+    for s, title in zip(("conf", "val"), text["samples"], strict=True):
+        body += ([r"\midrule"] if body else []) + [rf"\multicolumn{{4}}{{@{{}}l}}{{\emph{{{title}}}}} \\"]
+        for k in COMPLETE:
+            body.append(row([text["rows"][k], *(nv(f"<more.{s}.{k}.{h}.b> <more.{s}.{k}.{h}.ci>") for h in hypotheses)]))
+            body.append(row([text["pairs"], *(nv(f"<more.{s}.{k}.{h}.nsdc> / <more.{s}.{k}.{h}.nhdv>") for h in hypotheses)]))
+    return table(text, "@{}lccc@{}", [row(["", *text["columns"]])], body)
+
+
 BUILD = {"table1_behaviours": table_behaviours, "table2_samples": table_samples, "table3_family": table_family,
-         "table4_threats": table_threats, "tableA1_conference": table_conference, "tableS2_alike": table_alike, "tableS3_near": table_near}
+         "table4_threats": table_threats, "tableA1_conference": table_conference, "tableS2_alike": table_alike, "tableS3_near": table_near,
+         "tableS4_more": table_more, "tableS5_complete": table_complete}
 
 
 def build(path: Path = TEXT) -> dict[str, str]:
@@ -235,6 +269,8 @@ def keys_in_code() -> set[str]:
             cells += [(f"<itsc.{{r}}.{r[1]}>", {"r": k}) for k in READINGS if r[1]]
     cells += [(c, {}) for x in ALIKE if x is not RULE for s in ("conf", "val") for r in pn.ROADS.values() for c in alike_cells(x[1], s, r)]
     cells += [(f"<near.{s}.{k}.{h}.{e}>", {}) for s in ("conf", "val") for k in NEAR for h in pn.HYPOTHESES[1:] for e in ("b", "ci", "nsdc", "nhdv")]
+    cells += [(c, {}) for x in MORE if x is not RULE for s in ("conf", "val") for c in more_cells(x, s)]
+    cells += [(f"<more.{s}.{k}.{h}.{e}>", {}) for s in ("conf", "val") for k in COMPLETE for h in pn.MEASURES for e in ("b", "ci", "nsdc", "nhdv")]
     return {k for c, names in cells for k in KEY.findall(nv(c, **names) if "<" in c else c)}
 
 
