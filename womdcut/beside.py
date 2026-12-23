@@ -1,0 +1,186 @@
+"""The main comparison of deviation D4 with the lane of each follower held constant: how many lanes lie between it and the kerb.
+
+As in womdcut.like_for_like the reference vehicle (WOMD's SDC, nuPlan's ego) is set against the human followers beside it, outside junctions,
+within the instant. These are at the same place along the road, but not in the same lane, and drivers enter some lanes more often than others,
+whoever drives there. If the reference vehicle keeps to such lanes the comparison lies above 1 for that reason alone. That is so on nuPlan, whose
+ego keeps to the lanes near the kerb; on WOMD's development subset the SDC and the vehicles beside it are spread alike over the lanes.
+
+ROWS        the near rows outside junctions of the reference vehicle and of the human followers that drive with it, at the instants with a cut-in or an
+            attempt in front of one of them. A row whose lane the map does not have is left out.
+ESTIMATORS  (rows, lanes): conditional logit within the instant (womdcut.clogit) with H1's bands of lag gap and cutter speed, D4's weights, and
+            rows    `beside`: the reference vehicle and the human followers beside it, the rows of the main comparison. `along_the_road`: every human
+                    follower that drives with the reference vehicle, with its place along the road (like_for_like.places) as a covariate, as in
+                    like_for_like.by_place: many more cut-ins, and those ahead of the reference vehicle count also at the instants at which nobody
+                    is beside it. The odds ratio is still that of the reference vehicle against those beside it.
+            lanes   the number of lanes to the kerb as a covariate (CLASSES): `none` of it; `alike` at every place along the road; or `by_place`, with
+                    odds of their own for the followers beside the reference vehicle (and itself) and for those farther along the road.
+            Without the lanes these are the estimates of like_for_like, from the instants with followers at two places. With them an instant also
+            counts if its followers are at one place but in lanes of two CLASSES: it tells the odds of the lanes, not those of the reference vehicle.
+OUTCOMES    those of like_for_like, e.g. `completed` and `attempts`.
+
+    acc = {}
+    for each part of whole scenarios:   collect(acc, rows, x, records, count)
+    c = Comparison(acc, cluster)
+        .odds(estimator, outcome)               the odds ratio, the odds of the CLASSES against two lanes to the kerb, and the cut-ins behind it
+        .by_band(estimator, outcome)            the odds ratio in each band of the cutter's speed, and in each band of the lag gap
+        .without_one_unit(estimator, outcome)   the smallest and the largest when one unit (segment or drive) is left out
+        .lanes()                                how the reference vehicle and those beside it are spread over the CLASSES
+        .how_it_drives()                        speed, gap and headway of the reference vehicle against those beside it
+"""
+from __future__ import annotations
+
+from collections.abc import Callable
+
+import numpy as np
+import pandas as pd
+
+from womdcut import attempt_rows as ar
+from womdcut import clogit
+from womdcut import like_for_like as lfl
+from womdcut import record_loss as rl
+
+ESTIMATORS = {"beside": ("beside", "none"), "beside, lanes": ("beside", "alike"), "along_the_road": ("along_the_road", "none"),
+              "along_the_road, lanes": ("along_the_road", "alike"), "along_the_road, lanes by place": ("along_the_road", "by_place")}
+CLASSES = ("none", "one", "two", "three_or_more")                                    # lanes between the follower's lane and the kerb
+KERB, TWO = len(CLASSES), CLASSES.index("two")                                       # TWO: the class that the others are set against
+PLACED = len(lfl.PLACES) + 3                                                         # codes of like_for_like.places
+SPEEDS = ("below_8_m_s", "8_to_15_m_s", "above_15_m_s")                             # of the cutter: H1's bands
+GAPS = ("below_5_m", "5_to_10_m", "10_to_20_m", "20_to_40_m", "above_40_m")          # lag gap: H1's bands
+FAR, LONG, SLOW = 100.0, 10.0, 1.0       # m and s: the gap and the headway ahead of a follower count as at most this; m/s: the least speed in a headway
+HOW = {"speed_m_s": "speed", "gap_ahead_m": "gap", "headway_s": "headway"}
+KEPT = ["uid", "step", "sdc", "y", "group", "cell", "lon", "lat", "need", "line", "touch", "reach", "inside", "band", "lag_gap", "v_c", "vb"]
+
+
+# ---- the rows ----------------------------------------------------------------------------------------------
+
+def collect(acc: dict, rows: pd.DataFrame, x: pd.DataFrame, records: pd.DataFrame, count: Callable[[pd.DataFrame], np.ndarray]) -> None:
+    """Add one part (whole scenarios) to acc. rows: opportunity rows; x: the same rows as like_for_like.collect takes them; records: the vehicles
+    (scripts/s25_attempts.py); count: womdcut.kerb.from_store."""
+    acc.setdefault("uids", []).append(np.asarray(x["uid"].unique()))
+    rl.collect(acc.setdefault("records", {}), x[(x["junction"] == 0).to_numpy()])
+    acc.setdefault("rows", []).append(near_rows(rows, x, records, count))
+
+
+def near_rows(rows: pd.DataFrame, x: pd.DataFrame, records: pd.DataFrame, count: Callable[[pd.DataFrame], np.ndarray], every_instant: bool = False) -> pd.DataFrame:
+    """ROWS of a part, or the same at every instant: KEPT, the follower with the length of its box, its speed, its gap and headway to the vehicle ahead
+    of it, `lanes` to the kerb and `kerb`, their class."""
+    d = x.assign(step=np.rint(x["t"].to_numpy(float) * 10).astype(np.int64), band=(x["gb"].to_numpy() * lfl.SPEEDS + x["vb"].to_numpy()).astype(np.int64))
+    i = ((d["near"] == 1) & (d["junction"] == 0) & (d["group"] <= 2)).to_numpy()
+    if not every_instant and i.any():
+        now = pd.MultiIndex.from_frame(d.loc[i, ["uid", "step"]]).factorize()[0]
+        event = ((d["y"] == 1) | np.isfinite(d["touch"])).to_numpy()[i]
+        i[i] = (np.bincount(now, weights=event) > 0)[now]
+    d, rows = d[i], rows[i]
+    lanes = np.asarray(count(rows[["uid", "t", "follower_id", "lane_b"]]), dtype=np.int64)
+    length = {who: ar.tracked(rows, records, who)["length"].to_numpy(float) for who in ("follower", "cutter")}
+    # from the follower to the vehicle ahead of it in its lane: the cutter's gaps to both and its own length
+    gap = np.where(rows["has_lead"].to_numpy() == 1, (rows["lag_gap"] + rows["lead_gap"]).to_numpy(float) + length["cutter"], FAR).clip(max=FAR)
+    speed = rows["v_f"].to_numpy(float)
+    more = {"follower": rows["follower_id"].to_numpy(), "length": length["follower"], "speed": speed, "gap": gap, "headway": (gap / np.maximum(speed, SLOW)).clip(max=LONG),
+            "lanes": lanes, "kerb": np.minimum(lanes, KERB - 1)}
+    return d[KEPT].assign(**more)[lanes >= 0].reset_index(drop=True)
+
+
+# ---- the estimates ------------------------------------------------------------------------------------------
+
+class Comparison:
+    def __init__(self, acc: dict, cluster: pd.Series | None = None) -> None:
+        """acc: from collect(); cluster: uid -> the unit of the standard errors (default: the segment)."""
+        uids, x = np.concatenate(acc["uids"]), pd.concat(acc["rows"], ignore_index=True)
+        segment = pd.Series(np.arange(len(uids), dtype=np.int64), index=uids)
+        unit = segment if cluster is None else pd.Series(pd.factorize(cluster.reindex(uids))[0].astype(np.int64), index=uids)
+        if (unit < 0).any():
+            raise ValueError("a segment of the rows has no unit")
+        self.rows = x.assign(now=x["uid"].map(segment).to_numpy(np.int64) * 10_000 + x["step"].to_numpy(np.int64), unit=x["uid"].map(unit).to_numpy(np.int64))
+        self.beside, self.outcomes = lfl.followers(self.rows, "beside_sdc"), lfl.outcomes(self.rows, *rl.weights(self.rows, *rl.curves(acc["records"])))
+
+    def counted(self, estimator: str, outcome: str, among: np.ndarray | None = None, band: np.ndarray | None = None) -> dict:
+        """counted() for the rows of an estimator, or those `among` them; band: other bands than H1's own for the rows."""
+        event, weight, risk = self.outcomes[outcome]
+        i = risk & self.beside if ESTIMATORS[estimator][0] == "beside" else risk.copy()
+        if among is not None:
+            i &= among
+        x = self.rows if band is None else self.rows.assign(band=band)
+        return counted(x[i] if ESTIMATORS[estimator][1] != "none" else x[i].assign(kerb=0), event[i], weight[i])
+
+    def odds(self, estimator: str, outcome: str = "completed", among: np.ndarray | None = None, band: np.ndarray | None = None) -> dict:
+        return fit(self.counted(estimator, outcome, among, band), ESTIMATORS[estimator][1])
+
+    def by_band(self, estimator: str, outcome: str = "completed") -> dict:
+        t, out = self.counted(estimator, outcome), {}
+        band = t["kind"] % lfl.BANDS
+        for what, names, of in (("cutter_speed", SPEEDS, band % lfl.SPEEDS), ("lag_gap", GAPS, band // lfl.SPEEDS)):
+            out[what] = dict(zip(names, fit_parts(t, ESTIMATORS[estimator][1], [of == j for j in range(len(names))]), strict=True))
+        return out
+
+    def without_one_unit(self, estimator: str, outcome: str = "completed") -> dict:
+        t = self.counted(estimator, outcome)
+        units = np.unique(t["unit"][t["k"] > 0])
+        found = [r for u in units if (r := fit({k: v[t["unit"] != u] for k, v in t.items()}, ESTIMATORS[estimator][1]))["log_odds_ratio"] is not None]
+        found.sort(key=lambda r: r["log_odds_ratio"])
+        ends = {name: {k: found[i][k] for k in ("log_odds_ratio", "se", "odds_ratio", "ci95")} if found else None for name, i in (("smallest", 0), ("largest", -1))}
+        return {"units": len(units), "without_an_estimate": len(units) - len(found), **ends}
+
+    def at_both(self) -> pd.DataFrame:
+        """The rows of the reference vehicle and of the human followers beside it at the instants with both."""
+        return at_both(self.rows[self.beside])
+
+    def lanes(self) -> dict:
+        return lanes(self.at_both())
+
+    def how_it_drives(self) -> dict:
+        """For each of HOW the mean over the instants with a row of the reference vehicle and one of a human beside it: of the vehicle, of the mean of
+        those beside it (each follower once), and their difference with a standard error over units."""
+        x, out = self.at_both(), {}
+        for name, what in HOW.items():
+            d = x.groupby(["unit", "now", "sdc", "follower"])[what].mean().groupby(["unit", "now", "sdc"]).mean().unstack("sdc")
+            if d.empty:
+                out[name] = None
+                continue
+            v = d[1].to_numpy() - d[0].to_numpy()
+            by_unit = pd.Series(v - v.mean()).groupby(d.index.get_level_values("unit").to_numpy()).sum().to_numpy()
+            se = float(np.sqrt((by_unit ** 2).sum()) / len(v))
+            out[name] = {"reference": round(float(d[1].mean()), 3), "beside_it": round(float(d[0].mean()), 3), "difference": round(float(v.mean()), 3), "se": round(se, 3),
+                         "ci95": [round(float(v.mean() - 1.96 * se), 3), round(float(v.mean() + 1.96 * se), 3)], "instants": len(v), "units": len(by_unit)}
+        return out
+
+
+def at_both(x: pd.DataFrame) -> pd.DataFrame:
+    """The rows x (with `now`) of the instants with a row of the reference vehicle and one of another."""
+    kind = x.groupby("now")["sdc"]
+    return x[((kind.transform("max") == 1) & (kind.transform("min") == 0)).to_numpy()]
+
+
+def lanes(x: pd.DataFrame) -> dict:
+    """The share of the rows x in each of CLASSES, by kind of follower."""
+    return {"rows": {name: int((x["sdc"] == v).sum()) for v, name in rl.KINDS},
+            **{name: dict(zip(CLASSES, (np.bincount(k, minlength=KERB) / max(len(k), 1)).round(4).tolist(), strict=True))
+               for name, k in ((name, x.loc[x["sdc"] == v, "kerb"]) for v, name in rl.KINDS)}}
+
+
+def counted(x: pd.DataFrame, event: np.ndarray, weight: np.ndarray) -> dict:
+    """The rows x (with `now` and `unit`) counted by instant, place along the road, class of the lane and bands (like_for_like.table)."""
+    what = lfl.places(x) * KERB + x["kerb"].to_numpy(np.int64)
+    return lfl.table(x["now"].to_numpy(np.int64), what * lfl.BANDS + x["band"].to_numpy(np.int64), what, event, weight, x["unit"].to_numpy(np.int64))
+
+
+def fit(t: dict, lanes: str) -> dict:
+    """The odds ratio of the reference vehicle against the human followers beside it from the rows counted(); lanes: see ESTIMATORS."""
+    return fit_parts(t, lanes, [np.ones(len(t["kind"]), dtype=bool)])[0]
+
+
+def fit_parts(t: dict, lanes: str, parts: list[np.ndarray]) -> list[dict]:
+    """The same with an odds ratio of its own in each of `parts` of the counted rows, from one model."""
+    place, kerb = t["kind"] // (lfl.BANDS * KERB), t["kind"] // lfl.BANDS % KERB
+    kinds = {"sdc": place == 0, "human_beside_sdc": place == 1, "human_elsewhere": place > 1}
+    held = [{"events_in_those_strata": {k: int(t["k"][m & i].sum()) for k, m in kinds.items()}, "units_with_one": int(len(np.unique(t["unit"][i & (t["k"] > 0)])))} for i in parts]
+    if t["n"].size == 0:
+        return [{"log_odds_ratio": None, **h} for h in held]
+    where = {"none": {}, "alike": {"": place >= 0}, "by_place": {"beside": place <= 1, "elsewhere": place > 1}}[lanes]
+    of_lane = [(name, k) for name in where for k in range(KERB) if k != TWO]
+    columns = [*(kinds["sdc"] & i for i in parts), *(where[name] & (kerb == k) for name, k in of_lane), *(place == p for p in range(2, PLACED) if (place == p).any()),
+               *lfl.band_columns(t["kind"] % lfl.BANDS)]
+    r = clogit.fit(np.column_stack(columns).astype(float), t["n"], t["d"], t["stratum"], t["unit"])
+    odds = {name: {CLASSES[k]: lfl.coefficient(r, len(parts) + j) for j, (n, k) in enumerate(of_lane) if n == name} for name in where}
+    more = {"lanes_to_the_kerb": odds.get("", odds)} if len(parts) == 1 and where else {}
+    return [{**lfl.coefficient(r, j), **h, **more} for j, h in enumerate(held)]

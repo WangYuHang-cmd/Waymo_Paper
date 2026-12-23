@@ -1,0 +1,230 @@
+"""womdcut.beside: the main comparison of D4 with the lane of each follower held constant (deviation D5, the external plan)."""
+from __future__ import annotations
+
+import importlib.util
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from womdcut import beside, sample
+from womdcut import lane_match as lm
+from womdcut import like_for_like as lfl
+from womdcut import record_loss as rl
+
+ODDS = (3.0, 1.5, 1.0, 2.0)                                          # of a cut-in by the number of lanes to the kerb: none, one, two, three
+SDC_LANES, HUMAN_LANES = (0.3, 0.5, 0.2, 0.0), (0.1, 0.2, 0.4, 0.3)     # where the reference vehicle and the vehicles beside it drive
+
+
+def world(sdc: float, n_seg: int, seed: int, elsewhere: tuple[float, ...] = ODDS, spread: tuple[tuple[float, ...], ...] = (SDC_LANES, HUMAN_LANES), uid0: int = 0):
+    """Opportunity rows, the same as record_loss.columns() gives them, and vehicle records: 8 instants per segment, each with the reference vehicle,
+    two humans beside it and two 30 m ahead. The odds of a cut-in are ODDS by the lane (`elsewhere` for those ahead, halved there), and `sdc` times as
+    high in front of the reference vehicle. Records end early in front of those ahead."""
+    rng = np.random.default_rng(seed)
+    m, n = 5, 5 * 8 * n_seg
+    who, uid, t = np.tile(np.arange(m), 8 * n_seg), np.repeat(np.arange(n_seg), 8 * m), np.tile(np.repeat(np.arange(8) * 0.5, m), n_seg)
+    group = np.array([0, 1, 1, 2, 2])[who]
+    lanes = np.where(who == 0, rng.choice(4, n, p=spread[0]), rng.choice(4, n, p=spread[1]))
+    lanes = np.where(lanes == 3, 3 + rng.integers(0, 3, n), lanes)                               # three, four or five count alike
+    gb, vb = rng.integers(0, lfl.GAPS, n), np.repeat(rng.integers(0, lfl.SPEEDS, n_seg), 8 * m)
+    here = np.where(group == 2, np.array(elsewhere)[np.minimum(lanes, 3)] * 0.5, np.array(ODDS)[np.minimum(lanes, 3)])
+    odds = np.repeat(rng.uniform(0.005, 0.03, n_seg), 8 * m) * here * np.where(who == 0, sdc, 1.0) * np.array([0.6, 1.0, 1.2, 1.0, 0.8])[gb]
+    move, line, need, seg_left = rng.random(n) < odds / (1 + odds), rng.uniform(0.8, 2.5, n), rng.uniform(2.6, 4.5, n), rng.uniform(6.0, 20.0, n)
+    left = np.minimum(rng.exponential(np.where(group == 2, 15.0, 80.0)), seg_left)
+    y, tried = move & (left >= need), move & (left >= line)
+    x = pd.DataFrame({"uid": uid + uid0, "t": t, "cutter_id": 1000 + who, "gb": gb, "vb": vb, "junction": 0, "sdc": (who == 0).astype(int), "y": y.astype(int), "group": group,
+                      "lon": np.array([0.0, 5.0, -6.0, 30.0, 31.0])[who], "lat": np.array([0.0, 3.6, 7.0, 3.6, 0.2])[who], "near": True,
+                      "cell": group * len(rl.DISTANCES) + rng.integers(0, 4, n), "left": left, "seg_left": seg_left, "need": np.where(y, need, np.nan),
+                      "line": np.where(y, line, np.nan), "touch": np.where(tried, line, np.nan), "reach": np.where(tried, 0.5, np.nan), "inside": False,
+                      **{k: rng.normal(size=n) for k in lfl.COVARIATES}})
+    x = x.assign(lost=x["seg_left"] - x["left"] >= rl.GOES_ON_S)
+    rows = pd.DataFrame({"uid": x["uid"], "t": t, "cutter_id": x["cutter_id"], "follower_id": 100 + who, "lane_b": lanes, "has_lead": who % 2, "lag_gap": 10.0,
+                         "lead_gap": np.where(who % 2, 6.0, np.nan), "v_f": np.where(who == 0, 8.0, 10.0)})
+    ids = np.r_[100 + np.arange(m), 1000 + np.arange(m)]
+    records = pd.DataFrame({"uid": np.repeat(np.arange(n_seg) + uid0, len(ids)), "object_id": np.tile(ids, n_seg), "length": np.tile(np.where(ids < 1000, 4.5, 4.0), n_seg), "t_last": 20.0})
+    return rows, x, records.assign(run_start=[np.zeros(1)] * len(records), run_end=[np.full(1, 20.0)] * len(records))
+
+
+def count(rows: pd.DataFrame) -> np.ndarray:
+    """In place of the map: the lane is its number of lanes to the kerb."""
+    return rows["lane_b"].to_numpy()
+
+
+def comparison(*parts, cluster: pd.Series | None = None) -> beside.Comparison:
+    acc: dict = {}
+    for rows, x, records in parts:
+        beside.collect(acc, rows, x, records, count)
+    return beside.Comparison(acc, cluster)
+
+
+def near(r: dict, want: float, most: float = 0.12) -> bool:
+    return abs(r["log_odds_ratio"] - math.log(want)) < 3 * r["se"] and r["se"] < most
+
+
+@pytest.mark.parametrize("sdc", [1.0, 1.4])
+def test_the_lane_no_longer_counts_for_the_reference_vehicle(sdc: float) -> None:
+    c = comparison(world(sdc, 3000, seed=3))
+    for outcome in ("completed", "attempts"):
+        r = {name: c.odds(name, outcome) for name in beside.ESTIMATORS}
+        for name in ("beside, lanes", "along_the_road, lanes", "along_the_road, lanes by place"):
+            assert near(r[name], sdc), (outcome, name, r[name])
+        for name in ("beside", "along_the_road"):                                             # the reference vehicle's lanes have 1.85 times the odds of the others' 1.6
+            assert r[name]["log_odds_ratio"] > math.log(sdc) + 0.08
+        assert r["along_the_road, lanes by place"]["se"] < r["beside, lanes"]["se"]
+        lanes = r["along_the_road, lanes by place"]["lanes_to_the_kerb"]
+        for where in ("beside", "elsewhere"):
+            for name, want in (("none", 3.0), ("one", 1.5), ("three_or_more", 2.0)):
+                assert near(lanes[where][name], want, 0.25), (where, name, lanes[where][name])
+
+
+def test_lanes_that_count_differently_farther_along_the_road() -> None:
+    c = comparison(world(1.0, 5000, seed=5, elsewhere=(1.0, 1.0, 1.0, 3.0)))
+    assert near(c.odds("beside, lanes"), 1.0) and near(c.odds("along_the_road, lanes by place"), 1.0)
+    assert c.odds("along_the_road, lanes")["log_odds_ratio"] > 0.1                             # it takes the lanes to count alike
+    where = c.odds("along_the_road, lanes by place")["lanes_to_the_kerb"]
+    assert near(where["beside"]["none"], 3.0, 0.25) and near(where["elsewhere"]["none"], 1.0, 0.25)
+
+
+def test_without_lanes_it_is_d4s_main_comparison_and_its_odds_by_place() -> None:
+    rows, x, records = world(1.3, 900, seed=7)
+    here = ((x["sdc"] == 0) | (np.arange(len(x)) // 5 % 3 > 0)).to_numpy()                    # at every third instant the reference vehicle has no cutter
+    rows, x, same = rows[here].reset_index(drop=True), x[here].reset_index(drop=True), {}
+    lfl.collect(same, x)
+    r = lfl.result(same, 20)
+    c = comparison((rows, x, records))
+    for outcome in ("completed", "attempts"):
+        for name, want in (("beside", r["designs"]["outside_junctions"]["beside_sdc"][outcome]["conditional_logit"]), ("along_the_road", r["by_place"]["outside_junctions"][outcome]["sdc"])):
+            got = c.odds(name, outcome)
+            assert got["log_odds_ratio"] == pytest.approx(want["log_odds_ratio"], abs=1e-7) and got["se"] == pytest.approx(want["se"], rel=1e-6), (outcome, name)
+    held = r["designs"]["outside_junctions"]["beside_sdc"]["completed"]["conditional_logit"]["events_in_those_strata"]
+    assert c.odds("beside")["events_in_those_strata"] == {"sdc": held["sdc"], "human_beside_sdc": held["hdv"], "human_elsewhere": 0}
+    more = c.odds("beside, lanes")["events_in_those_strata"]                                  # with the lanes also the instants of two humans beside it alone
+    assert more["sdc"] == held["sdc"] and more["human_beside_sdc"] > 1.2 * held["hdv"]
+
+
+def test_parts_units_and_rows_without_a_lane() -> None:
+    rows, x, records = world(1.2, 600, seed=9)
+    half = (x["uid"] < 250).to_numpy()
+    parts = [(rows[i].reset_index(drop=True), x[i].reset_index(drop=True), records[(records["uid"] < 250) == v]) for v, i in ((True, half), (False, ~half))]
+    one, two = comparison((rows, x, records)), comparison(*parts)
+    name = "along_the_road, lanes by place"
+    assert two.odds(name)["log_odds_ratio"] == pytest.approx(one.odds(name)["log_odds_ratio"], abs=1e-9)
+    # segments drawn twice are no new evidence: over drives the standard error is that of the single sample
+    again = (rows.assign(uid=rows["uid"] + 10_000), x.assign(uid=x["uid"] + 10_000), records.assign(uid=records["uid"] + 10_000))
+    uids = pd.Series(np.r_[np.arange(600), np.arange(600)], index=np.r_[np.arange(600), 10_000 + np.arange(600)])
+    twice = comparison((rows, x, records), again, cluster=uids)
+    assert twice.odds(name)["se"] == pytest.approx(one.odds(name)["se"], rel=1e-5) and twice.odds(name)["units_with_one"] == one.odds(name)["units_with_one"]
+    with pytest.raises(ValueError, match="no unit"):
+        comparison((rows, x, records), cluster=uids.iloc[:100])
+    acc: dict = {}
+    beside.collect(acc, rows, x, records, lambda r: np.where(np.arange(len(r)) % 7 == 0, -1, r["lane_b"]))
+    assert (acc["rows"][0]["lanes"] >= 0).all() and 0.84 < len(acc["rows"][0]) / len(one.rows) < 0.88
+
+
+def test_by_band_and_without_one_unit() -> None:
+    c = comparison(world(1.3, 1500, seed=11))
+    name = "along_the_road, lanes by place"
+    whole, bands = c.odds(name), c.by_band(name)
+    assert bands["cutter_speed"].keys() == set(beside.SPEEDS) and bands["lag_gap"].keys() == set(beside.GAPS)
+    for r in bands.values():
+        assert sum(v["events_in_those_strata"]["sdc"] for v in r.values()) == whole["events_in_those_strata"]["sdc"]
+        w = np.array([1 / v["se"] ** 2 for v in r.values()])
+        assert abs(w @ [v["log_odds_ratio"] for v in r.values()] / w.sum() - whole["log_odds_ratio"]) < whole["se"]
+    few = comparison(world(1.3, 60, seed=12))
+    out = few.without_one_unit(name)
+    assert out["units"] == few.odds(name)["units_with_one"] and out["smallest"]["log_odds_ratio"] <= few.odds(name)["log_odds_ratio"] <= out["largest"]["log_odds_ratio"]
+
+
+def test_where_and_how_the_reference_vehicle_drives() -> None:
+    c = comparison(world(1.0, 800, seed=13))
+    share = c.lanes()
+    assert np.allclose(list(share["sdc"].values()), SDC_LANES, atol=0.05) and np.allclose(list(share["hdv"].values()), HUMAN_LANES, atol=0.05)
+    how = c.how_it_drives()
+    assert how["speed_m_s"]["reference"] == 8.0 and how["speed_m_s"]["difference"] == -2.0
+    # the reference vehicle has nobody ahead; of the two beside it one has: 10 + 6 + the cutter's 4 m
+    assert how["gap_ahead_m"]["reference"] == beside.FAR and how["gap_ahead_m"]["beside_it"] == 60.0 and how["headway_s"]["beside_it"] == 6.0
+
+
+def test_nothing_to_compare() -> None:
+    rows, x, records = world(1.0, 40, seed=15)
+    c = comparison((rows, x.assign(y=0, touch=np.nan), records), (rows.assign(uid=rows["uid"] + 100), x.assign(uid=x["uid"] + 100), records.assign(uid=records["uid"] + 100)))
+    only = c.odds("beside", among=(c.rows["sdc"] == 1).to_numpy())
+    assert only["log_odds_ratio"] is None and only["events_in_those_strata"] == {"sdc": 0, "human_beside_sdc": 0, "human_elsewhere": 0}
+    assert c.odds("along_the_road, lanes", among=np.zeros(len(c.rows), dtype=bool))["log_odds_ratio"] is None
+    assert beside.near_rows(rows, x.assign(y=0, touch=np.nan), records, count).empty
+    assert len(beside.near_rows(rows, x.assign(y=0, touch=np.nan), records, count, every_instant=True)) == len(rows)
+
+
+# ---- the scripts of D5 and V3 ----------------------------------------------------------------------------
+
+def script(name: str):
+    spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parents[1] / "scripts" / f"{name}.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def as_on_file(log: float) -> dict:
+    return {"conditional_logit": {"log_odds_ratio": log}}
+
+
+def test_a_run_that_does_not_repeat_d4_shows_nothing(monkeypatch, tmp_path, capsys) -> None:
+    s54 = script("s54_lane_match")
+    main, control = ({o: {"log_odds_ratio": v} for o in lm.OUTCOMES} for v in (0.25, 0.5))
+    res = {"main": main, "lane": {"ahead_15_40_m": {"place": {"sdc_vs_others": control}}}}
+
+    def file(a: float, b: float) -> dict:
+        return {"designs": {"outside_junctions": {"beside_sdc": {o: as_on_file(a) for o in lm.OUTCOMES}}}, "lane_control": {"outside_junctions": {o: as_on_file(b) for o in lm.OUTCOMES}}}
+
+    assert s54.differs(res, file(0.25 + 1e-8, 0.5)) == []
+    assert len(s54.differs(res, file(0.26, 0.5))) == 3 and all("main" in v for v in s54.differs(res, file(0.26, 0.5)))
+    assert all("control" in v for v in s54.differs(res, file(0.25, 0.51))) and len(s54.differs(res, file(0.25, 0.51))) == 3
+
+    class S45:
+        _paths = staticmethod(lambda: ([], [("dev", "==", True)]))
+        parts = staticmethod(lambda: iter(()))
+
+    class S46:
+        s45, NEAR = S45, 60.0
+
+    (tmp_path / "results" / "dev").mkdir(parents=True)
+    (tmp_path / "results" / "dev" / "cutin_checks.json").write_text(json.dumps({"post_hoc_h1_like_for_like": file(0.26, 0.5)}))
+    for name, value in {"_script": lambda name: S46, "lanes_to_the_kerb": lambda acc: {}}.items():
+        monkeypatch.setattr(s54, name, value)
+    monkeypatch.setattr(s54.store, "read_index", lambda split: None)
+    monkeypatch.setattr(s54.lane_match, "estimates", lambda acc: res)
+    monkeypatch.setattr(s54.lane_match, "main_checks", lambda acc, d: {})
+    monkeypatch.setattr(s54.drives, "components", lambda split: None)
+    monkeypatch.setattr(s54.paths, "CODE", tmp_path)
+    monkeypatch.setattr(s54.sample, "output_file", lambda name: tmp_path / name)
+    with pytest.raises(SystemExit, match="main comparison .*Nothing is shown"):
+        s54.main([])
+    assert capsys.readouterr().out == "" and not (tmp_path / "lane_match.json").exists()
+    (tmp_path / "results" / "dev" / "cutin_checks.json").write_text(json.dumps({"post_hoc_h1_like_for_like": file(0.25, 0.5)}))
+    monkeypatch.setattr(s54.sample, "stamp", lambda r: r)
+    assert s54.main([]) == 0 and (tmp_path / "lane_match.json").exists() and '"main"' in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(("named", "goes_on"), [("D5", True), ("V3", True), ("D4", False), ("", False)])
+def test_s46_hands_over_to_s54_for_d5_and_v3_only(monkeypatch, named: str, goes_on: bool) -> None:
+    s46 = script("s46_dev_cutin_checks")
+    called = []
+
+    class Other:
+        main = staticmethod(lambda argv: called.append(argv) or 0)
+
+    def stop(name: str):
+        raise RuntimeError("s46 itself")
+
+    monkeypatch.setattr(s46, "_script", lambda name: called.append(name) or Other)
+    monkeypatch.setattr(sample, "output_file", stop)
+    monkeypatch.setenv("WOMD_ALLOW_DEVIATION", named)
+    if goes_on:
+        assert s46.main([]) == 0 and called == ["s54_lane_match", []]
+    else:
+        with pytest.raises(RuntimeError, match="s46 itself"):
+            s46.main([])
+        assert called == []

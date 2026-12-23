@@ -67,6 +67,8 @@ Two more of the same deviations need no other table:
 --d4-only leaves out everything older than these deviations: less memory, and the older results are on file. A run on a
 frozen sample takes no arguments (womdcut.sample) and is always of this kind.
 Writes results/dev/cutin_checks.json (aggregates only).
+A run that names deviation D5 or V3 is handed over to scripts/s54_lane_match.py, which is not in the frozen tags and so cannot itself read
+held-out data (womdcut.sample); everything else is unchanged for these.
 """
 from __future__ import annotations
 
@@ -74,6 +76,7 @@ import argparse
 import importlib.util
 import json
 import math
+import os
 from pathlib import Path
 
 import numpy as np
@@ -571,6 +574,8 @@ def older_from(acc: dict, fit_rows: pd.DataFrame, n_boot: int) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
+    if os.environ.get("WOMD_ALLOW_DEVIATION", "").strip() in ("D5", "V3"):      # held-out data are read only from a script of the tag, and s54 is not in it
+        return _script("s54_lane_match").main([])
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--boot", type=int, default=1000)
     ap.add_argument("--d4-only", action="store_true", help="only the blocks of deviations D4 and V2 (always on a frozen sample)")
