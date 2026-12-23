@@ -29,8 +29,8 @@ ESTIMATORS of each:
               with another follower. Within an instant the past is the same for all rows, as in a partial likelihood.
     conditional_logit_adjusted   the same with the covariates of the registered hazard model added (COVARIATES).
     mantel_haenszel     H1's own, within segment x lag-gap band x cutter-speed band (same_cutter: cutter x time) with a
-              bootstrap over segments. It pools the rows of a whole segment and comes out too high here, by 8 to 18% in
-              simulations on the development rows.
+              bootstrap over segments. It pools the rows of a whole segment and comes out too high here, by 5 to 16% in
+              simulations on the development rows (scripts/s52_estimator_simulation.py).
     by_place  conditional logit within the instant over the followers that drive with the SDC: the odds of a recorded cut-in and
               of an attempt for the SDC and for human followers at other PLACES, against those beside the SDC.
     steps     H1 itself, by Mantel-Haenszel, over the followers of three of the designs: all rows (registered) and near rows, no weights.

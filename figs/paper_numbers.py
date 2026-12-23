@@ -650,6 +650,34 @@ def development_only(n: Numbers) -> None:
         n.put(f"accgap.{g}.pairshare", look[name]["share_mined_pair"], percent())
 
 
+def simulation(n: Numbers) -> None:
+    """s52, the estimators of deviation D4 on simulated cut-ins (development subset). alone: H1 were the records the only difference;
+    mh: how much too high Mantel-Haenszel comes out, as the rows after a cut-in change in the data and if those of other cutters
+    change as well; logit: the largest error of the model within the instant; above, hold: share of the studies of the
+    confirmation part's size whose 95% interval lies above, or holds, the odds ratio put in."""
+    f = n.file("dev/estimator_simulation.json")["comparisons"]
+    for k, (name, road) in {"h1": ("all_followers", "all_rows"), "h1out": ("all_followers", "outside_junctions"), "beside": ("beside_sdc", "outside_junctions")}.items():
+        n.put(f"sim.alone.{k}", f[name][road]["records_alone"]["mantel_haenszel"], fix(2))
+
+    def cases(name: str, roads: tuple, after: tuple, estimator: str) -> list[Node]:
+        return [f[name][road][a][o][estimator] for road in roads for a in after for o in f[name][road][a].value]
+
+    both, how = ("all_rows", "outside_junctions"), "dev/estimator_simulation.json, over the odds ratios put in"
+    for k, (name, roads, after) in {"all": ("beside_sdc", ("all_rows",), ("as_recorded",)), "out": ("beside_sdc", ("outside_junctions",), ("as_recorded",)),
+                                    "others": ("beside_sdc", both, ("others_too",)), "h1": ("all_followers", ("all_rows",), ("as_recorded",)),
+                                    "h1others": ("all_followers", ("all_rows",), ("others_too",))}.items():
+        e = [r["factor"].value - 1 for r in cases(name, roads, after, "mantel_haenszel")]
+        n.derive(f"sim.mh.{k}.lo", min(e), percent(), f"smallest factor - 1, {how}")
+        n.derive(f"sim.mh.{k}.hi", max(e), percent(), f"largest factor - 1, {how}")
+    data = ("as_recorded", "others_too")
+    n.derive("sim.logit.max", max(abs(r["factor"].value - 1) for r in cases("beside_sdc", both, data, "conditional_logit")), percent(), f"largest |factor - 1|, {how}")
+    hold = [r["studies"]["interval_holds_the_value"].value for r in cases("beside_sdc", both, data, "conditional_logit")]
+    above = [f["beside_sdc"][road][a]["odds_ratio_1"]["mantel_haenszel"]["studies"]["interval_above_it"].value for road in both for a in data]
+    for k, v in (("logit.hold", hold), ("mh.above", above)):
+        n.derive(f"sim.{k}.lo", min(v), percent(), f"smallest share, {how}")
+        n.derive(f"sim.{k}.hi", max(v), percent(), f"largest share, {how}")
+
+
 def reading(n: Numbers, key: str, r: Node, names: dict[str, str]) -> None:
     """One reading of the conference detector; `names` maps the short keys to the columns this file has."""
     fmt = {"nsdc": count, "nhdv": count, "gapsdc": fix(2), "gaphdv": fix(2), "diff": fix(2), "ci": interval(2),
@@ -921,6 +949,7 @@ def build(results: Path = RESULTS) -> Numbers:
     sizes(n)
     structure(n)
     development_only(n)
+    simulation(n)
     conference(n)
     return n
 

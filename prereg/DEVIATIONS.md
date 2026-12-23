@@ -116,7 +116,8 @@ within 60 m of the SDC. While preparing the external datasets we found three thi
    beside it, and 48% of those in front of a human who drives in another direction (97, 94 and 85% where the cutter is
    expected to stay within 60 m of the SDC). Once a cutter has touched the line it is lost more often in front of a
    human than in front of the SDC (2 s later 90% and 99% on record), probably because the follower hides it. This
-   raises H1's odds ratio: were the true one 1, the loss of records alone would give 1.26 (outside junctions 1.29).
+   raises H1's odds ratio: were the true one 1, the loss of records alone would give 1.25 (outside junctions 1.32;
+   `scripts/s52_estimator_simulation.py`).
 2. Place. The human followers are elsewhere. In front of humans who drive with the SDC, 15 m or more behind it, lane
    changes are recorded at 0.53 to 0.77 of the rate in front of humans beside it (outside junctions 0.48 to 0.90; at
    15 to 30 m the interval leaves out 1, 0.53 [0.34, 0.81]); ahead of the SDC no such deficit is clear (1.08 and 0.82
@@ -155,11 +156,12 @@ followers recorded alike. One estimate:
   cutter speed as covariates; standard error clustered by segment.
 The estimator is not H1's because Mantel-Haenszel pools the rows of a whole segment, and a cut-in changes the rows
 that follow it: its cutter leaves the rows for some seconds and often comes back with another kind of follower. In
-simulations on the development rows with a known odds ratio, Mantel-Haenszel is 8 to 14% too high for followers beside
-the SDC (outside junctions 11 to 18%), whatever the size of the sample; were the true odds ratio 1, it would read
-"more frequent" in one study of five. Within an instant the past is the same for all rows, as in a partial likelihood;
-there the same simulations give an error of 0 to 2%. H1 itself, with all human followers, is off by 1 to 3% for this
-reason.
+simulations on the development rows with a known odds ratio (`scripts/s52_estimator_simulation.py`), Mantel-Haenszel is
+6 to 8% too high for followers beside the SDC (outside junctions 5 to 10%), and 11 to 16% if the rows of the cutters
+farther ahead change as well, whatever the size of the sample; were the true odds ratio 1, it would read "more
+frequent" in 9 to 27% of the studies of the confirmation part's size. Within an instant the past is the same for all
+rows, as in a partial likelihood; there the same simulations give an error of 0 to 4%, towards the smaller ratio. H1
+itself, with all human followers, comes out 0 to 3% too high for this reason, and 4 to 7% in the second case.
 
 **Reading, fixed now**, by the decision rule of the plan:
 (a) p < 0.05 (the 95% interval leaves out 1): cut-ins are more frequent (less frequent) in front of the SDC than in
