@@ -5,6 +5,7 @@
                                                              # H1-H5 and D4 blocks it must reproduce (results/dev/)
     python scripts/s62_nuplan_h1.py --blind ROOT             # dry run on another nuPlan store (mini) with scrambled labels:
                                                              # the ego's rows are dropped, random followers take its place
+    python scripts/s62_nuplan_h1.py --check                  # reads the parts of val + test with scrambled labels, estimates nothing, prints how many
 
 Rows, strata and estimators of H1 by the code of s45, s46, s50 and womdcut.like_for_like; the ego of nuPlan in the place of the
 SDC; intervals over drives (womdcut/nuplan_h1.py). The logs that the mini split also contains are left out.
@@ -293,13 +294,35 @@ def keeps_left(city: pd.Series) -> set[int]:
     return set(city.index[city == "singapore"].tolist())
 
 
-def nuplan(root: Path, blind: bool) -> dict:
-    """The analysis of the nuPlan store under `root`; blind: with scrambled labels."""
+def segments(root: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """The segments (link table) of the nuPlan store under `root`: those that are analysed, and those of the logs that mini also contains."""
     links = pq.read_table(root / "links" / "nuplan_seg.parquet", columns=["uid", "archive", "log", "drive", "city", "duration_s"]).to_pandas()
     in_mini = json.loads(IN_MINI.read_text())
-    out_of = links["log"].isin([] if blind else in_mini["val"] + in_mini["test"])
-    drop, use = set(links.loc[out_of, "uid"].tolist()), links[~out_of]
-    cluster, city = use.set_index("uid")["drive"], use.set_index("uid")["city"]
+    out_of = links["log"].isin(in_mini["val"] + in_mini["test"])
+    return links[~out_of], links[out_of]
+
+
+def check(root: Path) -> int:
+    """The number of parts of the store under `root`, after reading them and adding them up like analyse(): it shows errors that only these tables can
+    cause. The labels are scrambled, the ego's rows dropped, and nothing is estimated but the weights of lost records."""
+    use, left_out = segments(root)
+    of, n, rng = use.set_index("uid"), 0, np.random.default_rng(0)
+    with in_place_of_womd(root):
+        index = store.read_index("nuplan_seg")
+        sums = Sums(lane_match.from_store(index), kerb.from_store(index, keeps_left(of["city"])))
+        for p in nh.read_parts(s46, set(left_out["uid"].tolist()), rng):
+            sums.add(p)
+            n += 1
+    beside.Comparison(sums.near, of["drive"])
+    return n
+
+
+def nuplan(root: Path, blind: bool) -> dict:
+    """The analysis of the nuPlan store under `root`; blind: with scrambled labels, and all logs (mini itself)."""
+    use, left_out = segments(root)
+    if blind:
+        use, left_out = pd.concat([use, left_out]).sort_index(), left_out[:0]
+    drop, cluster, city = set(left_out["uid"].tolist()), use.set_index("uid")["drive"], use.set_index("uid")["city"]
     known = json.loads(MET.read_text())
     met = None if blind else Met(joined(cluster, known["pairs_of_drives"]), set(known["uids"]))
     rng = np.random.default_rng(20261222)
@@ -308,7 +331,7 @@ def nuplan(root: Path, blind: bool) -> dict:
         res = analyse(nh.read_parts(s46, drop, rng if blind else None), resp, cluster, city, womd_reference(WOMD_DEV) if blind else womd_reference(WOMD, WOMD_ALSO),
                       Sums(lane_match.from_store(index), kerb.from_store(index, keeps_left(city))), met)
     data = {"segments": len(use), "logs": int(use["log"].nunique()), "drives": int(use["drive"].nunique()),
-            "hours": round(float(use["duration_s"].sum()) / 3600, 2), "logs_left_out": int(links.loc[out_of, "log"].nunique()),
+            "hours": round(float(use["duration_s"].sum()) / 3600, 2), "logs_left_out": int(left_out["log"].nunique()),
             "segments_by_city": use["city"].value_counts().to_dict(), "logs_by_archive": use.groupby("archive")["log"].nunique().to_dict()}
     return {"data": data, **res}
 
@@ -340,8 +363,12 @@ def womd_dev() -> dict:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--blind", type=Path, metavar="ROOT", default=None)
+    ap.add_argument("--check", action="store_true")
     a = ap.parse_args(argv)
     final = external.name() == "final"                       # refuses unless code and inputs equal the frozen plan
+    if a.check:
+        print(f"{check(ROOT)} parts read")
+        return 0
     name = "nuplan_h1.json" if final else ("nuplan_h1_blind.json" if a.blind else "nuplan_h1_womd_dev.json")
     out_file = external.output_file(name)                    # refuses before any work if the result exists
     external.require([*inputs(ROOT), IN_MINI, MET, *womd_files(WOMD).values(), WOMD_ALSO])      # in dry runs too: what the final run will read is pinned

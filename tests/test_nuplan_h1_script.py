@@ -1,6 +1,7 @@
 """scripts/s62_nuplan_h1.py: the planned output from synthetic rows, the WOMD reference values and the list of inputs."""
 from __future__ import annotations
 
+import contextlib
 import importlib.util
 import json
 from pathlib import Path
@@ -142,6 +143,40 @@ def test_the_versions_of_the_first_question(comparison, result):
     assert late["log_odds_ratio"] != whole["log_odds_ratio"] and abs(late["log_odds_ratio"] - whole["log_odds_ratio"]) < 0.3 * whole["se"]
     assert late["events_in_those_strata"] == whole["events_in_those_strata"]
     assert set(out["by_band"]) == {"cutter_speed", "lag_gap"} and out["without_one_drive"]["units"] == whole["units_with_one"] and set(out["lanes"]) == {"rows", "sdc", "hdv"}
+
+
+def test_the_check_reads_and_shows_nothing_else(monkeypatch, capsys):
+    d, seen = rows(200, 5), []
+
+    def parts(s46, drop, blind):
+        assert drop == {7} and blind is not None                                # without the logs of mini, with scrambled labels
+        for a in (0, 100):
+            seen.append(a)
+            yield part(d[(d["uid"] >= a) & (d["uid"] < a + 100)])
+
+    link = pd.DataFrame({"uid": range(200), "city": "boston", "drive": "x"})
+    monkeypatch.delenv("WOMD_EXTERNAL", raising=False)
+    monkeypatch.setattr(s62, "segments", lambda root: (link[link["uid"] != 7], link[link["uid"] == 7]))
+    monkeypatch.setattr(s62, "in_place_of_womd", lambda root: contextlib.nullcontext())
+    monkeypatch.setattr(s62.nh, "read_parts", parts)
+    monkeypatch.setattr(s62.store, "read_index", lambda split: None)
+    monkeypatch.setattr(s62.lane_match, "from_store", lambda index: lanes)
+    monkeypatch.setattr(s62.kerb, "from_store", lambda index, left: kerb_lanes)
+    monkeypatch.setattr(s62.external, "output_file", lambda name: pytest.fail("it writes nothing"))
+    link = link.assign(drive=link["uid"].astype(str))
+    with pytest.raises(ValueError, match="no unit"):                             # segment 7 has rows here, though read_parts would have left it out
+        s62.main(["--check"])
+    d = d[d["uid"] != 7]
+    assert s62.main(["--check"]) == 0 and seen[-2:] == [0, 100] and capsys.readouterr().out == "2 parts read\n"
+
+
+def test_segments_of_the_logs_of_mini_are_told_apart(tmp_path):
+    logs = json.loads(s62.IN_MINI.read_text())
+    (tmp_path / "links").mkdir()
+    pd.DataFrame({"uid": range(4), "archive": "a", "log": ["x", logs["val"][0], logs["test"][3], "y"], "drive": "d", "city": "boston", "duration_s": 20.0}).to_parquet(
+        tmp_path / "links" / "nuplan_seg.parquet")
+    use, left_out = s62.segments(tmp_path)
+    assert use["uid"].tolist() == [0, 3] and left_out["uid"].tolist() == [1, 2]
 
 
 def test_noise_is_added_only_inside_the_block():
