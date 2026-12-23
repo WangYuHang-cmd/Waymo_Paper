@@ -35,7 +35,8 @@ Keys are dotted, <subject>.<sample>.<detail>, sample = conf (confirmation part),
                                the main comparison; also p, ci90, reading, and like.both.out.beside, the mean over conf and val),
                                beside10|20|30, notlane (no cutters from the SDC's lane),
                                cutter (the same cutter), along, every, lane (control: the SDC's lane without the SDC; and
-                               like.S.out.beside.overlane, the main comparison divided by this control); .plain without
+                               like.S.out.beside.overlane, the main comparison divided by this control; like.conf.out.beside.excess,
+                               the share of cut-ins ahead of the SDC beyond the rate beside it: also .lo, .hi); .plain without
                                weights, .twice weights squared, .try attempts, .reach those 0.3 m or more over the line; then .adj with
                                the covariates of the hazard model, .mh Mantel-Haenszel in H1's strata
   step.S.<road>.registered|near.every|along|beside   H1 on fewer rows and followers, every cut-in counted once
@@ -52,6 +53,9 @@ Keys are dotted, <subject>.<sample>.<detail>, sample = conf (confirmation part),
                                m30, m60.mh|segments|strata (both estimators within 30 and 60 m on the same rows): or, ci, nsdc, nhdv
   more.S.full|other.H2 ...     H2, H3, H5 for followers on record throughout, and for the others: b, ci, nsdc, nhdv
   n.S, seg.S, overlap, stitch, ooi, data, box    counts
+  junc.in|out.sdc|beside       the cut-ins of D4's comparison in junctions and outside them (development subset): n, behind (their
+                               follower was already behind the cutter); junc.in|out.n, .behind for both kinds of follower together
+  sim                          the estimators on simulated cut-ins (s52, development subset), see simulation()
   b0, accgap                   headways behind the SDC and accepted gaps (development subset)
   itsc                         the conference comparison: pub, centre, dedup, y05, v, closest, family, normal, pass, map
 The post hoc blocks of s46 and s48 (deviations D3, D4, V1 and V2) are read when they exist; until then their keys are left out
@@ -651,6 +655,18 @@ def development_only(n: Numbers) -> None:
         n.put(f"accgap.{g}.pairshare", look[name]["share_mined_pair"], percent())
 
 
+def junctions(n: Numbers) -> None:
+    """qc/junction_cut_ins.py: the cut-ins behind deviation D4's comparison, and those of them whose follower was already behind the cutter."""
+    f = n.file("dev/junction_cut_ins.json")
+    for road, k in (("in_junctions", "in"), ("outside_junctions", "out")):
+        for who in ("sdc", "beside"):
+            n.put(f"junc.{k}.{who}.n", f[road][who]["cut_ins"], count)
+            n.put(f"junc.{k}.{who}.behind", f[road][who]["already_behind"], count)
+        for part, name in (("n", "cut_ins"), ("behind", "already_behind")):
+            both = [f[road][who][name] for who in ("sdc", "beside")]
+            n.derive(f"junc.{k}.{part}", sum(q.value for q in both), count, " + ".join(q.source for q in both))
+
+
 def simulation(n: Numbers) -> None:
     """s52, the estimators of deviation D4 on simulated cut-ins (development subset). alone: the odds ratio were the records the only
     difference, for H1 (h1, h1out), the followers beside the SDC (beside, logit.beside) and the control of the lane (logit.lane);
@@ -849,6 +865,17 @@ def both_samples(n: Numbers) -> None:
     n.derive("like.both.out.beside.ci", [math.exp(mean - Z95 * sd), math.exp(mean + Z95 * sd)], interval(2), f"95% interval of the {how}")
 
 
+def excess(n: Numbers) -> None:
+    """The share of the cut-ins ahead of the SDC beyond the rate ahead of the vehicles beside it, 1 - 1/odds ratio (main comparison of D4)."""
+    x = n.block("conf", "alike", "post_hoc_h1_like_for_like")
+    if x is None:
+        return
+    q = main_comparison(x)
+    for k, z in (("", 0.0), (".lo", -Z95), (".hi", Z95)):
+        n.derive(f"like.conf.out.beside.excess{k}", 1 - math.exp(-(q["log_odds_ratio"].value + z * q["se"].value)), percent(),
+                 f"1 - 1 / odds ratio of {q.source}{', limit of its 95% interval' if k else ''}")
+
+
 def reads(log: float, se: float, bounds: list[float]) -> str:
     """The reading that deviation D4 fixes for its main comparison: the decision rule of the plan for one estimate."""
     inside = bounds[0] < math.exp(log - Z90 * se) and math.exp(log + Z90 * se) < bounds[1]
@@ -960,10 +987,12 @@ def build(results: Path = RESULTS) -> Numbers:
                 if str(e) not in n.pending:
                     n.pending.append(str(e))
     both_samples(n)
+    excess(n)
     criterion(n)
     sizes(n)
     structure(n)
     development_only(n)
+    junctions(n)
     simulation(n)
     conference(n)
     return n

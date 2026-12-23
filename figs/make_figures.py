@@ -140,8 +140,8 @@ def group_handles() -> list[Line2D]:
 
 # ----------------------------------------------------------------------------------------------------------- figures
 def fig2_flow(v: Values) -> Figure:
-    """Sample flow: the two sources, the three samples, the freezes, and the units behind H1-H5."""
-    w, h = ONE, 4.17
+    """Sample flow: the two sources, the three samples, and the freezes."""
+    w, h = ONE, 2.66
     fig = canvas(w, h)
     ax = axes(fig, 0, 0, w, h, xlim=(0, w), ylim=(0, h))
     ax.axis("off")
@@ -187,18 +187,6 @@ def fig2_flow(v: Values) -> Figure:
         box(x, y_rule, bw, 0.54, lines)
     for a, b in (("dev", "conf"), ("conf", "val")):
         arrow(cols[a][0] + cols[a][1], y_rule + 0.27, cols[b][0], y_rule + 0.27)
-    y_units = 0.05
-    unit_h = y_rule - 0.18 - y_units
-    for k, (x, bw) in cols.items():
-        arrow(mid[k], y_rule, mid[k], y_units + unit_h)
-        rows = [(hyp, f"{v.plain(f'{hyp}.{k}.nsdc')} / {v.plain(f'{hyp}.{k}.nhdv')}") for hyp in pn.HYPOTHESES]
-        box(x, y_units, bw, unit_h, [])
-        step = (unit_h - 0.10) / (len(rows) + 1)
-        ax.text(x + bw / 2, y_units + unit_h - 0.05 - step / 2, "SDC / human", ha="center", va="center", fontsize=SMALL, color=MUTED)
-        for i, (name, text) in enumerate(rows, start=1):
-            yy = y_units + unit_h - 0.05 - step * (i + 0.5)
-            ax.text(x + 0.07, yy, name, ha="left", va="center", fontsize=SMALL)
-            ax.text(x + bw - 0.07, yy, text, ha="right", va="center", fontsize=SMALL)
     return fig
 
 
@@ -550,20 +538,20 @@ def fig8_selection(v: Values) -> Figure:
 
 
 ALIKE = (
-    ("From H1 to followers recorded alike", None),
-    ("H1: every human follower", "step.{s}.{r}.registered.every"),
+    ("From H1 to the added comparison", None),
+    ("every human follower (right: registered H1)", "step.{s}.{r}.registered.every"),
     ("cutter expected to stay within 60 m", "step.{s}.{r}.near.every"),
     ("followers driving with the SDC", "step.{s}.{r}.near.along"),
     ("followers beside the SDC, in another lane", "step.{s}.{r}.near.beside"),
-    ("lost records made up for", "like.{s}.{r}.beside.mh"),
-    ("compared at the same instant", "like.{s}.{r}.beside"),
-    ("The main comparison, varied", None),
-    ("with the covariates of the hazard model", "like.{s}.{r}.beside.adj"),
+    ("weighted for lost records", "like.{s}.{r}.beside.mh"),
+    ("same instant: the added comparison", "like.{s}.{r}.beside"),
+    ("The added comparison, varied", None),
+    ("with more covariates", "like.{s}.{r}.beside.adj"),
     ("within 10 m along the road, not 15 m", "like.{s}.{r}.beside10"),
     ("within 20 m", "like.{s}.{r}.beside20"),
     ("within 30 m", "like.{s}.{r}.beside30"),
     ("no cutters from the SDC's lane", "like.{s}.{r}.notlane"),
-    ("twice as many records lost", "like.{s}.{r}.beside.twice"),
+    ("records lost at twice the rate", "like.{s}.{r}.beside.twice"),
     ("attempts, completed or not", "like.{s}.{r}.beside.try"),
     ("Other followers, at the same instant", None),
     ("the same cutter, SDC on one side", "like.{s}.{r}.cutter"),
@@ -572,9 +560,10 @@ ALIKE = (
     ("Control without the SDC as follower", None),
     ("its lane against others, 15\u201340 m ahead", "like.{s}.{r}.lane"),
 )
-MAIN = ("out", "like.{s}.{r}.beside")      # the main comparison
-FOLLOWER = {"sdc": ("SDC", SDC_LINE, "-", "o"), "beside": ("human, beside the SDC", HUMAN, "-", "s"), "along": ("human, elsewhere on its road", "#7C93B5", "-", "^"),
-            "other": ("human, on another road", NEUTRAL, (0, (4, 2.5)), "v")}
+MAIN = ("out", "like.{s}.{r}.beside")      # the added comparison of the article, the main one of deviation D4
+REGISTERED = ("all", "step.{s}.{r}.registered.every")
+FOLLOWER = {"sdc": ("SDC", SDC_LINE, "-", "o"), "beside": ("human, beside the SDC", HUMAN, "-", "s"), "along": ("human, same direction, not beside", "#7C93B5", "-", "^"),
+            "other": ("human, other direction", NEUTRAL, (0, (4, 2.5)), "v")}
 PLACES = (("back45", "> 45"), ("back30", "30\u201345"), ("back15", "15\u201330"), (None, "beside"), ("front15", "15\u201330"), ("front30", "30\u201345"),
           ("front45", "> 45"))
 FEWEST = 10                                # cut-ins (attempts) at a place that is shown
@@ -625,7 +614,7 @@ def fig9_alike(v: Values, main: str = "conf", second: str = "val") -> Figure:
             k = key.format(s=main, r=r)
             text = f"{v.plain(f'{k}.or')}{NBSP}{v.plain(f'{k}.ci')}" if v.has(f"{k}.or") else "pending"
             ax.text(1 + 0.08 / w, yc, text, transform=ax.get_yaxis_transform(), ha="left", va="center", fontsize=SMALL,
-                    color=INK if v.has(f"{k}.or") else MUTED, fontweight="bold" if first else "normal")
+                    color=INK if v.has(f"{k}.or") else MUTED, fontweight="bold" if (r, key) in (MAIN, REGISTERED) else "normal")
     fig.legend(handles=sample_handles(), loc="upper left", bbox_to_anchor=(0.0, 1.0), ncol=2, handletextpad=0.1, columnspacing=0.9,
                borderaxespad=0.2)
     return fig

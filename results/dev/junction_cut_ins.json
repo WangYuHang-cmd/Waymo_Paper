@@ -1,0 +1,43 @@
+{
+ "note": "What the cut-ins counted in junctions are: was the follower already behind the cutter? Development subset only, descriptive.\n\n    python qc/junction_cut_ins.py            # results/dev/junction_cut_ins.json\n\nIn a junction the lanes of the map are turning paths, and several of them can start from one lane. Where two cars follow each other into\nsuch a lane and the car ahead takes another path than the one assigned to the car behind, it leaves that car's lane; if its new path has\nthe car behind as its nearest follower, H1 counts a cut-in, although nothing was cut in. Rows: the cut-ins of deviation D4's comparison\n(womdcut.like_for_like, near rows of the SDC and of the human followers beside it), in junctions and outside them. already_behind: at the\nrow's instant, by the online lane estimate, the follower is the nearest vehicle behind the cutter in the cutter's lane A, or its lane is A\nor up to two links before it and also the target lane B or up to two links before that one, so that both paths start from where it drives.",
+ "in_junctions": {
+  "sdc": {
+   "cut_ins": 48,
+   "already_behind": 41
+  },
+  "beside": {
+   "cut_ins": 74,
+   "already_behind": 62
+  }
+ },
+ "outside_junctions": {
+  "sdc": {
+   "cut_ins": 100,
+   "already_behind": 0
+  },
+  "beside": {
+   "cut_ins": 76,
+   "already_behind": 1
+  }
+ },
+ "provenance": {
+  "sample": "dev",
+  "commit": "5f38192365b09f8a6cbe6287c613f2dacac43ebd",
+  "code_modified_since_commit": false,
+  "argv": [],
+  "deviation": null,
+  "manifest_sha256": "ab35f524f45740fc4782f56b30652db51b55382167849753eb445df805fe07a0",
+  "software": {
+   "python": "3.12.4",
+   "numpy": "2.1.1",
+   "pandas": "2.2.2",
+   "scipy": "1.17.1",
+   "statsmodels": "0.15.0",
+   "patsy": "1.0.3",
+   "pyarrow": "23.0.1"
+  },
+  "software_changed_since_freeze": [],
+  "tag": null,
+  "sample_manifest_sha256": null
+ }
+}

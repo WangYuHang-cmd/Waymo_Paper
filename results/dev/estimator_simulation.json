@@ -878,9 +878,21 @@
    }
   }
  },
+ "lane_control": {
+  "outside_junctions": {
+   "rows": {
+    "own_lane": 25113,
+    "other_lanes": 50302
+   },
+   "records_alone": {
+    "conditional_logit": 1.043784517716595,
+    "mantel_haenszel": 1.0654497865459163
+   }
+  }
+ },
  "provenance": {
   "sample": "dev",
-  "commit": "24bfe5e418512ca42731f7bd94d5c926d2ec4822",
+  "commit": "5f38192365b09f8a6cbe6287c613f2dacac43ebd",
   "code_modified_since_commit": false,
   "argv": [],
   "deviation": null,

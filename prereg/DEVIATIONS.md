@@ -250,6 +250,12 @@ D3 with these changes) with `WOMD_ALLOW_DEVIATION=D4`, writing `results/confirm/
 `headway_recovery.D4.json`. In the first, the log odds ratio and the cut-ins of `steps.registered.all_rows.all_followers`
 must equal those of the registered H1 (0.5110416199437591, 841 and 2,231); the interval differs by the bootstrap's draws.
 
+**Note, 2026-12-23, after the runs.** The counts under "Why", point 3, came from a side calculation whose rows are not on
+file. `qc/junction_cut_ins.py` now makes them from the rows of the main comparison: in junctions the follower was already
+behind the cutter in 41 of 48 cut-ins in front of the SDC and in 62 of 74 in front of humans beside it, outside junctions
+in none of 100 and in 1 of 76 (`results/dev/junction_cut_ins.json`, development subset). The paper uses these. The text
+above is left as it was; no design or result rests on the difference.
+
 ## V2
 
 2026-12-23. The changes of D4 applied to the validation split: `s25 --split validation_seg`, then the same two scripts
