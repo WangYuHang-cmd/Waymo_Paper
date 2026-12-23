@@ -135,6 +135,12 @@ def test_the_lane_and_what_is_left_for_the_sdc(lane: float, sdc: float) -> None:
     assert wide["log_odds_ratio"] > math.log(lane) + 0.15
     assert r["lane"]["ahead_15_40_m"]["place"] == r["lane"]["ahead_15_40_m"]["map"]                  # a straight road
     assert r["lane"]["behind_15_45_m"]["map"]["sdc_vs_neighbour"]["completed"]["log_odds_ratio"] is None
+    for outcome in ("completed", "attempts"):                                                      # the one model of all these followers
+        both, pairs = r["together"]["ahead"]["map"][outcome], r["lane"]["ahead_15_60_m"]["map"]["sdc_vs_neighbour"][outcome]
+        for name, want in (("lane", lane), ("beyond_the_lane", sdc), ("sdc_vs_beside", lane * sdc)):
+            assert abs(both[name]["log_odds_ratio"] - math.log(want)) < 3 * both[name]["se"], (outcome, name, want, both[name])
+        assert both["beyond_the_lane"]["se"] < pairs["beyond_the_lane"]["se"] and both == r["together"]["ahead_and_behind"]["map"][outcome]
+        assert both["events_in_those_strata"].keys() == {"sdc", "own", "neighbour", "other"}
 
 
 def test_the_main_comparison_is_that_of_d4() -> None:
