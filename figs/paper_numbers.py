@@ -44,6 +44,12 @@ Keys are dotted, <subject>.<sample>.<detail>, sample = conf (confirmation part),
                                they touched the line, and n; follower = sdc, beside, along, other
   weight.S.<follower>          mean, max of a cut-in's weight outside junctions (.try: an attempt's); need, median length of record it takes
   near.S.<limit>.H2 ... H5     against pairs of human-driven vehicles within 15, 30, 45 m of the SDC, or all: b, ci, nsdc, nhdv
+  more.S.<check>               the other checks of D4 on H1 as registered: lane, side, bands, lanebands (further strata), carsize,
+                               outside, inside (junctions), try, reach, done, trydist, reachdist (attempts; done: completed ones),
+                               completion (attempts that end completed; .sdc, .hdv the shares), lost (a cutter's record ends within
+                               5 s; shares), lostcounted (changes cut short by the end of a record count as cut-ins),
+                               m30, m60.mh|segments|strata (both estimators within 30 and 60 m on the same rows): or, ci, nsdc, nhdv
+  more.S.full|other.H2 ...     H2, H3, H5 for followers on record throughout, and for the others: b, ci, nsdc, nhdv
   n.S, seg.S, overlap, stitch, ooi, data, box    counts
   b0, accgap                   headways behind the SDC and accepted gaps (development subset)
   itsc                         the conference comparison: pub, centre, dedup, y05, v, closest, family, normal, pass, map
@@ -124,8 +130,13 @@ PLACES = {"behind_more_than_45_m": "back45", "behind_30_45_m": "back30", "behind
           "in_the_sdcs_lane_within_15_m": "own", "ahead_15_30_m": "front15", "ahead_30_45_m": "front30", "ahead_more_than_45_m": "front45"}
 MAIN = "outside_junctions"       # the rows of the main comparison of D4, with the followers beside the SDC
 LIMITS = {"all": "all", "within_15_m": "within15", "within_30_m": "within30", "within_45_m": "within45"}
+LANE_STRATA = {"lane_b": "lane", "side": "side", "fine_gap": "bands", "lane_b_and_fine_gap": "lanebands"}
+ATTEMPTS = {"attempts": "try", "attempts_reach_0.3_m": "reach", "completed": "done", "attempts_and_sdc_distance": "trydist",
+            "attempts_reach_0.3_m_and_sdc_distance": "reachdist"}
+COMPLETE = {"complete": "full", "other": "other"}
+MEASURES = {"H2": ("follower_is_sdc", "H2_response"), "H3": ("follower_is_sdc", "H3_f_min_after"), "H5": ("cutter_is_sdc", "H5_response")}
 # keys that come from the post hoc blocks: extra strata, exposure and balance of H1's rows, event-time curves, D4
-POST_HOC = re.compile(rf"H1\.\w+\.({'|'.join(EXTRA_STRATA.values())}|rate|hours|rows)\.|bal\.|curve\.|(like|step|place|kept|weight|near)\.")
+POST_HOC = re.compile(rf"H1\.\w+\.({'|'.join(EXTRA_STRATA.values())}|rate|hours|rows)\.|bal\.|curve\.|(like|step|place|kept|weight|near|more)\.")
 Z95, Z90 = 1.96, 1.645      # as s50 and s51
 MIN_EVENTS = 15             # as the contrasts of s43, s44 and s48
 
@@ -639,6 +650,34 @@ def development_only(n: Numbers) -> None:
         n.put(f"accgap.{g}.pairshare", look[name]["share_mined_pair"], percent())
 
 
+def simulation(n: Numbers) -> None:
+    """s52, the estimators of deviation D4 on simulated cut-ins (development subset). alone: H1 were the records the only difference;
+    mh: how much too high Mantel-Haenszel comes out, as the rows after a cut-in change in the data and if those of other cutters
+    change as well; logit: the largest error of the model within the instant; above, hold: share of the studies of the
+    confirmation part's size whose 95% interval lies above, or holds, the odds ratio put in."""
+    f = n.file("dev/estimator_simulation.json")["comparisons"]
+    for k, (name, road) in {"h1": ("all_followers", "all_rows"), "h1out": ("all_followers", "outside_junctions"), "beside": ("beside_sdc", "outside_junctions")}.items():
+        n.put(f"sim.alone.{k}", f[name][road]["records_alone"]["mantel_haenszel"], fix(2))
+
+    def cases(name: str, roads: tuple, after: tuple, estimator: str) -> list[Node]:
+        return [f[name][road][a][o][estimator] for road in roads for a in after for o in f[name][road][a].value]
+
+    both, how = ("all_rows", "outside_junctions"), "dev/estimator_simulation.json, over the odds ratios put in"
+    for k, (name, roads, after) in {"all": ("beside_sdc", ("all_rows",), ("as_recorded",)), "out": ("beside_sdc", ("outside_junctions",), ("as_recorded",)),
+                                    "others": ("beside_sdc", both, ("others_too",)), "h1": ("all_followers", ("all_rows",), ("as_recorded",)),
+                                    "h1others": ("all_followers", ("all_rows",), ("others_too",))}.items():
+        e = [r["factor"].value - 1 for r in cases(name, roads, after, "mantel_haenszel")]
+        n.derive(f"sim.mh.{k}.lo", min(e), percent(), f"smallest factor - 1, {how}")
+        n.derive(f"sim.mh.{k}.hi", max(e), percent(), f"largest factor - 1, {how}")
+    data = ("as_recorded", "others_too")
+    n.derive("sim.logit.max", max(abs(r["factor"].value - 1) for r in cases("beside_sdc", both, data, "conditional_logit")), percent(), f"largest |factor - 1|, {how}")
+    hold = [r["studies"]["interval_holds_the_value"].value for r in cases("beside_sdc", both, data, "conditional_logit")]
+    above = [f["beside_sdc"][road][a]["odds_ratio_1"]["mantel_haenszel"]["studies"]["interval_above_it"].value for road in both for a in data]
+    for k, v in (("logit.hold", hold), ("mh.above", above)):
+        n.derive(f"sim.{k}.lo", min(v), percent(), f"smallest share, {how}")
+        n.derive(f"sim.{k}.hi", max(v), percent(), f"largest share, {how}")
+
+
 def reading(n: Numbers, key: str, r: Node, names: dict[str, str]) -> None:
     """One reading of the conference detector; `names` maps the short keys to the columns this file has."""
     fmt = {"nsdc": count, "nhdv": count, "gapsdc": fix(2), "gaphdv": fix(2), "diff": fix(2), "ci": interval(2),
@@ -820,12 +859,55 @@ def near_sdc(n: Numbers, s: str) -> None:
         return
     for limit, k in LIMITS.items():
         for h in HYPOTHESES[1:]:
-            r = x[limit][h]
-            for g in GROUPS:
-                n.put(f"near.{s}.{k}.{h}.n{g}", r[f"n_{g}"], count)
-            if "estimate" in r:
-                n.put(f"near.{s}.{k}.{h}.b", r["estimate"], fix(3))
-                n.put(f"near.{s}.{k}.{h}.ci", r["ci95"], interval(3))
+            difference(n, f"near.{s}.{k}.{h}", x[limit][h])
+
+
+def difference(n: Numbers, key: str, r: Node) -> None:
+    """An adjusted difference with its interval and the events of both groups; in words where a group has too few for a fit."""
+    for g in GROUPS:
+        n.put(f"{key}.n{g}", r[f"n_{g}"], count)
+    if "estimate" in r:
+        n.put(f"{key}.b", r["estimate"], fix(3))
+        n.put(f"{key}.ci", r["ci95"], interval(3))
+    else:
+        for e, words in (("b", "too few"), ("ci", "")):
+            n.derive(f"{key}.{e}", words, str, f"no estimate at {r.source}: a group with fewer than {MIN_EVENTS} events")
+
+
+def more_checks(n: Numbers, s: str) -> None:
+    """s46 and s48, deviations D4 and V2: the other checks of H1 as registered, and H2, H3 and H5 by whether the follower's record is complete."""
+    x = n.block(s, "alike", "post_hoc_h1_lane_strata")
+    if x is None:
+        return
+    blocks = {name: n.block(s, "alike", f"post_hoc_h1_{name}") for name in ("follower_size", "junction", "attempts", "records", "estimators")}
+    odd = {**{k: x[name] for name, k in LANE_STRATA.items()}, "carsize": blocks["follower_size"]["human_followers_4_to_6_m"],
+           "outside": blocks["junction"]["outside_junctions"], "inside": blocks["junction"]["in_junctions"],
+           **{k: blocks["attempts"][name] for name, k in ATTEMPTS.items()}, "completion": blocks["attempts"]["completed_of_resolved"],
+           "lost": blocks["records"]["odds_ratio_lost_cutter"], "lostcounted": blocks["records"]["h1_with_crossed_lost"]}
+    for m in (30, 60):
+        e = blocks["estimators"][f"within_{m}_m"]
+        odd[f"m{m}.mh"] = e["within_segment"]
+        for name, k in (("matched_segments", "segments"), ("matched_strata", "strata")):
+            odd[f"m{m}.{k}"] = e[name]
+    for k, q in odd.items():
+        if "odds_ratio" not in q:                 # a logistic model that diverged
+            continue
+        odds(n, f"more.{s}.{k}", q, "ci95" if "ci95" in q else "ci")
+        held = [name for name in q.value if name.endswith("_in_those_strata")]
+        for g in GROUPS if held else ():
+            n.put(f"more.{s}.{k}.n{g}", q[held[0]][g], count)
+        if "events_sdc" in q:
+            n.put(f"more.{s}.{k}.nsdc", q["events_sdc"], count)
+            n.derive(f"more.{s}.{k}.nhdv", q["events"].value - q["events_sdc"].value, count, f"{q['events'].source} - {q['events_sdc'].source}")
+    for g in GROUPS:
+        n.put(f"more.{s}.completion.{g}", blocks["attempts"]["share_completed_of_resolved"][g], percent())
+        n.put(f"more.{s}.lost.{g}", blocks["records"]["share_lost_cutter"][g], percent())
+    c = n.block(s, "near", "post_hoc_complete_records")
+    if c is None:
+        return
+    for name, k in COMPLETE.items():
+        for h, (group, measure) in MEASURES.items():
+            difference(n, f"more.{s}.{k}.{h}", c[name][group]["regression"][measure])
 
 
 def is_post_hoc(key: str) -> bool:
@@ -856,7 +938,7 @@ def build(results: Path = RESULTS) -> Numbers:
     for s in FILES:
         for part in (family, gap_bands, hazard, checks, responses, headway):
             part(n, s)
-        for part in (post_hoc_h1, curves, like_for_like, near_sdc, compare_post_hoc):       # never a reason to stop: what they miss is listed
+        for part in (post_hoc_h1, curves, like_for_like, near_sdc, more_checks, compare_post_hoc):       # never a reason to stop: what they miss is listed
             try:
                 part(n, s)
             except MissingPath as e:
@@ -867,6 +949,7 @@ def build(results: Path = RESULTS) -> Numbers:
     sizes(n)
     structure(n)
     development_only(n)
+    simulation(n)
     conference(n)
     return n
 

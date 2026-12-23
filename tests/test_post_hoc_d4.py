@@ -3,7 +3,9 @@ The vectorised sums are held against plain loops, the regression against s50.ols
 the code that wrote them."""
 from __future__ import annotations
 
+import hashlib
 import importlib.util
+import json
 import math
 from pathlib import Path
 
@@ -403,3 +405,146 @@ def test_a_small_group_gets_counts_only() -> None:
     d = _dynamics(3, n=60)
     d["mining"], d["lag_is_sdc"] = "neither", np.arange(60) < 9
     assert set(s48.base_regression(d.fillna(0.1), "lag_is_sdc", "response")) == {"n_sdc", "n_hdv"}
+
+
+def test_a_frozen_sample_reads_only_the_pinned_parts(tmp_path, monkeypatch) -> None:
+    s53 = s46.s53
+    monkeypatch.setattr(s53, "PINNED", tmp_path / "pinned.json")
+    monkeypatch.setattr(s53.events, "default_root", lambda: tmp_path)
+    for t in ("opportunity", "attempts", "records"):
+        for split, parts in (("training_20s", 2), ("validation_seg", 1 if t == "records" else 2)):
+            (tmp_path / t / split).mkdir(parents=True)
+            for k in range(parts):
+                (tmp_path / t / split / f"part-00{k}.parquet").write_text(f"{t} {split} {k}")
+    assert s53.main([]) == 0 and not s53.PINNED.exists()                                         # only --write writes
+    assert s53.main(["--write"]) == 0
+    first = s53.PINNED.read_text()
+    pinned = json.loads(first)
+    assert sorted(pinned) == ["attempts/training_20s", "records/training_20s"]                   # the other split is not complete
+    assert pinned["records/training_20s"]["part-001.parquet"] == hashlib.sha256(b"records training_20s 1").hexdigest()
+    part, other = tmp_path / "attempts/training_20s/part-001.parquet", tmp_path / "attempts/validation_seg/part-000.parquet"
+    monkeypatch.setattr(s46.sample, "name", lambda: "dev")
+    assert s46.as_pinned(other) == other
+    monkeypatch.setattr(s46.sample, "name", lambda: "confirm")
+    assert s46.as_pinned(part) == part
+    with pytest.raises(ValueError):
+        s46.as_pinned(other)                                                                     # a table that is not in the file
+    (tmp_path / "records/validation_seg/part-001.parquet").write_text("now complete")
+    assert s53.main(["--write"]) == 0
+    now = json.loads(s53.PINNED.read_text())
+    assert len(now) == 4 and all(now[k] == v for k, v in pinned.items()) and s46.as_pinned(other) == other
+    part.write_text("another table")
+    with pytest.raises(ValueError):
+        s46.as_pinned(part)
+    assert s53.main(["--write"]) == 1 and json.loads(s53.PINNED.read_text()) == now              # never written over
+    (tmp_path / "records/training_20s/part-002.parquet.tmp").write_text("")
+    assert not s53.complete(tmp_path, "training_20s")
+
+
+def test_companions_are_read_as_pinned(tmp_path, monkeypatch) -> None:
+    seen, table = [], pd.DataFrame({"uid": [1], "dev": [False], **dict.fromkeys(s46.RAW[2:], [0])})
+    for t in ("opportunity", "attempts", "records"):
+        (tmp_path / t / "s").mkdir(parents=True)
+        table.to_parquet(tmp_path / t / "s" / "part-000.parquet")
+    monkeypatch.setattr(s46, "as_pinned", lambda p: seen.append(p) or p)
+    monkeypatch.setattr(s46.sample, "keep", lambda dev: ~dev)
+    monkeypatch.setattr(s46.sample, "check_split", lambda uid: None)
+    s46.companions(str(tmp_path / "opportunity/s/part-000.parquet"), None)
+    assert [p.parents[1].name for p in seen] == ["attempts", "records"]
+
+
+# ---- gaps found by single changes of the code (to be appended to tests/test_post_hoc_d4.py) ----------------------------------
+
+def test_lane_changes_are_those_of_the_same_part_and_sample(tmp_path, monkeypatch) -> None:
+    monkeypatch.delenv("WOMD_SAMPLE", raising=False)
+    (tmp_path / "events/training_20s").mkdir(parents=True)
+    for k in (0, 1):
+        uid = [make_uid("training_20s", 3 + 2 * k, 1), make_uid("training_20s", 4 + 2 * k, 1)]
+        pd.DataFrame({"uid": uid, "dev": [True, False], "object_id": 10 * k + 5, "t_on": 1.0, "t_touch": 2.0, "t_x": 3.0, "valid": True}).to_parquet(
+            tmp_path / f"events/training_20s/part-00{k}.parquet")
+    got = s46.lane_changes(str(tmp_path / "opportunity_dev/training_20s/part-001.parquet"))
+    assert got["object_id"].tolist() == [15] and got["dev"].all()
+
+
+def test_alike_takes_the_bands_of_h1_and_the_attempts_of_every_stored_row(monkeypatch) -> None:
+    w, seen = world(9), {}
+    h1 = w["h1"].assign(left=(w["h1"]["side"] == "left").astype(int), lead_gap_f=100.0, lane_end_100=0)
+    monkeypatch.setattr(s46.rl, "columns", lambda rows, rec, ev, tries: seen.update(rec=rec, ev=ev, tries=tries) or rows)
+    x = s46.alike(h1, w["raw"], w["att"].assign(t_reach=w["att"]["t_on"] + 1.0), w["rec"], "lane changes")
+    assert x["gb"].tolist() == [sum(v >= c for c in (5, 10, 20, 40)) for v in h1["lag_gap"]]
+    assert x["vb"].tolist() == [sum(v >= c for c in (8, 15)) for v in h1["v_c"]]
+    assert x["to_left"].tolist() == h1["left"].tolist() and 0 < h1["left"].sum() < len(h1)
+    assert seen["rec"] is w["rec"] and seen["ev"] == "lane changes"
+    assert set(np.flatnonzero(seen["tries"]["touch"].notna())) == {i for i in loops(w)[1] if i is not None}
+
+
+def test_a_car_is_four_to_six_metres_long() -> None:
+    h1 = world(7)["h1"].iloc[:4].assign(uid=1, cutter_id=101, follower_id=[2, 3, 4, 5], sdc=0, y=0, t=1.0)
+    rec = pd.DataFrame({"uid": 1, "object_id": [2, 3, 4, 5, 101], "length": [3.99, 4.0, 5.99, 6.0, 4.5], "t_last": LAST, "run_start": [[0.0]] * 5, "run_end": [[LAST]] * 5})
+    acc: dict = {}
+    s46.follower_size_sums(acc, h1, rec)
+    assert acc["rows"].tolist() == [1, 2, 1]
+
+
+def test_the_pooled_odds_ratio_has_two_thousand_draws(monkeypatch) -> None:
+    drawn = []
+    real = np.random.default_rng
+
+    class Counting:
+        def __init__(self, seed: int) -> None:
+            self.rng = real(seed)
+
+        def multinomial(self, n: int, p: np.ndarray, size: int) -> np.ndarray:
+            drawn.append(size)
+            return self.rng.multinomial(n, p, size=size)
+
+    rng = real(3)
+    x = pd.DataFrame({"uid": rng.integers(0, 40, 800), "sdc": rng.integers(0, 2, 800), "lag_gap": rng.uniform(0, 60, 800), "v_c": 5.0, "done": rng.random(800) < 0.5})
+    x.loc[x["lag_gap"] > 40, "sdc"] = 0                                             # a band with one kind of follower only
+    monkeypatch.setattr(s46.np.random, "default_rng", Counting)
+    r = s46.pooled_odds(x)
+    assert sum(drawn) == 2000 and r["strata_with_both"] == 4
+
+
+def test_near_the_sdc_is_the_distance_of_the_follower_and_counts_have_a_least_size() -> None:
+    d = _dynamics(6).assign(mining="neither", sdc_dist_lag_x=30.0, sdc_dist_cutter_x=5.0, thw_0=1.0, open_3=0.1)
+    out = s48.near_sdc(d, d[~d["is_sdc"]])
+    assert out["within_15_m"]["H2"]["n_hdv"] == 0 < out["within_30_m"]["H2"]["n_hdv"] and s48.NEAR_SDC == (15.0, 30.0, 45.0)
+    few = _dynamics(3, n=80).fillna(0.1).assign(lag_is_sdc=lambda z: np.arange(80) < 15)
+    assert "estimate" in s48.base_regression(few, "lag_is_sdc", "response") and "estimate" not in s48.base_regression(few[1:], "lag_is_sdc", "response")
+
+
+def test_a_lost_crossing_of_a_row_with_a_cut_in_is_not_added() -> None:
+    w = world(3)
+    rows = {r for r, o in zip(loops(w)[1], w["att"]["outcome"], strict=True) if o == "crossed_lost" and r is not None}
+    h1, acc = w["h1"].assign(y=0), {}
+    h1.loc[min(rows), "y"] = 1
+    s46.records_sums(acc, h1, w["raw"], w["att"], w["rec"])
+    assert acc["also"].sum() == len(rows) - 1 > 0
+
+
+def test_limits_belong_to_their_classes() -> None:
+    w, acc, near = world(5), {}, {}
+    s46.attempt_sums(acc, w["h1"], w["raw"], w["att"].assign(reach_max=0.3))
+    assert (acc["y_attempts"] == acc["y_attempts_reach_0.3_m"]).all() and acc["y_attempts"].sum() > 0
+    s46.estimator_sums(near, w["h1"].assign(sdc_dist=30.0))
+    assert all(ps[0]["strata_with_both"] > 0 for ps in near.values())
+    assert s46.FINE_GAP == (2.5, 5.0, 7.5, 10.0, 15.0, 20.0, 30.0, 40.0, 50.0)
+    att = pd.DataFrame({"junction": [False, True, False], "sep_min": [ar.SIDE_BY_SIDE, 9.0, ar.SIDE_BY_SIDE - 0.01]})
+    assert ar.side_by_side(att).tolist() == [True, False, False]
+
+
+def test_s48_main_takes_the_events_with_neither_participant_mined(tmp_path, monkeypatch) -> None:
+    ev, seen = _dynamics(8), {}
+    columns = ("thw_before", "thw_0", "thw_1", "thw_3", "thw_5", "open_3", "recovery_3", "recovery_5")
+    monkeypatch.setattr(s48.sample, "output_file", lambda name: tmp_path / name)
+    monkeypatch.setattr(s48.sample, "stamp", lambda r: r)
+    monkeypatch.setattr(s48.s43, "load", lambda: ev)
+    monkeypatch.setattr(s48.s44, "measure", lambda x: x)
+    monkeypatch.setattr(s48.s44, "contrast", lambda *a: {})
+    for name, f in {"measure": lambda x: x.assign(**dict.fromkeys(columns, 1.0)), "regression": lambda *a: {}, "curves": lambda *a: {}, "near_sdc": lambda *a: {},
+                    "complete_records": lambda dyn, human_cutter, b2: seen.update(dyn=dyn.index, b2=b2.index) or {}}.items():
+        monkeypatch.setattr(s48, name, f)
+    assert s48.main([]) == 0
+    neither = ev["mining"] == "neither"
+    assert seen["dyn"].equals(ev.index[neither]) and seen["b2"].equals(ev.index[neither & ~ev["lag_is_sdc"]])

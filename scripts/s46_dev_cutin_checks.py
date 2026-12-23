@@ -86,9 +86,15 @@ from womdcut import like_for_like as lfl
 from womdcut import record_loss as rl
 from womdcut import sample
 
-_spec = importlib.util.spec_from_file_location("s45", Path(__file__).resolve().parent / "s45_dev_cutin_hazard.py")
-s45 = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(s45)
+
+def _script(name: str):
+    spec = importlib.util.spec_from_file_location(name[:3], Path(__file__).resolve().parent / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+s45, s53 = _script("s45_dev_cutin_hazard"), _script("s53_attempt_tables")
 
 DIST_CUTS = (30.0, 60.0, 100.0)
 DIST_NAMES = ("0-30 m", "30-60 m", "60-100 m", ">100 m")
@@ -330,12 +336,22 @@ def companion(path: str, table: str) -> Path:
     return p.parents[2] / p.parents[1].name.replace("opportunity", table) / p.parent.name / p.name
 
 
+def as_pinned(p: Path) -> Path:
+    """The part `p` of a table of scripts/s25_attempts.py; ValueError on a frozen sample unless it is the one of
+    prereg/attempt_tables.json."""
+    if sample.name() != "dev":
+        want = json.loads(s53.PINNED.read_text()).get(f"{p.parents[1].name}/{p.parent.name}", {}).get(p.name)
+        if want is None or s53.sha256(p) != want:
+            raise ValueError(f"{p} is not the part that {s53.PINNED.name} holds")
+    return p
+
+
 def companions(path: str, filters: list | None) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """(raw, attempts, records) of the sample's scenarios in one stored opportunity part: its rows as stored (columns RAW,
     every follower and target lane) and the two tables of scripts/s25_attempts.py."""
     out = [pq.read_table(path, columns=RAW, filters=filters).to_pandas()]
     for table in ("attempts", "records"):
-        d = pq.read_table(companion(path, table)).to_pandas()
+        d = pq.read_table(as_pinned(companion(path, table))).to_pandas()
         out.append(d[sample.keep(d["dev"])].reset_index(drop=True))
     for d in out:
         sample.check_split(d["uid"])

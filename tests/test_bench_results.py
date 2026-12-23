@@ -171,14 +171,16 @@ def slow_mh(q: pd.DataFrame, keys: list[str], event: str, each: str) -> float:
 def test_draws_and_scene_weights_against_the_likelihood_and_the_sums_written_out() -> None:
     rng = np.random.default_rng(5)
     rows = pd.concat([stored(losing(s, n=4000), "womd", draw=k) for k, s in enumerate((3, 4, 5))], ignore_index=True)
-    rows["cut_in_ahead"] ^= rng.random(len(rows)) < 0.3                     # some have another follower in `complete`
+    for flag in ("cut_in_ahead", "attempt_ahead"):                          # some have another follower in `complete`
+        rows[flag] ^= rng.random(len(rows)) < 0.3
     scenes = scenes_of(rows)
     weight = np.where(np.arange(len(scenes)) == 4, 0.0, rng.uniform(0.1, 2.0, len(scenes)))
     e = fitted(rows, scenes, weight)[1]
     x = rows.assign(w=rows["uid"].map(dict(zip(scenes["uid"], weight, strict=True))))
     x = x[x["w"] > 0]
     near = slow_weights(x)
-    near = near[near["near"]].assign(planted=lambda q: q["cut_in"] / np.where(q["cut_in_ahead"], 1.0, br.PLANTED), first=lambda q: q["sdc"])
+    near = near[near["near"]].assign(first=lambda q: q["sdc"], planted=lambda q: q["cut_in"] / np.where(q["cut_in_ahead"], 1.0, br.PLANTED),
+                                     tried_planted=lambda q: q["attempt"] / np.where(q["attempt_ahead"], 1.0, br.PLANTED))
     now, bands = ["uid", "draw", "step"], ["uid", "draw", "gb", "vb"]
     beside, human = d4.slow_design("beside_sdc", near), near[~near["sdc"] & (near["group"] != 3)]
     far = {name: human[(human["group"] == 1) | far].assign(first=far) for name, far in (("behind", human["lon"] < -15), ("ahead", human["lon"] > 15))}
@@ -191,8 +193,10 @@ def test_draws_and_scene_weights_against_the_likelihood_and_the_sums_written_out
             at_risk = q if event == "done" else q[~q["inside"]]
             assert e[(design, outcome, False)][0][0] == pytest.approx(slow_logit(at_risk, keys, "first", event, each, 3), abs=1e-3), (design, outcome)
     assert e[("beside_sdc", "completed", True)][0][0] == pytest.approx(slow_logit(beside, now, "first", "done", "planted", 3), abs=1e-3)
+    free = beside[~beside["inside"]]
+    assert e[("beside_sdc", "attempts", True)][0][0] == pytest.approx(slow_logit(free, now, "first", "tried", "tried_planted", 3), abs=1e-3)
     for outcome, event, each in (("completed", "done", "cut_in"), ("completed_unweighted", "done", "one"), ("attempts", "tried", "attempt")):
-        want = slow_mh(beside if event == "done" else beside[~beside["inside"]], bands, event, each)
+        want = slow_mh(beside if event == "done" else free, bands, event, each)
         assert e[("beside_sdc_mantel_haenszel", outcome, False)][0][0] == pytest.approx(want, abs=1e-9)
     every = x.assign(done=x["y"], one=1.0, planted=np.where(x["cut_in_ahead"], 1.0, 1.0 / br.PLANTED))
     for planted, each in ((False, "one"), (True, "planted")):

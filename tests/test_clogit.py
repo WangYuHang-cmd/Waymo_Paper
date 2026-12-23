@@ -102,3 +102,57 @@ def test_a_covariate_that_runs_away_leaves_the_others_where_they_would_be_withou
     ref = clogit.fit(x[m][:, [0, 2]], np.ones(m.sum()), y[m], st[m], st[m])
     assert r["converged"] and r["beta"][1] == -clogit.LARGEST and np.isnan(r["cov"][1]).all()
     assert np.allclose(r["beta"][[0, 2]], ref["beta"], atol=1e-3) and np.allclose(np.diag(r["cov"])[[0, 2]], np.diag(ref["cov"]), rtol=1e-3)
+
+
+def small_table(seed: int, strata: int = 20) -> tuple[np.ndarray, ...]:
+    """Three rows per stratum and few strata for ten covariates of very different sizes, as in the smallest cells of deviation D4."""
+    rng = np.random.default_rng(seed)
+    n = 3 * strata
+    gap, lead, own = rng.gamma(1.5, 11.0, n), rng.random(n) < 0.7, rng.random(n) < 0.6
+    x = np.column_stack([rng.integers(0, 2, n), *(np.digitize(gap, (5, 10, 20, 40)) == i for i in range(1, 5)), gap,
+                         np.where(lead, rng.uniform(-5, 60, n), 100.0), lead, np.where(own, rng.uniform(0, 6, n), 10.0), own]).astype(float)
+    eta = 0.12 * gap + 0.05 * x[:, 6] + 4.0 * lead + 0.3 * x[:, 8] + 2.0 * own + rng.gumbel(size=n)
+    st = np.repeat(np.arange(strata), 3)
+    return x, (eta == np.maximum.reduceat(eta, np.arange(0, n, 3))[st]).astype(float), st
+
+
+def test_small_tables_reach_the_maximum_within_the_limits() -> None:
+    """At the maximum over the box the score is zero, or points outwards for a coefficient at the limit."""
+    held = 0
+    for seed in range(60):
+        x, y, st = small_table(seed)
+        r = clogit.fit(x, np.ones(len(x)), y, st, st)
+        b, known, at_limit = r["beta"], np.isfinite(np.diag(r["cov"])), np.abs(r["beta"]) == clogit.LARGEST
+        score, own = y @ x, 0.0
+        for s in np.unique(st):
+            q, e = x[st == s], np.exp((x @ b)[st == s])
+            mean = e @ q / e.sum()
+            score, own = score - mean, own + e @ (q - mean) ** 2 / e.sum()
+        assert r["converged"] and (np.abs(b) <= clogit.LARGEST).all()
+        assert np.abs(score[~at_limit]).max(initial=0) < 1e-6 and (score * b)[at_limit].min(initial=0) > -1e-6
+        assert not known[at_limit | (b == 0)].any() and known[~at_limit & (own > 1e-6)].all() and (np.diag(r["cov"])[known] > 0).all()
+        held += int(at_limit.any())
+    assert 10 < held < 60
+
+
+def test_no_estimate_where_the_maximum_is_not_a_single_point() -> None:
+    x, y, st = rows(9)
+    twice = clogit.fit(np.column_stack([x, x[:, 2]]), np.ones(len(x)), y, st, st)                                              # one covariate given twice
+    assert not twice["converged"] and np.isnan(twice["cov"]).all()
+    few = [clogit.fit(*(q := small_table(seed, 5))[:1], np.ones(15), q[1], q[2], q[2]) for seed in range(30)]                     # five events, ten covariates
+    assert sum(not r["converged"] for r in few) > 5 and all(np.nanmin(np.diag(r["cov"]), initial=0) >= 0 for r in few)
+
+
+def test_the_factor_for_few_clusters() -> None:
+    x, y, st = rows(6, strata=20)
+    one, m = clogit.fit(x, np.ones(len(x)), y, st, st), len(x)
+    two = clogit.fit(np.tile(x, (2, 1)), np.ones(2 * m), np.tile(y, 2), np.r_[st, st + 20], np.r_[st, st + 20])       # every cluster twice
+    assert one["converged"] and np.allclose(one["cov"] / two["cov"], 2 * (20 / 19) / (40 / 39))
+
+
+def test_the_score_is_zero_at_the_estimate() -> None:
+    for seed in range(6):
+        x, y, st = rows(seed, one_event=False)
+        b = clogit.fit(x, np.ones(len(x)), y, st, st)["beta"]
+        up, down = (np.array([log_likelihood(b + h * e, x, y, st) for e in np.eye(3)]) for h in (1e-4, -1e-4))
+        assert np.abs((up - down) / 2e-4).max() < 1e-5

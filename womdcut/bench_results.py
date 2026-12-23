@@ -220,7 +220,7 @@ def estimates(g: dict, name: str, weight: np.ndarray, block: np.ndarray) -> dict
 
 def by_place(g: dict, name: str, weight: np.ndarray, unit: np.ndarray) -> dict:
     """outcome -> like_for_like.by_place; unit: the block of every scene."""
-    x, out = g["rows"][weight[g["rows"]["scene"]] > 0], {}
+    x, out = lfl.several_places(g["rows"][weight[g["rows"]["scene"]] > 0]), {}
     x = x.assign(unit=unit[x["scene"]])
     for outcome, (risk, event, each, _) in outcomes(x, g["records"][name]).items():
         if outcome in UNWEIGHTED:

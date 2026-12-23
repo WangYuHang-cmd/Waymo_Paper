@@ -11,8 +11,8 @@ front of others" comes out too high. Two steps make up for it.
 2. Weights: a recorded cut-in stands for 1 / P cut-ins, P being the probability that such a cutter stays on record as
    long as the cut-in needed (inverse probability of censoring). P has two factors. Up to the instant at which the cutter
    touches the line: the share of the records of cutters with the same kind of follower (GROUPS) and in the same band of the
-   expected distance (CELLS) that go on for so long. From there on: the same share among the cutters that have touched the
-   line, by kind of follower; a car that moves in front of a human follower is hidden by it more often than one that
+   expected distance (CELLS) that go on for so long. From there on: the same share among the near cutters that have touched
+   the line, by kind of follower; a car that moves in front of a human follower is hidden by it more often than one that
    moves in front of the SDC. An attempt (womdcut.attempts) needs the first factor only.
 The end of the segment cuts the rows of an instant alike, whatever their follower, and is not weighted.
 

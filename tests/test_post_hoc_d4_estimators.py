@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 from pathlib import Path
 
 import numpy as np
@@ -104,3 +105,34 @@ def test_junction_blocks_split_h1() -> None:
         want = s46.mantel_haenszel(h1[h1["junction"] == j], 200)
         got = s46.odds(acc[name])
         assert got["log_odds_ratio"] == pytest.approx(want["log_odds_ratio"]) and got["cut_ins_in_those_strata"] == want["cut_ins_in_those_strata"]
+
+
+# ---- gaps found by single changes of the code (to be appended to tests/test_post_hoc_d4_estimators.py; needs `import json`) ---
+
+def test_main_hands_every_block_its_rows(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    parts = {f"part {k}": rows(40, seed=k).assign(uid=lambda z, k=k: z["uid"] + 1000 * k, lead_gap=50.0, side="left") for k in (0, 1)}
+    att = pd.DataFrame({"junction": [False, True, False], "sep_min": [3.5, 3.5, 0.0]})
+    got: dict = {"collect": [], "attempts": [], "result": []}
+    monkeypatch.setattr(s46.sample, "output_file", lambda name: tmp_path / name)
+    monkeypatch.setattr(s46.sample, "stamp", lambda r: r)
+    monkeypatch.setattr(s45, "_paths", lambda: (list(parts), None))
+    monkeypatch.setattr(s45, "parts", lambda: iter(parts.values()))
+    for name, f in {"companion": lambda p, table: tmp_path, "companions": lambda p, filters: (f"raw {p}", att, f"rec {p}"), "lane_changes": lambda p: f"changes {p}",
+                    "alike": lambda *a: a, "attempt_sums": lambda acc, h1, raw, a: got["attempts"].append((raw, len(a))), "follower_size_sums": lambda *a: None,
+                    "records_sums": lambda *a: None, "follower_size_from": lambda *a: {}, "records_from": lambda *a: {}, "attempts_from": lambda *a: {}}.items():
+        monkeypatch.setattr(s46, name, f)
+    monkeypatch.setattr(s46.lfl, "collect", lambda acc, a: got["collect"].append(a))
+    monkeypatch.setattr(s46.lfl, "result", lambda acc, *a: got["result"].append(a) or {})
+    assert s46.main(["--d4-only"]) == 0
+    fits, all_sums = [], {}
+    for (p, d), (h1, raw, _, rec, ev) in zip(parts.items(), got["collect"], strict=True):
+        assert h1.index.equals(d.index[(d["mining"] == "neither") & (d["sdc_dist"] <= 60)]) and (raw, rec, ev) == (f"raw {p}", f"rec {p}", f"changes {p}")
+        fits.append(s45.thin(d.join(s46.matches(d))))
+        s46.estimator_sums(all_sums, d[(d["mining"] == "neither") & (d["sdc_dist"] <= 60)])
+    assert [n for _, n in got["attempts"]] == [3, 1, 3, 1] and got["result"] == [(2000,)]           # all attempts, then those side by side
+    res = json.loads((tmp_path / "cutin_checks.json").read_text())
+    assert res["post_hoc_h1_estimators"] == json.loads(json.dumps(s46.estimators_from(all_sums, pd.concat(fits, ignore_index=True))))
+
+
+def test_the_matched_strata_are_those_of_h1() -> None:
+    assert s46.MATCHED == {"matched_segments": ["uid"], "matched_strata": ["uid", "gb", "vb"]}

@@ -453,7 +453,7 @@ def test_the_key_covers_everything_the_scenes_use() -> None:
                 names |= {f"womdcut/{a.name}.py" for a in node.names}
             elif isinstance(node, ast.ImportFrom) and (node.module or "").startswith("womdcut."):
                 names.add(node.module.replace(".", "/") + ".py")
-        return names | {f"scripts/{q}" for q in re.findall(r'"(s\d\d_\w+\.py)"', text)}
+        return names | {f"scripts/{q}.py" for q in re.findall(r'"(s\d\d_\w+?)(?:\.py)?"', text)}
 
     seen: set[str] = set()
     todo = {"scripts/s63_tgsim_bench.py"}
@@ -463,7 +463,8 @@ def test_the_key_covers_everything_the_scenes_use() -> None:
         todo |= {q for q in used(root / path) if (root / q).exists()} - seen
     harmless = {f"womdcut/{q}.py" for q in (
         "paths", "ingest", "download", "tfrecord", "events", "store", "splits", "proto_io", "sample", "manifest",
-        "external", "bench_results", "like_for_like", "clogit", "window_design")} | {"scripts/s43_dev_interactions.py"}
+        "external", "bench_results", "like_for_like", "clogit", "window_design")} | {
+        "scripts/s43_dev_interactions.py", "scripts/s53_attempt_tables.py"}
     assert seen - harmless == set(s63.CODE), sorted((seen - harmless) ^ set(s63.CODE))
 
     q = [q for q in ast.walk(ast.parse((root / "scripts/s63_tgsim_bench.py").read_text())) if isinstance(q, ast.Attribute)]
