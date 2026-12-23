@@ -758,6 +758,7 @@ def like_for_like(n: Numbers, s: str) -> None:
                 q = x["by_place"][road][outcome][name]
                 if q["log_odds_ratio"].value is not None:
                     odds(n, f"place.{s}.{r}.{k}{OUTCOMES[outcome]}", q, "ci95")
+                    n.put(f"place.{s}.{r}.{k}{OUTCOMES[outcome]}.n", q["events"], count)
     q, key = main_comparison(x), f"like.{s}.{ROADS[MAIN]}.beside"
     b, se = q["log_odds_ratio"].value, q["se"].value
     n.derive(f"{key}.p", math.erfc(abs(b / se) / math.sqrt(2)), pval, f"two-sided p of log_odds_ratio / se of {q.source}")

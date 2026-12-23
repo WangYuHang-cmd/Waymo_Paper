@@ -557,7 +557,7 @@ ALIKE = (
     ("followers beside the SDC, in another lane", "step.{s}.{r}.near.beside"),
     ("lost records made up for", "like.{s}.{r}.beside.mh"),
     ("compared at the same instant", "like.{s}.{r}.beside"),
-    ("The last, varied", None),
+    ("The main comparison, varied", None),
     ("with the covariates of the hazard model", "like.{s}.{r}.beside.adj"),
     ("within 10 m along the road, not 15 m", "like.{s}.{r}.beside10"),
     ("within 20 m", "like.{s}.{r}.beside20"),
@@ -577,6 +577,7 @@ FOLLOWER = {"sdc": ("SDC", SDC_LINE, "-", "o"), "beside": ("human, beside the SD
             "other": ("human, on another road", NEUTRAL, (0, (4, 2.5)), "v")}
 PLACES = (("back45", "> 45"), ("back30", "30\u201345"), ("back15", "15\u201330"), (None, "beside"), ("front15", "15\u201330"), ("front30", "30\u201345"),
           ("front45", "> 45"))
+FEWEST = 10                                # cut-ins (attempts) at a place that is shown
 
 
 def fig9_alike(v: Values, main: str = "conf", second: str = "val") -> Figure:
@@ -586,16 +587,17 @@ def fig9_alike(v: Values, main: str = "conf", second: str = "val") -> Figure:
     top, bottom = 0.50, 0.44
     h = top + sum(heights) + 0.04 + bottom
     fig = canvas(TWO, h)
-    plot_h, w, gap = h - top - bottom, 1.42, 0.92
-    x0 = {"all": 2.52, "out": 2.52 + w + gap}
+    plot_h, w, gap = h - top - bottom, 1.36, 0.96
+    x0 = {"out": 2.36, "all": 2.36 + w + gap}
     ends = [e for _, key in ALIKE if key for s in (main, second) for r in x0 if v.has(f"{key.format(s=s, r=r)}.ci")
             for e in v(f"{key.format(s=s, r=r)}.ci")]
     lo, hi = v("H1.bounds")
-    for r, name in (("all", "All of H1's opportunities"), ("out", "Outside junctions")):
+    low, high = min(0.62, 0.96 * min(ends, default=0.62)), max(2.6, 1.04 * max(ends, default=2.6))
+    for r, name in (("out", "Outside junctions"), ("all", "With junctions")):
         ax = axes(fig, x0[r], bottom, w, plot_h, ylim=(plot_h, 0))
         ax.set_xscale("log")
-        ax.set_xlim(min(0.62, 0.96 * min(ends, default=0.62)), max(2.6, 1.04 * max(ends, default=2.6)))
-        ticks = (0.5, 0.8, 1, 1.25, 1.6, 2, 3) if ends and min(ends) < 0.6 else (0.8, 1, 1.25, 1.6, 2)
+        ax.set_xlim(low, high)
+        ticks = [t for t in ((0.7, 1, 1.4, 2, 2.8) if high / low < 6 else (0.25, 0.5, 1, 2, 4)) if low <= t <= high]
         ax.set_xticks(ticks, [f"{t:g}" for t in ticks])
         ax.minorticks_off()
         ax.set_yticks([])
@@ -610,7 +612,7 @@ def fig9_alike(v: Values, main: str = "conf", second: str = "val") -> Figure:
             yc = y + dy - step / 2
             y += dy
             first = (r, key) == MAIN
-            if r == "all":
+            if r == "out":
                 ax.text(((0.04 if key is None else 0.14) - x0[r]) / w, yc, label, transform=ax.get_yaxis_transform(), ha="left", va="center",
                         fontsize=PT if key is None else SMALL, fontweight="bold" if key in (None, MAIN[1]) else "normal")
             if key is None:
@@ -631,15 +633,15 @@ def fig9_alike(v: Values, main: str = "conf", second: str = "val") -> Figure:
 
 def fig10_records(v: Values, main: str = "conf") -> Figure:
     """Why the followers must be recorded alike: how long cutters stay on record, and cut-ins by the follower's place."""
-    fig = canvas(ONE, 3.95)
-    a = axes(fig, 0.46, 2.42, 2.98, 1.12, xlim=(0, 6.05), ylim=(45, 101))
-    b = axes(fig, 0.46, 0.52, 2.98, 1.28, xlim=(-0.6, 6.6), ylim=(0.38, 2.6))
+    fig = canvas(ONE, 4.12)
+    a = axes(fig, 0.46, 2.52, 2.98, 1.26, xlim=(0, 6.05), ylim=(0, 102))
+    b = axes(fig, 0.46, 0.52, 2.98, 1.28, xlim=(-0.6, 6.6))
     if v.has(f"kept.{main}.sdc.t1"):
         t = np.arange(7)
         for g, (name, color, line, mark) in FOLLOWER.items():
             share = np.concatenate([[100.0], 100 * v.series(f"kept.{main}.{g}", [f"t{k}" for k in t[1:]])])
             a.plot(t, share, color=color, ls=line, lw=1.3, marker=mark, ms=3.4, mfc=color, mec=color, label=name, clip_on=False)
-        a.legend(loc="lower left", handlelength=1.8, borderaxespad=0.1, labelspacing=0.2)
+        a.legend(loc="lower left", handlelength=1.8, borderaxespad=0.1, labelspacing=0.15)
         a.set_xlabel("time after the opportunity (s)")
         a.set_ylabel("still on record (%)")
         hgrid(a)
@@ -647,26 +649,31 @@ def fig10_records(v: Values, main: str = "conf") -> Figure:
         pending(a, "deviation D4")
     title(a, "a", "Cutters still on record, by follower", dx=-30)
     if v.has(f"place.{main}.out.sdc.or"):
+        ends = []
         for dx, o, name, color, fill in ((-0.12, "", "completed cut-ins", INK, INK), (0.12, ".try", "attempts", INK, "white")):
             for i, (k, _) in enumerate(PLACES):
                 key = f"place.{main}.out.{k}{o}"
-                if k is not None and v.has(f"{key}.or"):
+                if k is not None and v.has(f"{key}.or") and v(f"{key}.n") >= FEWEST:
+                    ends += v(f"{key}.ci")
                     b.vlines(i + dx, *v(f"{key}.ci"), color=color, lw=1.0, zorder=4)
                     b.plot(i + dx, v(f"{key}.or"), ls="none", marker="s", ms=4.6, mfc=HUMAN if fill == INK else "white", mec=HUMAN, mew=1.0, zorder=5,
                            label=name if i == 0 else None)
             key = f"place.{main}.out.sdc{o}"
+            ends += v(f"{key}.ci")
             b.vlines(3 + dx, *v(f"{key}.ci"), color=color, lw=1.0, zorder=4)
             b.plot(3 + dx, v(f"{key}.or"), ls="none", marker="o", ms=5.2, mfc=SDC if fill == INK else "white", mec=SDC_LINE, mew=1.0, zorder=5)
         b.set_yscale("log")
+        b.set_ylim(min(0.45, 0.94 * min(ends)), 1.45 * max(1.5, *ends))                  # room for the legend
         b.minorticks_off()
-        ticks = (0.5, 0.7, 1, 1.4, 2)
+        ticks = [t for t in (0.25, 0.35, 0.5, 0.7, 1, 1.4, 2) if t >= b.get_ylim()[0]]
         b.set_yticks(ticks, [f"{t:g}" for t in ticks])
         b.axhline(1, color=INK, lw=0.7, zorder=1)
         b.set_xticks(range(len(PLACES)), [name for _, name in PLACES])
         for i, side in ((1, "behind the SDC (m)"), (5, "ahead of the SDC (m)")):
             b.text(i, -0.27, side, transform=b.get_xaxis_transform(), ha="center", va="top", fontsize=PT)
         b.set_ylabel("odds vs. human beside")
-        b.annotate("SDC", (3, v(f"place.{main}.out.sdc.ci")[1]), (0, 3), textcoords="offset points", ha="center", va="bottom", fontsize=SMALL)
+        b.annotate("SDC", (3, min(v(f"place.{main}.out.sdc{o}.ci")[0] for o in ("", ".try"))), (0, -3), textcoords="offset points", ha="center", va="top",
+                   fontsize=SMALL)
         b.legend(loc="upper left", handletextpad=0.1, borderaxespad=0.1, labelspacing=0.2, ncol=2, columnspacing=0.8)
         hgrid(b)
     else:
