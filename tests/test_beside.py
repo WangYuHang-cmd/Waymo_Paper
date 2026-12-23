@@ -90,7 +90,8 @@ def test_lanes_that_count_differently_farther_along_the_road() -> None:
 
 def test_without_lanes_it_is_d4s_main_comparison_and_its_odds_by_place() -> None:
     rows, x, records = world(1.3, 900, seed=7)
-    same: dict = {}
+    here = ((x["sdc"] == 0) | (np.arange(len(x)) // 5 % 3 > 0)).to_numpy()                    # at every third instant the reference vehicle has no cutter
+    rows, x, same = rows[here].reset_index(drop=True), x[here].reset_index(drop=True), {}
     lfl.collect(same, x)
     r = lfl.result(same, 20)
     c = comparison((rows, x, records))
@@ -100,6 +101,8 @@ def test_without_lanes_it_is_d4s_main_comparison_and_its_odds_by_place() -> None
             assert got["log_odds_ratio"] == pytest.approx(want["log_odds_ratio"], abs=1e-7) and got["se"] == pytest.approx(want["se"], rel=1e-6), (outcome, name)
     held = r["designs"]["outside_junctions"]["beside_sdc"]["completed"]["conditional_logit"]["events_in_those_strata"]
     assert c.odds("beside")["events_in_those_strata"] == {"sdc": held["sdc"], "human_beside_sdc": held["hdv"], "human_elsewhere": 0}
+    more = c.odds("beside, lanes")["events_in_those_strata"]                                  # with the lanes also the instants of two humans beside it alone
+    assert more["sdc"] == held["sdc"] and more["human_beside_sdc"] > 1.2 * held["hdv"]
 
 
 def test_parts_units_and_rows_without_a_lane() -> None:

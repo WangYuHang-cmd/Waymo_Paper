@@ -14,6 +14,8 @@ ESTIMATORS  (rows, lanes): conditional logit within the instant (womdcut.clogit)
                     is beside it. The odds ratio is still that of the reference vehicle against those beside it.
             lanes   the number of lanes to the kerb as a covariate (CLASSES): `none` of it; `alike` at every place along the road; or `by_place`, with
                     odds of their own for the followers beside the reference vehicle (and itself) and for those farther along the road.
+            Without the lanes these are the estimates of like_for_like, from the instants with followers at two places. With them an instant also
+            counts if its followers are at one place but in lanes of two CLASSES: it tells the odds of the lanes, not those of the reference vehicle.
 OUTCOMES    those of like_for_like, e.g. `completed` and `attempts`.
 
     acc = {}
@@ -46,7 +48,7 @@ SPEEDS = ("below_8_m_s", "8_to_15_m_s", "above_15_m_s")                         
 GAPS = ("below_5_m", "5_to_10_m", "10_to_20_m", "20_to_40_m", "above_40_m")          # lag gap: H1's bands
 FAR, LONG, SLOW = 100.0, 10.0, 1.0       # m and s: the gap and the headway ahead of a follower count as at most this; m/s: the least speed in a headway
 HOW = {"speed_m_s": "speed", "gap_ahead_m": "gap", "headway_s": "headway"}
-KEPT = ["uid", "step", "sdc", "y", "group", "cell", "lon", "lat", "need", "line", "touch", "reach", "inside", "band", "lag_gap", "vb"]
+KEPT = ["uid", "step", "sdc", "y", "group", "cell", "lon", "lat", "need", "line", "touch", "reach", "inside", "band", "lag_gap", "v_c", "vb"]
 
 
 # ---- the rows ----------------------------------------------------------------------------------------------
@@ -99,7 +101,7 @@ class Comparison:
         if among is not None:
             i &= among
         x = self.rows if band is None else self.rows.assign(band=band)
-        return counted(x[i], event[i], weight[i])
+        return counted(x[i] if ESTIMATORS[estimator][1] != "none" else x[i].assign(kerb=0), event[i], weight[i])
 
     def odds(self, estimator: str, outcome: str = "completed", among: np.ndarray | None = None, band: np.ndarray | None = None) -> dict:
         return fit(self.counted(estimator, outcome, among, band), ESTIMATORS[estimator][1])
