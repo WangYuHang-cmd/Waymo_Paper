@@ -132,7 +132,7 @@ def by_city(acc: dict, city: pd.Series, cluster: pd.Series) -> dict:
     where = city.reindex(np.concatenate(acc["uids"])).to_numpy()
     out = {}
     for c in sorted(city.unique()):
-        part = {k: [r[where[r["segment"].to_numpy()] == c] for r in acc[k]] for k in ("rows", "lane_rows")}
+        part = {k: [r[where[r["segment"].to_numpy()] == c] for r in acc[k]] for k in ("rows", "lane_rows", "place_rows")}
         out[c] = main_estimate(lfl.result({**acc, **part}, nh.BOOT, cluster=cluster)) if sum(len(r) for r in part["rows"]) else None
     return out
 
