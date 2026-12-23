@@ -19,4 +19,8 @@ python qc/review_packet.py                       # writes review.html and key.cs
 #   open review.html in a browser, label (the page keeps the labels while it is closed), download them as CSV; leave key.csv unread
 python qc/review_score.py --packet DIR labels_A.csv [labels_B.csv]        # results/dev/review.json: shares with intervals, kappa of two raters
 ```
+The score is given for all items, for those outside junctions, and for those in one: in a junction the lanes are turning paths drawn on
+the map, most cut-ins counted there are none (`qc/junction_cut_ins.py`), and the paper's main comparison leaves junctions out. The key does
+not say which items these are; the flag is looked up in the stored opportunities when the labels are scored.
+
 The page holds positions from WOMD, whose licence forbids passing them on: it stays on the machine where it was made.

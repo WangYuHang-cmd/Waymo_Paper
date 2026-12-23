@@ -5,7 +5,10 @@
 Joins the exported labels with DIR/key.csv. By class and kind of follower: the answers to question 1, and the share that confirms the class among
 the answers that are not "cannot tell" (completed: "changed"; returned: "returned"; other: not "none"; none: "none") with a Wilson interval; the
 difference SDC - human with Newcombe's interval; the shares for the follower (question 2) and the onset (question 3), over the items whose class is
-confirmed. With two raters: Cohen's kappa of question 1, and the shares by rater. Writes results/dev/review.json (aggregates only).
+confirmed. With two raters: Cohen's kappa of question 1, and the shares by rater. All of it for all items, for those outside junctions and for those in
+one (WHERE): in a junction the lanes of the map are turning paths, and most cut-ins counted there are none (qc/junction_cut_ins.py). The key does not
+say which items these are; the flag is taken from the stored opportunities when the labels are scored. Writes results/dev/review.json (aggregates
+only).
 """
 from __future__ import annotations
 
@@ -14,11 +17,15 @@ import json
 import math
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
+import pyarrow.parquet as pq
 
-from womdcut import paths
+from womdcut import events, paths
 
 CONFIRMS = {"completed": {"changed"}, "returned": {"returned"}, "other": {"changed", "returned"}, "none": {"none"}}
+WHERE = {"all": (0, 1), "outside_junctions": (0,), "in_junctions": (1,)}
+ROW = ["uid", "t", "cutter_id", "side", "follower_id"]
 
 
 def wilson(k: int, n: int, z: float = 1.96) -> list[float] | None:
@@ -72,12 +79,27 @@ def score(d: pd.DataFrame) -> dict:
     return out
 
 
+def junction_of(key: pd.DataFrame, files: list[Path]) -> np.ndarray:
+    """1 for each item whose row has a lane in a junction, else 0, from the stored opportunities `files`. Where the row was stored for several
+    target lanes, the one with the lag gap of the item."""
+    uids = [int(u) for u in key["uid"].unique()]
+    found = pd.concat([pq.read_table(f, columns=[*ROW, "lag_gap", "junction"], filters=[("uid", "in", uids)]).to_pandas()
+                       for f in files if pq.read_metadata(f).num_columns > 1])          # a part without rows holds no columns
+    x = key[[*ROW, "lag_gap"]].assign(item=np.arange(len(key)), step=np.rint(key["t"] * 10)).drop(columns="t")
+    m = x.merge(found.assign(step=np.rint(found["t"] * 10)), on=[*(k for k in ROW if k != "t"), "step"], suffixes=("", "_stored"))
+    m = m.assign(off=(m["lag_gap"] - m["lag_gap_stored"]).abs()).sort_values("off").drop_duplicates("item").set_index("item")
+    if len(m) != len(key) or not (m["off"] < 1e-3).all():
+        raise ValueError("items without their row: another opportunity table?")
+    return m["junction"].reindex(range(len(key))).to_numpy(int)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--packet", type=Path, required=True)
     ap.add_argument("labels", type=Path, nargs="+")
     a = ap.parse_args(argv)
     key = pd.read_csv(a.packet / "key.csv", dtype={"item": str})
+    key["junction"] = junction_of(key, sorted((events.default_root() / "opportunity_dev" / "training_20s").glob("part-*.parquet")))
     raters = []
     for f in a.labels:
         lab = pd.read_csv(f, dtype=str)
@@ -85,7 +107,7 @@ def main(argv: list[str] | None = None) -> int:
             raise SystemExit(f"{f} belongs to another packet")
         raters.append(key.merge(lab[["item", "rater", "q1", "q2", "q3"]], on="item", how="left", validate="one_to_one"))
     res = {"packet": str(key["packet"].iloc[0]), "items": len(key),
-           "raters": {f"rater_{i + 1}": score(d) for i, d in enumerate(raters)}}
+           "raters": {f"rater_{i + 1}": {name: score(d[d["junction"].isin(flags)]) for name, flags in WHERE.items()} for i, d in enumerate(raters)}}
     if len(raters) == 2:
         res["kappa_q1"] = kappa(raters[0]["q1"], raters[1]["q1"])
     out = paths.RESULTS / "dev" / "review.json"

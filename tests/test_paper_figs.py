@@ -143,17 +143,26 @@ def test_the_results_on_nuplan_are_read_once_they_exist(numbers: pn.Numbers, tmp
     results = tmp_path / "results"
     shutil.copytree(pn.RESULTS, results)
     shutil.copy(pn.RESULTS / "external" / "dev" / dry_run, results / pn.NUPLAN)
+    raw = json.loads((results / pn.NUPLAN).read_text())
     n = pn.build(results)
     e = {k: v["value"] for k, v in n.entries.items()}
     assert not any(pn.NUPLAN in p for p in n.pending) and not re.search(r"\bnan\b|None", " ".join(v["text"] for k, v in n.entries.items() if ".nu." in k or k.startswith("nu.")))
+    main = raw["first_question"]["N1"]
+    assert e["nu.N1.or"] == pytest.approx(math.exp(main["log_odds_ratio"])) and e["nu.N1.decision"] in ("difference", "equivalent", "inconclusive")
+    assert e["nu.reading"] == raw["first_question"]["reading"]["row"] and e["nu.N1.nsdc"] == main["events_in_those_strata"]["sdc"]
+    assert {f"nu.{h}.{k}" for h in ("H2", "H3", "H4") for k in ("b", "ci", "pholm", "decision", "reading", "minus.ci")} <= set(e) and "nu.H3.roughnoise.reading" in e
+    few = {k[:-len(".nsdc")] for k in e if re.match(r"(nu|kerb\.nu|like\.nu|step\.nu)\..*\.nsdc$", k) and e[k] < 15 and "nu.N1" not in k and not re.match(r"nu\.H[2-5]$", k[:-len(".nsdc")])}
+    assert not any(f"{k}.or" in e or f"{k}.over.or" in e for k in few)                 # the plan: fewer than 15 cut-ins of a kind, their numbers only
     if dry_run == "nuplan_h1_womd_dev.json":                                       # the script run on the development subset: its estimates again
-        same = [k for k in e if re.match(r"(like|step|place)\.dev\..*\.(or|n|nsdc|nhdv)$", k)]
+        same = [k for k in e if re.match(r"(like|step|place)\.dev\..*\.(or|n|nsdc|nhdv)$", k) and k.replace(".dev.", ".nu.", 1) in e]
         assert len(same) > 200 and all(e[k.replace(".dev.", ".nu.", 1)] == pytest.approx(e[k]) for k in same)
-        assert e["nu.H1.or"] == pytest.approx(e["H1.dev.or"], abs=1e-3) and e["nu.N2.or"] == 1.0 and e["nu.H4.minus.b"] == 0.0
-        assert "nu.n.segments" not in e and "like.nu.out.beside.reading" not in e   # D4's rule is for WOMD; nuPlan has the family's
+        kerb = [k for k in e if re.match(r"kerb\.dev\..*\.(or|nsdc|nbeside|nelse|none|one|two|more)$", k)]
+        assert len(kerb) > 40 and all(e[k.replace(".dev.", ".nu.", 1)] == pytest.approx(e[k]) for k in kerb)
+        assert e["nu.H1.or"] == pytest.approx(e["H1.dev.or"], abs=1e-3) and e["nu.H4.minus.b"] == 0.0
+        assert "nu.n.segments" not in e and "like.nu.out.beside.reading" not in e   # D4's rule is for WOMD; nuPlan has the plan's
     else:
-        assert e["nu.n.segments"] == 1272 and "nu.city.lasvegas.or" in e and "nu.city.boston.or" not in e
-    assert e["nu.N1.decision"] in ("difference", "equivalent", "inconclusive")
+        assert e["nu.n.segments"] == 1272 and "nu.city.lasvegas.nsdc" in e and "nu.city.boston.or" not in e
+        assert len(few) > 50
 
 
 def test_the_results_of_the_bench_are_read_once_they_exist(numbers: pn.Numbers, tmp_path: Path) -> None:

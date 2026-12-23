@@ -675,10 +675,10 @@ SOURCES = {"womd": ("WOMD, the SDC", SDC, SDC_LINE, "o"), "nuplan": ("nuPlan, dr
            "tgsim": (None, "white", INK, "^")}
 OUTSIDE = (                                # (row, key, source); a row without a key is a heading
     ("a", "Cut-ins ahead of the recording vehicle", (
-        ("Against followers beside it, recorded alike", None, None),
+        ("Against followers beside it; nuPlan: in like lanes", None, None),
+        ("WOMD", "place.conf.out.sdc", "womd"), ("nuPlan", "nu.N1", "nuplan"),
+        ("The same instants, whatever their lanes", None, None),
         ("WOMD", "like.conf.out.beside", "womd"), ("nuPlan", "like.nu.out.beside", "nuplan"),
-        ("Its lane against others, without it", None, None),
-        ("WOMD", "like.conf.out.lane", "womd"), ("nuPlan", "like.nu.out.lane", "nuplan"),
         ("H1 as registered: every follower", None, None),
         ("WOMD", "H1.conf", "womd"), ("nuPlan", "nu.H1", "nuplan"))),
     ("b", "Factor that the viewpoint adds (TGSIM)", (
