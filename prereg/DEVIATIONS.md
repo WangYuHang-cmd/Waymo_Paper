@@ -264,3 +264,96 @@ at the main branch with `WOMD_SAMPLE=validation WOMD_ALLOW_DEVIATION=V2`, writin
 about a quarter of the events its intervals are twice as wide, so it serves as a check of direction. The mean of the
 two main estimates weighted by their inverse variances is given beside them as a summary of both samples; it has no
 reading of its own.
+
+## D5
+
+2026-12-23. Post hoc; decided when the results of D4 and V2 were known, and written before any of it was run on the
+confirmation part or on the validation split. No result on file changes, and D4's main comparison keeps its reading.
+
+**Why.** D4's control compares human followers 15 to 40 m ahead of the SDC, those in its lane against those in other
+lanes. On the confirmation part it gave 1.74 [1.27, 2.39], more than the main comparison (1.33 [1.04, 1.69]). The paper
+therefore says that the lane of the SDC may account for some or all of the excess in front of it. As a yardstick for the
+main comparison the control has four faults:
+1. It is not its counterpart. The main comparison sets the SDC against vehicles beside it: two lanes that both hold a
+   vehicle at this place. The control sets the SDC's lane against all other lanes, also those that hold none. A vehicle
+   is more likely to be found in a lane that many drivers enter, so a lane that holds one may have more cut-ins than
+   the other lanes do on average, whoever drives there. (Side calculation on the development subset, without weights: with
+   the human vehicles beside the SDC in its place the control gives 1.43 [0.78, 2.60], with every human follower 1.43 [0.99, 2.06].)
+2. It tells lanes by the distance across the SDC's heading (less than 1.5 m). In a curve of 300 m radius a follower 40 m
+   ahead in the SDC's own lane is 2.7 m aside and counts as one in another lane, which pulls the control towards 1.
+3. The ratio of the main comparison to the control (0.76 [0.51, 1.13]) takes the two as independent, although they come
+   from the same segments.
+4. It learns from few instants, so that this ratio is imprecise.
+
+**What is added** (`womdcut/lane_match.py`, `scripts/s54_lane_match.py`, writing files `lane_match` of their own). Rows,
+outcomes, weights, bands and the estimator are D4's, outside junctions; `s43` to `s50` are as they were.
+
+*The lane of a follower.* A human follower that drives with the SDC, farther ahead or behind, is in the SDC's lane if its
+lane on the map is the SDC's or one that follows it (up to 4 links on, beginning at most 100 m beyond its end; behind the
+SDC, if the SDC's lane follows the follower's). It is in a neighbour's lane if the same holds for the lane of a vehicle
+beside the SDC: one that drives with it, in another lane, with the centre within 15 m along the road, as in the main
+comparison, whether or not a cut-in in front of it is possible. Otherwise it is in a third lane. A follower whose lane
+goes on from both is left out. The lanes are the causal estimates behind the opportunity rows.
+
+*Main estimates* (`together.ahead.map.completed`). One conditional logistic regression within the instant holds the rows
+of D4's main comparison (the SDC and the human followers beside it) and those of the human followers 15 to 60 m ahead of
+the SDC. Each follower is described by its lane (the SDC's, a neighbour's, a third one) and its place along the road
+(beside the SDC, 15 to 30 m ahead, 30 to 60 m ahead), and the SDC by an indicator of its own as well. H1's bands are
+covariates as before, and the standard errors are clustered by segment. The weights of the followers farther ahead come from curves
+by lane (told by place) and expected distance, as in D4's control, from the rows 15 to 60 m ahead. Two ratios:
+- `lane`: a human follower in the SDC's lane against one in a neighbour's lane, at the same place along the road;
+- `beyond_the_lane`: the SDC against a human follower in its lane and at its place, on the assumption that the lane
+  multiplies the odds by the same factor at the SDC as ahead of it.
+Their product, `sdc_vs_beside`, estimates what D4's main comparison estimates, from more instants.
+
+**Reading, fixed now** (95% intervals; no correction for the two estimates):
+(a) `beyond_the_lane` above 1: drivers cut in more often in front of the SDC than in front of a human driver in its lane.
+    The paper says so with this factor, and no longer that the lane may account for all of the excess. If `lane` lies
+    above 1 as well, it says that the lane accounts for a part.
+(b) Otherwise, `lane` above 1: drivers enter the SDC's lane more often whoever drives there, and the data do not show
+    that anything is left for the SDC. The paper keeps its sentence that the lane may account for some or all of the
+    excess, with these numbers in place of the control's.
+(c) Otherwise: undecided. The paper says that the data do not tell the SDC from its lane, with both numbers. If the 90%
+    interval of `lane` lies inside 0.80 to 1.25, it says instead that the two lanes do not differ by as much as the plan
+    calls relevant, so that the lane does not explain the excess.
+If `beyond_the_lane` lies below 1, the paper says that drivers cut in less often in front of the SDC than in front of a
+human driver in its lane. In every case the article or its supplement keeps D4's control, says that this analysis was
+designed after it was known, and leaves D4's main comparison its factor.
+
+**Companions**, descriptive, all reported:
+- `ahead_and_behind`: the same with the human followers 15 to 45 m behind the SDC as well. It is more precise but not the
+  main one: a cutter that moves in front of a follower behind the SDC moves in behind the SDC, which may itself be a
+  reason to do so or not to;
+- attempts in place of completed cut-ins, cut-ins without weights, lanes told by the distance across the SDC's heading;
+- `lane`: by pairs of lanes and for each range (15 to 40 m and 15 to 60 m ahead, 15 to 45 m behind), the SDC's lane
+  against a neighbour's and against all others as in D4, each fitted together with the main comparison, so that the
+  interval of their ratio allows for the segments they share;
+- `main_checks`, on D4's main comparison itself: standard errors over drives in place of segments; the segments that share
+  no time with another one alone; a jackknife over 50 parts of the segments that estimates the weights anew each time.
+
+**What the data can tell.** On the development subset the standard errors of the two log ratios are 0.30 and 0.39, that of
+the main comparison is 0.31 there and was 0.12 on the confirmation part; so 0.12 and 0.16 are to be expected. If the factor left
+for the SDC were 1.33 or 1.50, the run would end in case (a) with probability 0.44 or 0.73. If the factor of the lane were 1.33 or
+1.50, `lane` would lie above 1 with probability 0.66 or 0.92.
+
+**How the design was arrived at.** The first version had the pairs only (commit ee98c6d). Its ratio of the main comparison to
+the pair 15 to 40 m ahead, 1.41 [0.49, 4.03], had a standard error of 0.54; the one model was added because it uses the instants
+at which one of the four kinds of follower is missing. Earlier side calculations, without weights and with lanes told by
+place, gave between 0.87 and 1.54 for the SDC's lane against a neighbour's, by range and outcome.
+
+**On the development subset** (`results/dev/lane_match.json`): `lane` 1.09 [0.61, 1.95], `beyond_the_lane` 1.23 [0.57, 2.67],
+which is case (c), from 45 cut-ins in front of the SDC, 26 in front of human followers in its lane, 89 in neighbours' lanes and 6
+in third lanes. With the followers behind the SDC 1.21 [0.80, 1.81] and 1.09 [0.61, 1.96]; attempts 1.27 [0.79, 2.05] and 1.30
+[0.71, 2.36], with the followers behind 1.40 [1.02, 1.92] and 1.06 [0.69, 1.63]. The checks leave the standard error of the
+main comparison as it was (0.307 over drives, 0.309 by the jackknife, 0.306 before); on the independent segments alone the
+estimate is 1.12 [0.55, 2.27].
+
+**Results affected.** None on file. Confirmation part: one run from the branch `confirm-d5` (that of D4 with these files) with
+`WOMD_ALLOW_DEVIATION=D5`, writing `results/confirm/lane_match.D5.json`. The script refuses to write unless its main comparison
+equals that of `cutin_checks.D4.json`.
+
+## V3
+
+2026-12-23. The analysis of D5 on the validation split, run once from the main branch with `WOMD_SAMPLE=validation
+WOMD_ALLOW_DEVIATION=V3`, writing `results/validation/lane_match.V3.json`. The standard errors will be about 0.25 and 0.33, so it
+serves as a check of direction and has no reading of its own.
