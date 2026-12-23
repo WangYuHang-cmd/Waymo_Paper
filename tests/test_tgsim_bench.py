@@ -25,6 +25,7 @@ import _mini_tgsim as mini  # noqa: E402
 
 from womdcut import events, external, paths, sample, store, tgsim, vantage  # noqa: E402
 from womdcut import lanegraph as lg  # noqa: E402
+from womdcut import like_for_like as lfl  # noqa: E402
 
 
 def load(name: str) -> ModuleType:
@@ -121,12 +122,10 @@ def test_the_rows_are_those_of_the_womd_scripts(which, request, tmp_path, anythi
     pd.testing.assert_frame_equal(got[want.columns].drop(columns="uid"), want.drop(columns="uid"), check_dtype=False)
     assert set(got["group"]) == {0, 1, 2}                                            # one direction of travel
     c = s63.compact(got)
-    assert (c["setting"] == "complete").all() and (c["draw"] == 0).all()
-    assert (c["band"] == want["gb"] * 3 + want["vb"]).all()
-    for name in ("cutter_id", "group", "cell", "sdc", "y", "near", "inside", "lost"):
-        assert (c[name] == want[name]).all()
-    for name in ("lon", "left", "need", "line", "touch"):
-        assert np.allclose(c[name], want[name], equal_nan=True)
+    assert (c["setting"] == "complete").all() and (c["draw"] == 0).all() and (want["junction"] == 0).all()
+    assert (c["step"] == np.rint(want["t"] * 10)).all() and set(lfl.COVARIATES) < set(c)
+    for name in set(s63.STORED) - {"step", "cut_in_ahead", "attempt_ahead"}:
+        assert np.allclose(c[name].astype(float), want[name].astype(float), equal_nan=True), name
 
 
 def test_views_together_give_the_rows_of_each_alone(clean, womd) -> None:
@@ -134,6 +133,19 @@ def test_views_together_give_the_rows_of_each_alone(clean, womd) -> None:
     for n, view in enumerate((clean, womd)):
         alone = rows_of([view]).drop(columns=["uid", "cut_in_ahead", "attempt_ahead"])
         pd.testing.assert_frame_equal(x[x["uid"] == n].reset_index(drop=True)[alone.columns], alone)
+
+
+def test_beside_is_within_15_m_in_another_lane(tmp_path) -> None:
+    """The kind of follower against the lanes and places of the scene, whose road is straight along x."""
+    s = tgsim.scene(run_of(tmp_path, replace(BETWEEN, s0=88.0)), 77, T0, radius=s63.SCENE_M)     # 12 m behind the reference
+    x = s63.compact(rows_of([s63.see(s, lg.build(s.map))]).assign(cutter_id=lambda q: q["follower"]))
+    track, ref = np.searchsorted(s.object_id, x["cutter_id"]), s.sdc_track_index       # the follower in the cutter's place
+    lane, place = (v[track, x["step"]] - v[ref, x["step"]] for v in (s.extra["lane"].astype(int), s.xyz[..., 0]))
+    close, own = np.abs(place) <= 15.0, lane == 0
+    assert (x["group"] == np.select([track == ref, close & ~own], [0, 1], 2)).all()
+    assert (close & own & (track != ref)).sum() > 10 and set(x["group"]) == {0, 1, 2}
+    assert np.allclose(x["lon"], place, atol=0.3)                                    # to the left; a label is the nearest lane
+    assert (np.abs(x["lat"] - lane * mini.WIDTH) < 0.5 * mini.WIDTH + 0.3).all() and {-1, 1} <= set(np.sign(x["lat"]))
 
 
 def test_the_scripted_cut_ins_are_found_ahead_of_the_right_followers(clean) -> None:
@@ -410,18 +422,23 @@ def test_windows_chunks_and_key(world, monkeypatch) -> None:
 
 
 def test_the_code_in_the_key(tmp_path) -> None:
-    def key(text: str) -> str:
+    def key(text: str, *names: str) -> str:
         (tmp_path / "m.py").write_text(text)
-        return s63.code_of(tmp_path / "m.py")
+        return s63.code_of(tmp_path / "m.py", names)
 
-    one = key('"""A."""\ndef f(x):\n    """B."""\n    return x\n\ndef main():\n    return 1\n')
-    assert one == key('"""C."""\ndef f(x):\n    # words\n    return x\n\ndef main():\n    return 2\n')
-    assert one != key('"""A."""\ndef f(x):\n    """B."""\n    return x + 1\n\ndef main():\n    return 1\n')
+    text = '"""A."""\nA, B = 1, 2\nC: int = A\n\ndef f(x):\n    """B."""\n    return g(x)\n\ndef g(x):\n    return x + C\n\ndef h():\n    return B\n'
+    for names in ((), ("f",)):
+        one = key(text, *names)
+        assert one == key(text.replace('"""B."""', "# words").replace('"""A."""', '"""C."""'), *names)
+        assert one != key(text.replace("x + C", "x - C"), *names) and one != key(text.replace("1, 2", "3, 2"), *names)
+        assert (one == key(text.replace("return B", "return 0"), *names)) == bool(names)     # h is not used by f
+    with pytest.raises(KeyError):
+        key(text, "unknown")
 
 
-def test_the_key_covers_every_module_the_scenes_use() -> None:
+def test_the_key_covers_everything_the_scenes_use() -> None:
     """Every module that the work on a scene imports or loads as a script, directly or not, is hashed, apart from those
-    without influence on it."""
+    without influence on it; where only some definitions of a module are, they are all that is used of it."""
     root = _here.parent
 
     def used(path: Path) -> set[str]:
@@ -441,5 +458,10 @@ def test_the_key_covers_every_module_the_scenes_use() -> None:
         todo |= {q for q in used(root / path) if (root / q).exists()} - seen
     harmless = {f"womdcut/{q}.py" for q in (
         "paths", "ingest", "download", "tfrecord", "events", "store", "splits", "proto_io", "sample", "manifest",
-        "external", "bench_results", "window_design")}                               # the windows themselves are hashed
+        "external", "bench_results", "like_for_like", "clogit", "window_design")} | {"scripts/s43_dev_interactions.py"}
     assert seen - harmless == set(s63.CODE), sorted((seen - harmless) ^ set(s63.CODE))
+
+    q = [q for q in ast.walk(ast.parse((root / "scripts/s63_tgsim_bench.py").read_text())) if isinstance(q, ast.Attribute)]
+    for name, file in (("rl", "womdcut/record_loss.py"), ("s44", "scripts/s44_dev_response_dynamics.py"),
+                       ("s46", "scripts/s46_dev_cutin_checks.py"), ("s46.s45", "scripts/s45_dev_cutin_hazard.py")):
+        assert {a.attr for a in q if ast.unparse(a.value) == name} - {"s45"} <= set(s63.CODE[file])

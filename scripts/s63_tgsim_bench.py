@@ -18,7 +18,8 @@ Rows      H1's, with the columns of deviation D4: opportunities as in scripts/s2
           a marked row of the clean scene (tgsim.MASKS) between MARKS_FROM and MARKS_TO about the row's instant t: that
           covers a lane change that starts at the row, and rows with and without one are treated alike. A row (C, side,
           t) is also dropped in every setting if this holds for its C or F in `complete`: hiding a follower that is left
-          out must not hand its row to the vehicle behind it.
+          out must not hand its row to the vehicle behind it. Stored with everything that like_for_like reads (STORED):
+          a comparison can change without new scenes. A road of TGSIM has no junctions and one direction of travel.
 Truth     every cut-in and every attempt of a setting is looked up in `complete` by vehicle, side and time (of the
           crossing, of touching the line; MATCH_S): is the reference its follower there? One that `complete` does not
           have keeps the follower of its row.
@@ -31,10 +32,10 @@ Responses for every lane change of `complete` with one human-driven follower at 
           (own).
 
 Scenes are computed in chunks by worker processes; their tables (TABLES) are stored under
-WOMD_FAST_ROOT/external/tgsim/bench/<mode>/<key>/ with their sha256. The key is a hash of the code of the scenes, of
-what it reads and of the windows, so a run resumes where it stopped and never mixes versions; a chunk is used again only
-if its tables have the recorded sha256. No chunk is begun later than JOB_S after the start. When none is left,
-womdcut/bench_results.py computes the results, written to tgsim_bench.json.
+WOMD_FAST_ROOT/external/tgsim/bench/<mode>/<key>/ with their sha256. The key is a hash of the code that the tables
+depend on (CODE), of what it reads and of the windows, so a run resumes where it stopped and never mixes versions; a
+chunk is used again only if its tables have the recorded sha256. No chunk is begun later than JOB_S after the start.
+When none is left, womdcut/bench_results.py computes the results, written to tgsim_bench.json.
 """
 from __future__ import annotations
 
@@ -106,11 +107,11 @@ class View:
 # `rows`: womdcut.opportunity.rows, the full risk set; `events`: all lane changes of detect; `attempts` and `records` of
 # womdcut.attempts
 COLUMNS = {
-    "rows": [*(c for c in s46.s45.LEAN if c not in ("uid", "dev")), "junction"],
+    "rows": [c for c in s46.s45.FULL if c not in ("uid", "dev")],
     "events": ["object_id", "t_on", "t_touch", "t_x", "valid"],
     "attempts": ["cutter_id", "side", "corridor_b", "t_on", "t_reach", "t_end", "reach_max"],
     "records": ["object_id", "length", "run_start", "run_end", "t_last", "grid_t", "with_sdc", "expected_dist",
-                "place_lon"]}
+                "place_lon", "place_lat"]}
 
 
 def see(s: ScenarioArrays, g: lg.LaneGraph, number: int = 0) -> View:
@@ -153,17 +154,16 @@ def fully_behind(d: pd.DataFrame) -> pd.Series:
 
 
 def opportunities(raw: pd.DataFrame, marks: Marks) -> pd.DataFrame:
-    """One row per opportunity of all views, every lag gap, with y, sdc, cutter and follower (vehicles of the clean
-    scene) and `out`: the row must not count (module docstring, Rows). raw: the opportunity rows of the views, uid 0
-    being `complete`."""
+    """One row per opportunity of all views, every lag gap, with the columns that s45 derives (y, sdc, covariates),
+    cutter and follower (vehicles of the clean scene) and `out`: the row must not count (module docstring, Rows). raw:
+    the opportunity rows of the views, uid 0 being `complete`."""
     if not (raw["weight"] == 1.0).all():
         raise ValueError("expected the full risk set: every weight 1")
-    d = opportunity.one_row_per_opportunity(raw, prefer=fully_behind(raw))
+    d = s46.s45._derive(opportunity.one_row_per_opportunity(raw, prefer=fully_behind(raw)), lean=False)
     t, (cutter, follower) = d["t"].to_numpy(float), (vantage.source_id(d[c]) for c in ("cutter_id", "follower_id"))
     hit = marks.hit(cutter, t + MARKS_FROM, t + MARKS_TO) | marks.hit(follower, t + MARKS_FROM, t + MARKS_TO)
     place = pd.MultiIndex.from_arrays([cutter, d["side"], np.rint(t / tgsim.STEP_S).astype(int)])
-    return d.assign(y=d["y_on"].astype(int), sdc=d["follower_is_sdc"].astype(int), cutter=cutter, follower=follower,
-                    out=hit | place.isin(place[hit & (d["uid"] == 0).to_numpy()]))
+    return d.assign(cutter=cutter, follower=follower, out=hit | place.isin(place[hit & (d["uid"] == 0).to_numpy()]))
 
 
 def same_change(d: pd.DataFrame, among: pd.DataFrame, time: str) -> np.ndarray:
@@ -180,9 +180,9 @@ def same_change(d: pd.DataFrame, among: pd.DataFrame, time: str) -> np.ndarray:
 
 def bench_rows(raw: pd.DataFrame, events: pd.DataFrame, tries: pd.DataFrame, records: pd.DataFrame, marks: Marks
                ) -> pd.DataFrame:
-    """The rows of H1 of all views: the columns of record_loss.columns (uid: the number of the view), cutter, follower,
-    side, t_x and t_touch (when its cut-in crosses the line, when its attempt touches it), and by the Truth of the
-    module docstring cut_in_ahead and attempt_ahead."""
+    """The rows of H1 of all views: the columns of s46.alike (uid: the number of the view), cutter, follower, side, t_x
+    and t_touch (when its cut-in crosses the line, when its attempt touches it), and by the Truth of the module
+    docstring cut_in_ahead and attempt_ahead."""
     d = opportunities(raw, marks)
     first = d[d["uid"] == 0].reset_index(drop=True)      # every opportunity of `complete`, whatever its gap or distance
     first = first.assign(t_x=first["t"] + rl.needed(first, events)[0] - lc.DWELL_S,
@@ -200,15 +200,15 @@ def bench_rows(raw: pd.DataFrame, events: pd.DataFrame, tries: pd.DataFrame, rec
     return x
 
 
-STORED = {"cutter_id": np.int32, "band": np.int8, "group": np.int8, "cell": np.int8,
-          **dict.fromkeys(("lon", "left", "need", "line", "touch"), np.float32),
+STORED = {"cutter_id": np.int32, "step": np.int16, **dict.fromkeys(("gb", "vb", "group", "cell"), np.int8),
+          **dict.fromkeys(("lon", "lat", "left", "need", "line", "touch", "reach", *lfl.COVARIATES), np.float32),
           **dict.fromkeys(("sdc", "y", "near", "inside", "lost", "cut_in_ahead", "attempt_ahead"), bool)}
 
 
 def compact(x: pd.DataFrame) -> pd.DataFrame:
-    """The columns of bench_rows() that the results need, with setting, draw and band = gb * 3 + vb."""
+    """The columns STORED of bench_rows(), step being its instant in steps, with setting and draw."""
     name, draw = (np.array(v)[x["uid"]] for v in zip(*VIEWS, strict=True))
-    x = x.assign(band=x["gb"] * lfl.SPEEDS + x["vb"])[list(STORED)].astype(STORED)
+    x = x.assign(step=np.rint(x["t"] / tgsim.STEP_S))[list(STORED)].astype(STORED)
     return x.assign(setting=name.astype(object), draw=draw.astype(np.int8))
 
 
@@ -376,33 +376,54 @@ def chunks(windows: pd.DataFrame) -> list[tuple[str, pd.DataFrame]]:
     return out
 
 
-CODE = (*(f"womdcut/{name}.py" for name in (
+# What the stored tables depend on: whole modules, or definitions of a module with those of it that they use. The
+# columns of like_for_like that enter are in STORED; that module, like clogit and bench_results, works on the tables.
+CODE = {**{f"womdcut/{name}.py": () for name in (
             "vantage", "tgsim", "kinematics", "laneassoc", "lanechange", "lanegraph", "gaps", "opportunity", "attempts",
-            "attempt_rows", "record_loss", "like_for_like", "clogit", "scenario", "fphash")),
-        *(f"scripts/{name}.py" for name in (
-            "s43_dev_interactions", "s44_dev_response_dynamics", "s45_dev_cutin_hazard", "s46_dev_cutin_checks",
-            "s63_tgsim_bench")))
+            "attempt_rows", "scenario", "fphash")},
+        "womdcut/record_loss.py": ("columns", "needed"),
+        "scripts/s44_dev_response_dynamics.py": ("covered", "speed_at", "long_acc", "AFTER"),
+        "scripts/s45_dev_cutin_hazard.py": ("FULL", "_derive"),
+        "scripts/s46_dev_cutin_checks.py": ("alike", "NEAR"),
+        "scripts/s63_tgsim_bench.py": ("work", "chunks")}
 
 
-def code_of(path: Path) -> str:
-    """The code of a module without comments, docstrings and its main(): what the scenes are computed with."""
+def defines(node: ast.stmt) -> list[str]:
+    """The names that a statement of a module defines, imports left out."""
+    if hasattr(node, "name"):
+        return [node.name]
+    targets = getattr(node, "targets", [node.target] if hasattr(node, "target") else [])
+    return [q.id for t in targets for q in ast.walk(t) if isinstance(q, ast.Name)]
+
+
+def code_of(path: Path, names: tuple[str, ...] = ()) -> str:
+    """The code of a module without comments and docstrings; with `names` only these definitions and those of the
+    module that they use, directly or not."""
     tree = ast.parse(path.read_text())
-    tree.body = [node for node in tree.body if getattr(node, "name", "") != "main"]
     for node in ast.walk(tree):
         if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef) and ast.get_docstring(node) is not None:
             node.body = node.body[1:]
+    if names:
+        where = {name: node for node in tree.body for name in defines(node)}
+        used, new = set(), set(names)
+        while new:
+            used |= new
+            uses = {q.id for name in new for q in ast.walk(where[name]) if isinstance(q, ast.Name)}
+            new = uses & set(where) - used
+        tree.body = [node for node in tree.body if used & set(defines(node))]
     return ast.dump(tree)
 
 
 def run_key(tables: list[Path], windows: pd.DataFrame) -> str:
-    """Hash of the code of the scenes (CODE), of the numbers of vantage.read_inputs, of TGSIM's tables and of the
-    windows."""
+    """Hash of the code that the stored tables depend on (CODE), of their columns, of the numbers that
+    vantage.read_inputs takes, of TGSIM's tables and of the windows."""
     h = hashlib.sha256()
     model, calibration = (json.loads(p.read_text()) for p in (vantage.MODEL, vantage.CALIBRATION))
     numbers = [*(model["error_model"][k] for k in ("bands", "time_structure", "drift_time_constant_s")),
-               calibration["womd_losses"], calibration["heights"]]
-    for part in (*(code_of(paths.CODE / rel) for rel in CODE), json.dumps(numbers, sort_keys=True),
-                 *(manifest._sha256(p) for p in tables), windows.to_csv(index=False)):
+               calibration["womd_losses"], calibration["heights"], list(STORED)]
+    code = (code_of(paths.CODE / file, names) for file, names in CODE.items())
+    for part in (*code, json.dumps(numbers, sort_keys=True), *(manifest._sha256(p) for p in tables),
+                 windows.to_csv(index=False)):
         h.update(part.encode())
     return h.hexdigest()[:16]
 
