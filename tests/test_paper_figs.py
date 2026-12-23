@@ -179,3 +179,16 @@ def test_the_results_of_the_bench_are_read_once_they_exist(numbers: pn.Numbers, 
         assert e[f"tg.{setting}.beside.left.ci"] == main["statements"][setting]["main"]["womd_over_B"]["ci95"]
         assert e[f"tg.{setting}.registered.left.or"] == pytest.approx(n.entries["step.conf.out.registered.along.or"]["value"] / e[f"tg.{setting}.registered.B.or"], abs=2e-3)
     assert e["tg.made.H3.b"] == main["statements"]["H3"]["made_by_measurement"] and set(e) >= {"tg.made.H2.ci", "tg.n.windows", "tg.womd.lane.try.B.or"}
+
+
+def test_the_external_table_has_every_number_once_both_results_exist(tmp_path: Path) -> None:
+    results = tmp_path / "results"
+    shutil.copytree(pn.RESULTS, results)
+    for name, dry_run in ((pn.NUPLAN, "nuplan_h1_blind.json"), (pn.BENCH, "tgsim_bench.json")):
+        shutil.copy(pn.RESULTS / "external" / "dev" / dry_run, results / name)
+    entries = pn.build(results).entries
+    keys = {k for r in (*tables.OUTSIDE, *tables.VIEWS) for c in r[1:] for k in tables.KEY.findall(tables.nv(c))}
+    assert len(keys) == 33 and keys <= set(entries) and all(entries[f"nu.{h}.decision"]["text"] in ("difference", "equivalent", "inconclusive") for h in ("N1", "N1.try", "H2", "H3", "H4"))
+    words = {"caption": "c", "label": "l", "wide": False, "columns": ["", "a", "b", "c"], "columns_tgsim": ["d", "e", "f"], "rows": {r[0]: r[0] for r in (*tables.OUTSIDE, *tables.VIEWS)}}
+    lines = [x for x in tables.table_external(words).splitlines() if x.endswith(r"\\")]
+    assert len(lines) == 9 and all(x.count("&") == 3 for x in lines)

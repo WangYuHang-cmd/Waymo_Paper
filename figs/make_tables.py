@@ -1,4 +1,4 @@
-"""Tables I-IV of the manuscript and S1-S5 of its supplement as LaTeX. Every number is a macro \\nv{key} of paper/numbers.tex.
+"""Tables I-V of the manuscript and S1-S5 of its supplement as LaTeX. Every number is a macro \\nv{key} of paper/numbers.tex.
 
     python figs/make_tables.py            # write paper/tables/*.tex
     python figs/make_tables.py --check    # write nothing; exit 1 if a table is stale or uses an unknown key
@@ -6,8 +6,8 @@
 This file holds which numbers a table shows: keys of figs/paper_numbers.py, written <key>, with {s} for the sample. The
 wording (captions, row labels, notes and all of Table I) belongs to the manuscript, which is not part of this
 repository, and is read from paper/tables/table_text.toml; without that file there is nothing to do.
-A key must be an entry of paper_numbers.build(). The only exception are the post hoc keys (deviations D3, D4, V1, V2) whose
-results do not exist yet: they are listed, print as ??key?? in the PDF, and need no new run of this script once
+A key must be an entry of paper_numbers.build(). The only exception are the keys of later results (deviations, the external plan) that
+do not exist yet: they are listed, print as ??key?? in the PDF, and need no new run of this script once
 paper_numbers.py has found them. The tables need the packages booktabs and array.
 """
 from __future__ import annotations
@@ -112,6 +112,16 @@ COMPLETE = ("full", "other")
 
 # Table S3: H2 to H5 against the pairs of human-driven vehicles whose follower is near the SDC, one row per limit
 NEAR = ("all", "within45", "within30", "within15")
+
+
+# Table V: the external plan. nuPlan's vehicle beside WOMD's confirmation part: (row, WOMD, nuPlan, outcome); then the factor that the view from one car
+# puts on an odds ratio (TGSIM): (view, H1's estimator, the added comparison)
+OUTSIDE = (
+    ("cutins", "<place.conf.out.sdc.or> <place.conf.out.sdc.ci>", "<nu.N1.or> <nu.N1.ci>", "<nu.N1.decision>"),
+    ("attempts", "<place.conf.out.sdc.try.or> <place.conf.out.sdc.try.ci>", "<nu.N1.try.or> <nu.N1.try.ci>", "<nu.N1.try.decision>"),
+    *((h, f"<{h}.conf.b> <{h}.conf.ci>", f"<nu.{h}.b> <nu.{h}.ci>", f"<nu.{h}.decision>") for h in ("H2", "H3", "H4")),
+)
+VIEWS = tuple((view, *(f"<tg.{view}.{design}.B.or> <tg.{view}.{design}.B.ci>" for design in ("registered", "beside"))) for view in ("womd", "published"))
 
 
 def nv(cell: str, **names: str) -> str:
@@ -246,8 +256,15 @@ def table_complete(text: dict) -> str:
     return table(text, "@{}lccc@{}", [row(["", *text["columns"]])], body)
 
 
+def table_external(text: dict) -> str:
+    """Two blocks with columns of their own: nuPlan beside WOMD, TGSIM's two views."""
+    body = [row([text["rows"][r[0]], *(nv(c) for c in r[1:])]) for r in OUTSIDE]
+    body += [r"\midrule", row([*text["columns_tgsim"], ""]), r"\midrule", *(row([text["rows"][r[0]], *(nv(c) for c in r[1:]), ""]) for r in VIEWS)]
+    return table(text, "@{}llll@{}", [row(text["columns"])], body)
+
+
 BUILD = {"table1_behaviours": table_behaviours, "table2_samples": table_samples, "table3_family": table_family,
-         "table4_threats": table_threats, "tableA1_conference": table_conference, "tableS2_alike": table_alike, "tableS3_near": table_near,
+         "table4_threats": table_threats, "table5_external": table_external, "tableA1_conference": table_conference, "tableS2_alike": table_alike, "tableS3_near": table_near,
          "tableS4_more": table_more, "tableS5_complete": table_complete}
 
 
@@ -264,6 +281,7 @@ def keys_in_code() -> set[str]:
     cells += [(c, {"h": h, "s": s, "b": "or" if h == "H1" else "b"}) for c in FAMILY for h in pn.HYPOTHESES for s in ("conf", "val")]
     cells += [("<crit.{h}.met>", {"h": h}) for h in pn.HYPOTHESES]
     cells += [(c, {"s": s}) for _, checks in THREATS for _, c in checks for s in ("conf", "val")]
+    cells += [(c, {}) for r in (*OUTSIDE, *VIEWS) for c in r[1:]]
     for r in CONFERENCE:
         if r is not RULE:
             cells += [(r[2], {})] + [(r[3], {"r": k}) for k in READINGS]
@@ -276,7 +294,7 @@ def keys_in_code() -> set[str]:
 
 
 def unknown(keys: set[str], n: pn.Numbers) -> tuple[list[str], list[str]]:
-    """Keys that are not entries: those whose post hoc result is pending, and those that are wrong."""
+    """Keys that are not entries: those whose later result is pending, and those that are wrong."""
     absent = sorted(k for k in keys if k not in n.entries)
     waiting = [k for k in absent if pn.is_post_hoc(k)]
     return waiting, [k for k in absent if k not in waiting]
