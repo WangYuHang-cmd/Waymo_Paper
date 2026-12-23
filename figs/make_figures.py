@@ -554,20 +554,25 @@ ALIKE = (
     ("H1: every human follower", "step.{s}.{r}.registered.every"),
     ("cutter expected to stay within 60 m", "step.{s}.{r}.near.every"),
     ("followers driving with the SDC", "step.{s}.{r}.near.along"),
-    ("followers beside the SDC (15 m)", "step.{s}.{r}.near.beside"),
-    ("lost records made up for: main comparison", "like.{s}.{r}.beside"),
-    ("Main comparison, varied", None),
-    ("within 10 m", "like.{s}.{r}.beside10"),
+    ("followers beside the SDC, in another lane", "step.{s}.{r}.near.beside"),
+    ("lost records made up for", "like.{s}.{r}.beside.mh"),
+    ("compared at the same instant", "like.{s}.{r}.beside"),
+    ("The last, varied", None),
+    ("with the covariates of the hazard model", "like.{s}.{r}.beside.adj"),
+    ("within 10 m along the road, not 15 m", "like.{s}.{r}.beside10"),
     ("within 20 m", "like.{s}.{r}.beside20"),
     ("within 30 m", "like.{s}.{r}.beside30"),
-    ("at the same instant", "like.{s}.{r}.instant"),
-    ("conditional logit", "like.{s}.{r}.beside.logit"),
+    ("no cutters from the SDC's lane", "like.{s}.{r}.notlane"),
+    ("twice as many records lost", "like.{s}.{r}.beside.twice"),
     ("attempts, completed or not", "like.{s}.{r}.beside.try"),
-    ("Other followers, lost records made up for", None),
-    ("same cutter", "like.{s}.{r}.cutter"),
+    ("Other followers, at the same instant", None),
+    ("the same cutter, SDC on one side", "like.{s}.{r}.cutter"),
     ("all that drive with the SDC", "like.{s}.{r}.along"),
     ("all", "like.{s}.{r}.every"),
+    ("Control without the SDC as follower", None),
+    ("its lane against others, 15\u201340 m ahead", "like.{s}.{r}.lane"),
 )
+MAIN = ("out", "like.{s}.{r}.beside")      # the main comparison
 FOLLOWER = {"sdc": ("SDC", SDC_LINE, "-", "o"), "beside": ("human, beside the SDC", HUMAN, "-", "s"), "along": ("human, elsewhere on its road", "#7C93B5", "-", "^"),
             "other": ("human, on another road", NEUTRAL, (0, (4, 2.5)), "v")}
 PLACES = (("back45", "> 45"), ("back30", "30\u201345"), ("back15", "15\u201330"), (None, "beside"), ("front15", "15\u201330"), ("front30", "30\u201345"),
@@ -575,8 +580,8 @@ PLACES = (("back45", "> 45"), ("back30", "30\u201345"), ("back15", "15\u201330")
 
 
 def fig9_alike(v: Values, main: str = "conf", second: str = "val") -> Figure:
-    """The SDC against human followers recorded alike (deviation D4): odds ratios on all rows and outside junctions."""
-    step, head = 0.166, 0.24
+    """The SDC against human followers recorded alike (deviation D4): odds ratios on all rows and outside junctions, the main ones."""
+    step, head = 0.158, 0.225
     heights = [head if key is None else step for _, key in ALIKE]
     top, bottom = 0.50, 0.44
     h = top + sum(heights) + 0.04 + bottom
@@ -604,10 +609,10 @@ def fig9_alike(v: Values, main: str = "conf", second: str = "val") -> Figure:
         for (label, key), dy in zip(ALIKE, heights, strict=True):
             yc = y + dy - step / 2
             y += dy
-            first = key == "like.{s}.{r}.beside"
+            first = (r, key) == MAIN
             if r == "all":
                 ax.text(((0.04 if key is None else 0.14) - x0[r]) / w, yc, label, transform=ax.get_yaxis_transform(), ha="left", va="center",
-                        fontsize=PT if key is None else SMALL, fontweight="bold" if key is None or first else "normal")
+                        fontsize=PT if key is None else SMALL, fontweight="bold" if key in (None, MAIN[1]) else "normal")
             if key is None:
                 continue
             for s, off in ((main, -0.032), (second, 0.032)):
@@ -641,15 +646,15 @@ def fig10_records(v: Values, main: str = "conf") -> Figure:
     else:
         pending(a, "deviation D4")
     title(a, "a", "Cutters still on record, by follower", dx=-30)
-    if v.has(f"place.{main}.all.sdc.or"):
+    if v.has(f"place.{main}.out.sdc.or"):
         for dx, o, name, color, fill in ((-0.12, "", "completed cut-ins", INK, INK), (0.12, ".try", "attempts", INK, "white")):
             for i, (k, _) in enumerate(PLACES):
-                key = f"place.{main}.all.{k}{o}"
+                key = f"place.{main}.out.{k}{o}"
                 if k is not None and v.has(f"{key}.or"):
                     b.vlines(i + dx, *v(f"{key}.ci"), color=color, lw=1.0, zorder=4)
                     b.plot(i + dx, v(f"{key}.or"), ls="none", marker="s", ms=4.6, mfc=HUMAN if fill == INK else "white", mec=HUMAN, mew=1.0, zorder=5,
                            label=name if i == 0 else None)
-            key = f"place.{main}.all.sdc{o}"
+            key = f"place.{main}.out.sdc{o}"
             b.vlines(3 + dx, *v(f"{key}.ci"), color=color, lw=1.0, zorder=4)
             b.plot(3 + dx, v(f"{key}.or"), ls="none", marker="o", ms=5.2, mfc=SDC if fill == INK else "white", mec=SDC_LINE, mew=1.0, zorder=5)
         b.set_yscale("log")
@@ -661,7 +666,7 @@ def fig10_records(v: Values, main: str = "conf") -> Figure:
         for i, side in ((1, "behind the SDC (m)"), (5, "ahead of the SDC (m)")):
             b.text(i, -0.27, side, transform=b.get_xaxis_transform(), ha="center", va="top", fontsize=PT)
         b.set_ylabel("odds vs. human beside")
-        b.annotate("SDC", (3, v(f"place.{main}.all.sdc.ci")[1]), (0, 3), textcoords="offset points", ha="center", va="bottom", fontsize=SMALL)
+        b.annotate("SDC", (3, v(f"place.{main}.out.sdc.ci")[1]), (0, 3), textcoords="offset points", ha="center", va="bottom", fontsize=SMALL)
         b.legend(loc="upper left", handletextpad=0.1, borderaxespad=0.1, labelspacing=0.2, ncol=2, columnspacing=0.8)
         hgrid(b)
     else:
