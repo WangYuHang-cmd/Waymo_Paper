@@ -57,8 +57,6 @@ THREATS = (
     ("room", (("leader", "<bal.{s}.sdc.haslead.mean> / <bal.{s}.hdv.haslead.mean>"),
               ("gap", "<bal.{s}.sdc.leadgap.mean> / <bal.{s}.hdv.leadgap.mean>"))),
     ("lane", (("control", "<like.{s}.out.lane.or> <like.{s}.out.lane.ci>"),)),
-    ("pressure", ()),
-    ("estimator", ()),
     ("overlap", (("weakest", "<H5.{s}.indep.b> <H5.{s}.indep.ci>"),)),
     ("box", (("front", "<H4.{s}.front.b> <H4.{s}.front.ci>"),)),
     ("before", (("follower", "<resp.{s}.b4.before.neither.diff> <resp.{s}.b4.before.neither.ci>"),
@@ -98,6 +96,7 @@ ALIKE = (
     ("adjusted", "like.{s}.{r}.beside.adj"),
     *((name, f"like.{{s}}.{{r}}.{name}") for name in ("beside10", "beside20", "beside30", "notlane")),
     *((name, f"like.{{s}}.{{r}}.beside.{name}") for name in ("plain", "twice", "try", "reach")),
+    *((f"{name}_try", f"like.{{s}}.{{r}}.{name}.try") for name in ("beside10", "notlane", "cutter")),
     RULE,
     *((name, f"like.{{s}}.{{r}}.{name}") for name in ("cutter", "along", "every", "lane")),
 )
