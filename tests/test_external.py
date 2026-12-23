@@ -98,6 +98,23 @@ def test_the_frozen_run_passes_and_records_its_tag_and_manifest(world) -> None:
     assert prov["software_changed_since_freeze"] == []
 
 
+def test_the_provenance_names_the_commit_of_the_tag_and_what_the_script_adds(world) -> None:
+    tagged = sample._git("rev-parse", "HEAD").stdout.strip()
+    (world / "README.md").write_text("later\n")
+    _git(world, "add", "README.md")
+    _git(world, "commit", "-qm", "not part of the code")
+    prov = external.stamp({"a": 1}, tables={"x": "abc"})["provenance"]
+    assert prov["tag_commit"] == tagged != prov["commit"] and prov["tables"] == {"x": "abc"}
+
+
+@pytest.mark.parametrize("mode", ["dev", "final"])
+def test_the_code_of_one_checkout_does_not_work_with_the_files_of_another(world, monkeypatch, tmp_path, mode) -> None:
+    monkeypatch.setenv("WOMD_EXTERNAL", mode)
+    monkeypatch.setattr(paths, "CODE", tmp_path / "another")
+    with pytest.raises(sample.NotFrozen, match="WOMD_CODE names"):
+        external.name()
+
+
 def test_a_final_result_is_written_once(world, monkeypatch) -> None:
     out = external.output_file("bench.json")
     assert out == world / "results" / "external" / "bench.json"
