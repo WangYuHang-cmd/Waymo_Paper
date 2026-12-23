@@ -115,12 +115,13 @@ within 60 m of the SDC. While preparing the external datasets we found three thi
    the row. After 4 s, 89% of the cutters in front of the SDC are still on record, 80% of those in front of a human
    beside it, and 48% of those in front of a human who drives in another direction (97, 94 and 85% where the cutter is
    expected to stay within 60 m of the SDC). Once a cutter has touched the line it is lost more often in front of a
-   human than in front of the SDC (2 s later 91% and 99% on record), probably because the follower hides it. This
+   human than in front of the SDC (2 s later 90% and 99% on record), probably because the follower hides it. This
    raises H1's odds ratio: were the true one 1, the loss of records alone would give 1.26 (outside junctions 1.29).
 2. Place. The human followers are elsewhere. In front of humans who drive with the SDC, 15 m or more behind it, lane
-   changes are recorded at 0.57 to 0.71 of the rate in front of humans beside it (outside junctions 0.54 to 0.93);
-   ahead of the SDC they are not recorded less often. This may raise H1's odds ratio; how much is not known (the step
-   to the followers beside the SDC is a factor of 0.93 [0.65, 1.33]).
+   changes are recorded at 0.53 to 0.77 of the rate in front of humans beside it (outside junctions 0.48 to 0.90; at
+   15 to 30 m the interval leaves out 1, 0.53 [0.34, 0.81]); ahead of the SDC no such deficit is clear (1.08 and 0.82
+   at 15 to 30 and 30 to 45 m, both intervals hold 1). This may raise H1's odds ratio; how much is not known (in the
+   first version of the comparison the step to the followers beside the SDC was a factor of 0.93 [0.65, 1.33]).
 3. Junctions. In a junction the lanes are turning paths drawn on the map. In about 85% of the cut-ins counted there
    (41 of 48 in front of the SDC, 67 of 80 in front of humans beside it) the follower was already behind the cutter:
    their lane parts into two paths, and the car ahead takes the other one. Nothing is cut in.
