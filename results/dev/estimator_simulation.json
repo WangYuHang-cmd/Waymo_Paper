@@ -1,0 +1,901 @@
+{
+ "note": "exploratory, development subset; simulation for deviation D4 (docstring of the script)",
+ "comparisons": {
+  "beside_sdc": {
+   "aftermath": {
+    "sdc": {
+     "cut_ins": 148,
+     "stay": 0.30341948948466846,
+     "turn": 0.21921656766736228
+    },
+    "hdv": {
+     "cut_ins": 150,
+     "stay": 0.3808212892865336,
+     "turn": 0.0
+    }
+   },
+   "all_rows": {
+    "records_alone": {
+     "conditional_logit": 1.0211839516829477,
+     "mantel_haenszel": 1.0073288819700867
+    },
+    "rows": 154818,
+    "cut_ins_in_the_data": {
+     "sdc": 148,
+     "hdv": 150
+    },
+    "as_recorded": {
+     "odds_ratio_1": {
+      "conditional_logit": {
+       "error": -0.01851156031224931,
+       "monte_carlo_se": 0.009088891609004224,
+       "factor": 0.9816587262447988,
+       "studies": {
+        "n": 500,
+        "mean_error": -0.01964924396432011,
+        "sd": 0.09689767472693218,
+        "mean_se": 0.09402905871841212,
+        "interval_holds_the_value": 0.934,
+        "interval_above_it": 0.014,
+        "interval_below_it": 0.052
+       }
+      },
+      "mantel_haenszel": {
+       "error": 0.0679522776385759,
+       "monte_carlo_se": 0.00532351825984745,
+       "factor": 1.0703142293374857,
+       "studies": {
+        "n": 500,
+        "mean_error": 0.07391397502461851,
+        "sd": 0.09775143320144644,
+        "mean_se": 0.09038962219364446,
+        "interval_holds_the_value": 0.856,
+        "interval_above_it": 0.142,
+        "interval_below_it": 0.002
+       }
+      }
+     },
+     "odds_ratio_1.25": {
+      "conditional_logit": {
+       "error": -0.004213560471949837,
+       "monte_carlo_se": 0.010824065340774913,
+       "factor": 0.9957953041191082,
+       "studies": {
+        "n": 500,
+        "mean_error": -0.0036466192464683733,
+        "sd": 0.08527622405609538,
+        "mean_se": 0.08875551815703282,
+        "interval_holds_the_value": 0.96,
+        "interval_above_it": 0.026,
+        "interval_below_it": 0.014
+       }
+      },
+      "mantel_haenszel": {
+       "error": 0.07918886407206467,
+       "monte_carlo_se": 0.008747594501532919,
+       "factor": 1.08240873088752,
+       "studies": {
+        "n": 500,
+        "mean_error": 0.079644650890967,
+        "sd": 0.08593728546126303,
+        "mean_se": 0.08619569255642597,
+        "interval_holds_the_value": 0.844,
+        "interval_above_it": 0.154,
+        "interval_below_it": 0.002
+       }
+      }
+     },
+     "odds_ratio_1.67": {
+      "conditional_logit": {
+       "error": -0.018866529262782643,
+       "monte_carlo_se": 0.004267266139105631,
+       "factor": 0.9813103297155952,
+       "studies": {
+        "n": 500,
+        "mean_error": -0.02047852769639718,
+        "sd": 0.08245370947936771,
+        "mean_se": 0.08336103447488029,
+        "interval_holds_the_value": 0.94,
+        "interval_above_it": 0.016,
+        "interval_below_it": 0.044
+       }
+      },
+      "mantel_haenszel": {
+       "error": 0.05742871936669284,
+       "monte_carlo_se": 0.008059608391239259,
+       "factor": 1.0591097739486088,
+       "studies": {
+        "n": 500,
+        "mean_error": 0.05823844789846528,
+        "sd": 0.08029999922104564,
+        "mean_se": 0.08141356479038041,
+        "interval_holds_the_value": 0.902,
+        "interval_above_it": 0.096,
+        "interval_below_it": 0.002
+       }
+      }
+     }
+    },
+    "others_too": {
+     "odds_ratio_1": {
+      "conditional_logit": {
+       "error": -0.01206484995902117,
+       "monte_carlo_se": 0.009595007185609529,
+       "factor": 0.9880076385294728,
+       "studies": {
+        "n": 500,
+        "mean_error": -0.018132156830639262,
+        "sd": 0.09886601442541824,
+        "mean_se": 0.0946129696118364,
+        "interval_holds_the_value": 0.944,
+        "interval_above_it": 0.022,
+        "interval_below_it": 0.034
+       }
+      },
+      "mantel_haenszel": {
+       "error": 0.11695460357231961,
+       "monte_carlo_se": 0.005715911611184302,
+       "factor": 1.124068399842438,
+       "studies": {
+        "n": 500,
+        "mean_error": 0.12138529134884317,
+        "sd": 0.08935608862151145,
+        "mean_se": 0.09016247304700087,
+        "interval_holds_the_value": 0.73,
+        "interval_above_it": 0.27,
+        "interval_below_it": 0.0
+       }
+      }
+     },
+     "odds_ratio_1.67": {
+      "conditional_logit": {
+       "error": -0.011376289686383063,
+       "monte_carlo_se": 0.004419964127931722,
+       "factor": 0.9886881756069372,
+       "studies": {
+        "n": 500,
+        "mean_error": -0.011501173138012952,
+        "sd": 0.07792975990004007,
+        "mean_se": 0.08439844391964453,
+        "interval_holds_the_value": 0.972,
+        "interval_above_it": 0.012,
+        "interval_below_it": 0.016
+       }
+      },
+      "mantel_haenszel": {
+       "error": 0.10444616854338928,
+       "monte_carlo_se": 0.00835644906635477,
+       "factor": 1.1100956341927903,
+       "studies": {
+        "n": 500,
+        "mean_error": 0.11090336370870549,
+        "sd": 0.08146731768073569,
+        "mean_se": 0.08145599763961507,
+        "interval_holds_the_value": 0.726,
+        "interval_above_it": 0.274,
+        "interval_below_it": 0.0
+       }
+      }
+     }
+    },
+    "gone": {
+     "odds_ratio_1": {
+      "conditional_logit": {
+       "error": 0.005068722725498363,
+       "monte_carlo_se": 0.008922126178413965,
+       "factor": 1.005081590432292,
+       "studies": {
+        "n": 500,
+        "mean_error": 0.001276048241441714,
+        "sd": 0.09609542563136858,
+        "mean_se": 0.09556570981692954,
+        "interval_holds_the_value": 0.948,
+        "interval_above_it": 0.03,
+        "interval_below_it": 0.022
+       }
+      },
+      "mantel_haenszel": {
+       "error": 0.027581320355873806,
+       "monte_carlo_se": 0.0068415078825771955,
+       "factor": 1.0279652062047722,
+       "studies": {
+        "n": 500,
+        "mean_error": 0.02999461690043053,
+        "sd": 0.09885395320109626,
+        "mean_se": 0.09532167087820254,
+        "interval_holds_the_value": 0.948,
+        "interval_above_it": 0.036,
+        "interval_below_it": 0.016
+       }
+      }
+     }
+    },
+    "unchanged": {
+     "odds_ratio_1": {
+      "conditional_logit": {
+       "error": 0.012357497069921581,
+       "monte_carlo_se": 0.0090169763159009,
+       "factor": 1.0124341664251255,
+       "studies": {
+        "n": 500,
+        "mean_error": 0.007851414207441882,
+        "sd": 0.0944355017078593,
+        "mean_se": 0.09149666049069362,
+        "interval_holds_the_value": 0.956,
+        "interval_above_it": 0.028,
+        "interval_below_it": 0.016
+       }
+      },
+      "mantel_haenszel": {
+       "error": -0.016856906056195508,
+       "monte_carlo_se": 0.007967126067452727,
+       "factor": 0.9832843766079151,
+       "studies": {
+        "n": 500,
+        "mean_error": -0.019671072671248867,
+        "sd": 0.08816887116763644,
+        "mean_se": 0.09076411975900142,
+        "interval_holds_the_value": 0.958,
+        "interval_above_it": 0.004,
+        "interval_below_it": 0.038
+       }
+      }
+     },
+     "odds_ratio_1.67": {
+      "conditional_logit": {
+       "error": 0.010134746196125583,
+       "monte_carlo_se": 0.007269855302423371,
+       "factor": 1.0101862766719973,
+       "studies": {
+        "n": 500,
+        "mean_error": 0.010682215524217189,
+        "sd": 0.07935447331498426,
+        "mean_se": 0.08068207266600991,
+        "interval_holds_the_value": 0.948,
+        "interval_above_it": 0.034,
+        "interval_below_it": 0.018
+       }
+      },
+      "mantel_haenszel": {
+       "error": -0.01315091874807604,
+       "monte_carlo_se": 0.006344308681048185,
+       "factor": 0.9869351767589645,
+       "studies": {
+        "n": 500,
+        "mean_error": -0.011800923817314618,
+        "sd": 0.08355918492311616,
+        "mean_se": 0.08111722439625942,
+        "interval_holds_the_value": 0.944,
+        "interval_above_it": 0.018,
+        "interval_below_it": 0.038
+       }
+      }
+     }
+    }
+   },
+   "outside_junctions": {
+    "records_alone": {
+     "conditional_logit": 1.022758971460359,
+     "mantel_haenszel": 1.0081160825642648
+    },
+    "rows": 126983,
+    "cut_ins_in_the_data": {
+     "sdc": 100,
+     "hdv": 76
+    },
+    "as_recorded": {
+     "odds_ratio_1": {
+      "conditional_logit": {
+       "error": -0.01947243960850827,
+       "monte_carlo_se": 0.008903371195524586,
+       "factor": 0.9807159237310061,
+       "studies": {
+        "n": 500,
+        "mean_error": -0.01541193007786945,
+        "sd": 0.11635520553926675,
+        "mean_se": 0.127080945545509,
+        "interval_holds_the_value": 0.966,
+        "interval_above_it": 0.01,
+        "interval_below_it": 0.024
+       }
+      },
+      "mantel_haenszel": {
+       "error": 0.08083347778628372,
+       "monte_carlo_se": 0.00938748360502907,
+       "factor": 1.0841903397583514,
+       "studies": {
+        "n": 500,
+        "mean_error": 0.07679496419305945,
+        "sd": 0.12057448240796448,
+        "mean_se": 0.12304448442497457,
+        "interval_holds_the_value": 0.904,
+        "interval_above_it": 0.09,
+        "interval_below_it": 0.006
+       }
+      }
+     },
+     "odds_ratio_1.25": {
+      "conditional_logit": {
+       "error": -0.04076513093663625,
+       "monte_carlo_se": 0.011997812234774433,
+       "factor": 0.9600545905923678,
+       "studies": {
+        "n": 500,
+        "mean_error": -0.04114231839383967,
+        "sd": 0.11603055426030988,
+        "mean_se": 0.12060560295596118,
+        "interval_holds_the_value": 0.946,
+        "interval_above_it": 0.006,
+        "interval_below_it": 0.048
+       }
+      },
+      "mantel_haenszel": {
+       "error": 0.0517728752952352,
+       "monte_carlo_se": 0.00791380348065196,
+       "factor": 1.0531365220263096,
+       "studies": {
+        "n": 500,
+        "mean_error": 0.05942283937384508,
+        "sd": 0.112618502623849,
+        "mean_se": 0.11692281681753681,
+        "interval_holds_the_value": 0.922,
+        "interval_above_it": 0.074,
+        "interval_below_it": 0.004
+       }
+      }
+     },
+     "odds_ratio_1.67": {
+      "conditional_logit": {
+       "error": -0.00712497697536672,
+       "monte_carlo_se": 0.009591653789600524,
+       "factor": 0.9929003454967148,
+       "studies": {
+        "n": 500,
+        "mean_error": 0.002384475232836984,
+        "sd": 0.11400261338518973,
+        "mean_se": 0.11281192813690619,
+        "interval_holds_the_value": 0.952,
+        "interval_above_it": 0.028,
+        "interval_below_it": 0.02
+       }
+      },
+      "mantel_haenszel": {
+       "error": 0.0972127638533787,
+       "monte_carlo_se": 0.006373320193811237,
+       "factor": 1.102094834621516,
+       "studies": {
+        "n": 500,
+        "mean_error": 0.10113291329002891,
+        "sd": 0.11328895971430313,
+        "mean_se": 0.11078238966527229,
+        "interval_holds_the_value": 0.836,
+        "interval_above_it": 0.162,
+        "interval_below_it": 0.002
+       }
+      }
+     }
+    },
+    "others_too": {
+     "odds_ratio_1": {
+      "conditional_logit": {
+       "error": -0.016228704405341115,
+       "monte_carlo_se": 0.009374086425480923,
+       "factor": 0.9839022715375466,
+       "studies": {
+        "n": 500,
+        "mean_error": -0.013213792478562645,
+        "sd": 0.12313313706912182,
+        "mean_se": 0.12794138853417256,
+        "interval_holds_the_value": 0.96,
+        "interval_above_it": 0.012,
+        "interval_below_it": 0.028
+       }
+      },
+      "mantel_haenszel": {
+       "error": 0.13111831916049818,
+       "monte_carlo_se": 0.00976898965330702,
+       "factor": 1.1401026693226308,
+       "studies": {
+        "n": 500,
+        "mean_error": 0.12355671114708616,
+        "sd": 0.1276200058015803,
+        "mean_se": 0.12217562122986139,
+        "interval_holds_the_value": 0.822,
+        "interval_above_it": 0.174,
+        "interval_below_it": 0.004
+       }
+      }
+     },
+     "odds_ratio_1.67": {
+      "conditional_logit": {
+       "error": -0.001413777894018381,
+       "monte_carlo_se": 0.009402264309700321,
+       "factor": 0.9985872210191459,
+       "studies": {
+        "n": 500,
+        "mean_error": -0.001715789798137897,
+        "sd": 0.11793733056678264,
+        "mean_se": 0.11322726672572413,
+        "interval_holds_the_value": 0.94,
+        "interval_above_it": 0.036,
+        "interval_below_it": 0.024
+       }
+      },
+      "mantel_haenszel": {
+       "error": 0.14452379973021284,
+       "monte_carlo_se": 0.006146144959270753,
+       "factor": 1.1554891949676092,
+       "studies": {
+        "n": 500,
+        "mean_error": 0.14571776693923016,
+        "sd": 0.1088052781997474,
+        "mean_se": 0.11052442917786744,
+        "interval_holds_the_value": 0.746,
+        "interval_above_it": 0.254,
+        "interval_below_it": 0.0
+       }
+      }
+     }
+    },
+    "gone": {
+     "odds_ratio_1": {
+      "conditional_logit": {
+       "error": -0.00395107841015919,
+       "monte_carlo_se": 0.01145095456162457,
+       "factor": 0.9960567168302277,
+       "studies": {
+        "n": 500,
+        "mean_error": -0.0064861082006158095,
+        "sd": 0.1329713194333796,
+        "mean_se": 0.1288221284174875,
+        "interval_holds_the_value": 0.948,
+        "interval_above_it": 0.03,
+        "interval_below_it": 0.022
+       }
+      },
+      "mantel_haenszel": {
+       "error": 0.034010541133295165,
+       "monte_carlo_se": 0.012091296053796085,
+       "factor": 1.0345955124798418,
+       "studies": {
+        "n": 500,
+        "mean_error": 0.03441534341293084,
+        "sd": 0.13028950535286565,
+        "mean_se": 0.12860166230506848,
+        "interval_holds_the_value": 0.936,
+        "interval_above_it": 0.05,
+        "interval_below_it": 0.014
+       }
+      }
+     }
+    },
+    "unchanged": {
+     "odds_ratio_1": {
+      "conditional_logit": {
+       "error": 0.0033651442036539787,
+       "monte_carlo_se": 0.010453319359922079,
+       "factor": 1.003370812658015,
+       "studies": {
+        "n": 500,
+        "mean_error": -0.002730052585196126,
+        "sd": 0.12598124122135043,
+        "mean_se": 0.1240508823196823,
+        "interval_holds_the_value": 0.95,
+        "interval_above_it": 0.032,
+        "interval_below_it": 0.018
+       }
+      },
+      "mantel_haenszel": {
+       "error": -0.009029438500364442,
+       "monte_carlo_se": 0.013666715706214907,
+       "factor": 0.9910112044597581,
+       "studies": {
+        "n": 500,
+        "mean_error": -0.014623218717733628,
+        "sd": 0.11859828633149637,
+        "mean_se": 0.12300938656313608,
+        "interval_holds_the_value": 0.962,
+        "interval_above_it": 0.022,
+        "interval_below_it": 0.016
+       }
+      }
+     },
+     "odds_ratio_1.67": {
+      "conditional_logit": {
+       "error": 0.011711262474534167,
+       "monte_carlo_se": 0.010370249216861516,
+       "factor": 1.0117801078016466,
+       "studies": {
+        "n": 500,
+        "mean_error": 0.017215411794957447,
+        "sd": 0.10508249627282724,
+        "mean_se": 0.10924308568788217,
+        "interval_holds_the_value": 0.956,
+        "interval_above_it": 0.032,
+        "interval_below_it": 0.012
+       }
+      },
+      "mantel_haenszel": {
+       "error": -0.0038683113270860936,
+       "monte_carlo_se": 0.013408742242861944,
+       "factor": 0.9961391609510377,
+       "studies": {
+        "n": 500,
+        "mean_error": -0.006348815411444834,
+        "sd": 0.10651999860490019,
+        "mean_se": 0.10999145402937387,
+        "interval_holds_the_value": 0.952,
+        "interval_above_it": 0.018,
+        "interval_below_it": 0.03
+       }
+      }
+     }
+    }
+   }
+  },
+  "all_followers": {
+   "aftermath": {
+    "sdc": {
+     "cut_ins": 160,
+     "stay": 0.36203974734247424,
+     "turn": 0.1800955168695116
+    },
+    "hdv": {
+     "cut_ins": 1659,
+     "stay": 0.7430527353947903,
+     "turn": 0.0
+    }
+   },
+   "all_rows": {
+    "records_alone": {
+     "conditional_logit": 1.2392260555875703,
+     "mantel_haenszel": 1.2506993421186743
+    },
+    "rows": 1279236,
+    "cut_ins_in_the_data": {
+     "sdc": 160,
+     "hdv": 1659
+    },
+    "as_recorded": {
+     "odds_ratio_1": {
+      "conditional_logit": {
+       "error": -0.01850712006157226,
+       "monte_carlo_se": 0.011866615761927886,
+       "factor": 0.9816630850652998,
+       "studies": {
+        "n": 500,
+        "mean_error": -0.01443886664151304,
+        "sd": 0.05377531160733601,
+        "mean_se": 0.05337752923336785,
+        "interval_holds_the_value": 0.948,
+        "interval_above_it": 0.014,
+        "interval_below_it": 0.038
+       }
+      },
+      "mantel_haenszel": {
+       "error": 0.0288996037907547,
+       "monte_carlo_se": 0.010936856469609228,
+       "factor": 1.0293212493359585,
+       "studies": {
+        "n": 500,
+        "mean_error": 0.029348733724558186,
+        "sd": 0.05250414462967886,
+        "mean_se": 0.053780783880305404,
+        "interval_holds_the_value": 0.922,
+        "interval_above_it": 0.072,
+        "interval_below_it": 0.006
+       }
+      }
+     },
+     "odds_ratio_1.25": {
+      "conditional_logit": {
+       "error": -0.013982277064777015,
+       "monte_carlo_se": 0.011879912507981802,
+       "factor": 0.9861150209606312,
+       "studies": {
+        "n": 500,
+        "mean_error": -0.011034366944751291,
+        "sd": 0.04760037110962339,
+        "mean_se": 0.04959535168568556,
+        "interval_holds_the_value": 0.96,
+        "interval_above_it": 0.012,
+        "interval_below_it": 0.028
+       }
+      },
+      "mantel_haenszel": {
+       "error": 0.02778847676870465,
+       "monte_carlo_se": 0.013442800821760805,
+       "factor": 1.0281781778478636,
+       "studies": {
+        "n": 500,
+        "mean_error": 0.03073064111715261,
+        "sd": 0.048226422910729094,
+        "mean_se": 0.050025051373817846,
+        "interval_holds_the_value": 0.928,
+        "interval_above_it": 0.072,
+        "interval_below_it": 0.0
+       }
+      }
+     },
+     "odds_ratio_1.67": {
+      "conditional_logit": {
+       "error": -0.03648344122123674,
+       "monte_carlo_se": 0.00740310849565499,
+       "factor": 0.9641740593090772,
+       "studies": {
+        "n": 500,
+        "mean_error": -0.03659750830541383,
+        "sd": 0.042716317336779136,
+        "mean_se": 0.04520191988913209,
+        "interval_holds_the_value": 0.874,
+        "interval_above_it": 0.004,
+        "interval_below_it": 0.122
+       }
+      },
+      "mantel_haenszel": {
+       "error": 0.0031231068304926114,
+       "monte_carlo_se": 0.010032468210872145,
+       "factor": 1.0031279888096212,
+       "studies": {
+        "n": 500,
+        "mean_error": 0.00456012411501214,
+        "sd": 0.04371742322302313,
+        "mean_se": 0.04591799250690844,
+        "interval_holds_the_value": 0.964,
+        "interval_above_it": 0.022,
+        "interval_below_it": 0.014
+       }
+      }
+     }
+    },
+    "others_too": {
+     "odds_ratio_1": {
+      "conditional_logit": {
+       "error": -0.01500672303115462,
+       "monte_carlo_se": 0.01200385622808204,
+       "factor": 0.985105316687065,
+       "studies": {
+        "n": 500,
+        "mean_error": -0.015734808869175252,
+        "sd": 0.048977151965544204,
+        "mean_se": 0.05374232982317457,
+        "interval_holds_the_value": 0.962,
+        "interval_above_it": 0.002,
+        "interval_below_it": 0.036
+       }
+      },
+      "mantel_haenszel": {
+       "error": 0.06736454964747858,
+       "monte_carlo_se": 0.012029530814955959,
+       "factor": 1.0696853605256382,
+       "studies": {
+        "n": 500,
+        "mean_error": 0.06447803372937516,
+        "sd": 0.05205765264401946,
+        "mean_se": 0.053773627272580095,
+        "interval_holds_the_value": 0.788,
+        "interval_above_it": 0.212,
+        "interval_below_it": 0.0
+       }
+      }
+     },
+     "odds_ratio_1.67": {
+      "conditional_logit": {
+       "error": -0.03615997831069166,
+       "monte_carlo_se": 0.0068498072208023385,
+       "factor": 0.9644859843019367,
+       "studies": {
+        "n": 500,
+        "mean_error": -0.03447575898288439,
+        "sd": 0.0462992205395018,
+        "mean_se": 0.04552764960255107,
+        "interval_holds_the_value": 0.886,
+        "interval_above_it": 0.004,
+        "interval_below_it": 0.11
+       }
+      },
+      "mantel_haenszel": {
+       "error": 0.03826886392340817,
+       "monte_carlo_se": 0.010014323006712724,
+       "factor": 1.0390105477803036,
+       "studies": {
+        "n": 500,
+        "mean_error": 0.03897447657186386,
+        "sd": 0.045054640668725214,
+        "mean_se": 0.04594983762281292,
+        "interval_holds_the_value": 0.864,
+        "interval_above_it": 0.134,
+        "interval_below_it": 0.002
+       }
+      }
+     }
+    }
+   },
+   "outside_junctions": {
+    "records_alone": {
+     "conditional_logit": 1.3212969158573644,
+     "mantel_haenszel": 1.3205588721956691
+    },
+    "rows": 1045222,
+    "cut_ins_in_the_data": {
+     "sdc": 112,
+     "hdv": 744
+    },
+    "as_recorded": {
+     "odds_ratio_1": {
+      "conditional_logit": {
+       "error": -0.010025519438597532,
+       "monte_carlo_se": 0.01562799780111388,
+       "factor": 0.9900245685556054,
+       "studies": {
+        "n": 500,
+        "mean_error": -0.010265734753012054,
+        "sd": 0.07818494333716808,
+        "mean_se": 0.0807987287215662,
+        "interval_holds_the_value": 0.96,
+        "interval_above_it": 0.018,
+        "interval_below_it": 0.022
+       }
+      },
+      "mantel_haenszel": {
+       "error": 0.015879010558822074,
+       "monte_carlo_se": 0.019153461827630572,
+       "factor": 1.0160057520012546,
+       "studies": {
+        "n": 500,
+        "mean_error": 0.018503233018448802,
+        "sd": 0.08242231101419883,
+        "mean_se": 0.08106131940928156,
+        "interval_holds_the_value": 0.938,
+        "interval_above_it": 0.046,
+        "interval_below_it": 0.016
+       }
+      }
+     },
+     "odds_ratio_1.25": {
+      "conditional_logit": {
+       "error": 0.0026183576636060663,
+       "monte_carlo_se": 0.017790505416583762,
+       "factor": 1.0026217885558142,
+       "studies": {
+        "n": 500,
+        "mean_error": -0.0016155982302841587,
+        "sd": 0.07206514532431839,
+        "mean_se": 0.07471123997595124,
+        "interval_holds_the_value": 0.964,
+        "interval_above_it": 0.012,
+        "interval_below_it": 0.024
+       }
+      },
+      "mantel_haenszel": {
+       "error": 0.05008476044570539,
+       "monte_carlo_se": 0.01351925114700368,
+       "factor": 1.0513602063591576,
+       "studies": {
+        "n": 500,
+        "mean_error": 0.04833076243506108,
+        "sd": 0.07586026052308165,
+        "mean_se": 0.0750977736279919,
+        "interval_holds_the_value": 0.908,
+        "interval_above_it": 0.086,
+        "interval_below_it": 0.006
+       }
+      }
+     },
+     "odds_ratio_1.67": {
+      "conditional_logit": {
+       "error": -0.020689846118796207,
+       "monte_carlo_se": 0.011484864410216716,
+       "factor": 0.9795227202349335,
+       "studies": {
+        "n": 500,
+        "mean_error": -0.020847867165497084,
+        "sd": 0.06607948190933476,
+        "mean_se": 0.067880942349921,
+        "interval_holds_the_value": 0.944,
+        "interval_above_it": 0.0,
+        "interval_below_it": 0.056
+       }
+      },
+      "mantel_haenszel": {
+       "error": 0.02745276529914366,
+       "monte_carlo_se": 0.017946749335615964,
+       "factor": 1.0278330645732914,
+       "studies": {
+        "n": 500,
+        "mean_error": 0.026624574883156442,
+        "sd": 0.06748543648473589,
+        "mean_se": 0.06978585251585619,
+        "interval_holds_the_value": 0.934,
+        "interval_above_it": 0.054,
+        "interval_below_it": 0.012
+       }
+      }
+     }
+    },
+    "others_too": {
+     "odds_ratio_1": {
+      "conditional_logit": {
+       "error": -0.01018690254059346,
+       "monte_carlo_se": 0.015553562581430012,
+       "factor": 0.9898648082113364,
+       "studies": {
+        "n": 500,
+        "mean_error": -0.01071280818945788,
+        "sd": 0.0793242626537962,
+        "mean_se": 0.0808899879677403,
+        "interval_holds_the_value": 0.948,
+        "interval_above_it": 0.018,
+        "interval_below_it": 0.034
+       }
+      },
+      "mantel_haenszel": {
+       "error": 0.04635431622256427,
+       "monte_carlo_se": 0.01771271681615197,
+       "factor": 1.0474454721395876,
+       "studies": {
+        "n": 500,
+        "mean_error": 0.048458096475182746,
+        "sd": 0.08264750729534624,
+        "mean_se": 0.08075422148768047,
+        "interval_holds_the_value": 0.896,
+        "interval_above_it": 0.098,
+        "interval_below_it": 0.006
+       }
+      }
+     },
+     "odds_ratio_1.67": {
+      "conditional_logit": {
+       "error": -0.019975331939676627,
+       "monte_carlo_se": 0.011478657098974311,
+       "factor": 0.9802228532049917,
+       "studies": {
+        "n": 500,
+        "mean_error": -0.023504265914107213,
+        "sd": 0.06807270319114318,
+        "mean_se": 0.06817351239443317,
+        "interval_holds_the_value": 0.944,
+        "interval_above_it": 0.01,
+        "interval_below_it": 0.046
+       }
+      },
+      "mantel_haenszel": {
+       "error": 0.059223496016881594,
+       "monte_carlo_se": 0.01803529663420538,
+       "factor": 1.0610123462763557,
+       "studies": {
+        "n": 500,
+        "mean_error": 0.05705063599769386,
+        "sd": 0.07117869464554265,
+        "mean_se": 0.06951003182060445,
+        "interval_holds_the_value": 0.87,
+        "interval_above_it": 0.13,
+        "interval_below_it": 0.0
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "provenance": {
+  "sample": "dev",
+  "commit": "24bfe5e418512ca42731f7bd94d5c926d2ec4822",
+  "code_modified_since_commit": false,
+  "argv": [],
+  "deviation": null,
+  "manifest_sha256": "ab35f524f45740fc4782f56b30652db51b55382167849753eb445df805fe07a0",
+  "software": {
+   "python": "3.12.4",
+   "numpy": "2.1.1",
+   "pandas": "2.2.2",
+   "scipy": "1.17.1",
+   "statsmodels": "0.15.0",
+   "patsy": "1.0.3",
+   "pyarrow": "23.0.1"
+  },
+  "software_changed_since_freeze": [],
+  "tag": null,
+  "sample_manifest_sha256": null
+ }
+}
