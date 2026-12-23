@@ -89,7 +89,9 @@ lane had more cut-ins ahead of them than those in other lanes. The same control 
 N1 whatever it gives, with this reading: if its 95% interval lies above 1, the lane that a recording vehicle drives in is entered more
 often whoever drives there, and N1 "different and above 1" is read as an excess of that lane as well as of the vehicle; if not, nuPlan
 does not show such an effect of the lane, which leaves WOMD's control as it is. The main estimate divided by the control is given
-for both datasets, the two taken as independent.
+for both datasets, the two taken as independent. It may correct too much: any vehicle is more likely to be found in a lane that many
+drivers enter, so the control can lie above 1 around ordinary vehicles, while of two neighbours neither is more likely to be in the
+busier lane. What the control gives around ordinary cars with complete records is part of the bench (section 4).
 
 nuPlan's operators were told to drive "safely, confidently and assertively" (nuPlan web page). An assertive driver may be cut in
 on less than the average human follower, which would hide an effect of look or viewpoint. The cities, roads and label pipelines
