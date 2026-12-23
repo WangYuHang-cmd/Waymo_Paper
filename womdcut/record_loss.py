@@ -14,13 +14,14 @@ front of others" comes out too high. Two steps make up for it.
    expected distance (CELLS) that go on for so long. From there on: the same share among the cutters that have touched the
    line, by kind of follower; a car that moves in front of a human follower is hidden by it more often than one that
    moves in front of the SDC. An attempt (womdcut.attempts) needs the first factor only.
-The end of the segment cuts all kinds of rows alike and is not weighted.
+The end of the segment cuts the rows of an instant alike, whatever their follower, and is not weighted.
 
 For the opportunity row of C at the instant t (womdcut.opportunity; records as in womdcut.attempts.vehicle_records):
     group     the kind of its follower F: the SDC itself; a human beside the SDC (F drives with the SDC, i.e. the headings
               are less than attempts.WITH_SDC apart, and its centre is within BESIDE m of the SDC's along the SDC's
-              heading); another human that drives with the SDC; a human that does not
-    lon       m, the place of F's centre from the SDC's along the SDC's heading
+              heading and BESIDE_LAT m or more to its side, so in another lane); another human that drives with the SDC;
+              a human that does not
+    lon, lat  m, the place of F's centre from the SDC's along the SDC's heading and to its left
     near      see 1; cell = group * len(DISTANCES) + band of the expected distance
     left      s, how long C's record goes on after t, gaps shorter than attempts.GAP_S bridged
     seg_left  s, how long the segment goes on after t
@@ -42,7 +43,8 @@ from womdcut.opportunity import HORIZON
 
 NEAR = 60.0           # m, expected distance from the SDC of the cutters of the near rows; as the limit of H1 itself
 BANDS = (15.0, 30.0, 45.0)            # m, bands of the expected distance
-BESIDE = 15.0         # m along the SDC's heading, centre to centre: a follower this close to the SDC is beside it
+BESIDE = 15.0         # m along the SDC's heading, centre to centre: a follower this close to the SDC, in another lane, is beside it
+BESIDE_LAT = 1.5      # m across the SDC's heading, centre to centre: a follower closer than this is in the SDC's own lane
 STEP = 0.1            # s, grid of the curves: the period of the records
 LONGEST = 15.0        # s, end of the grid (a cut-in needs less than SEARCH_S + HORIZON + DWELL_S = 9.5 s)
 GOES_ON_S = 1.0       # s, a record that ends less than this before the segment ends with it
@@ -122,15 +124,15 @@ def columns(rows: pd.DataFrame, records: pd.DataFrame, events: pd.DataFrame, tri
     attempt_rows.tries of the rows."""
     c, t = ar.tracked(rows, records, "cutter"), rows["t"].to_numpy(float)
     expected = ar.at_instant(rows, records, "expected_dist", "cutter")
-    lon, along = ar.at_instant(rows, records, "place_lon", "follower"), ar.with_sdc(rows, records)
-    sdc = rows["sdc"].to_numpy() == 1
-    if not (along[sdc].all() and (lon[sdc] == 0).all()):
-        raise ValueError("the SDC is not beside itself: records of other scenarios?")
-    group = np.select([sdc, along & (np.abs(lon) <= BESIDE), along], [0, 1, 2], 3)
+    lon, lat = (ar.at_instant(rows, records, k, "follower") for k in ("place_lon", "place_lat"))
+    along, sdc = ar.with_sdc(rows, records), rows["sdc"].to_numpy() == 1
+    if not (along[sdc].all() and (lon[sdc] == 0).all() and (lat[sdc] == 0).all()):
+        raise ValueError("the SDC is not in its own place: records of other scenarios?")
+    group = np.select([sdc, along & (np.abs(lon) <= BESIDE) & (np.abs(lat) >= BESIDE_LAT), along], [0, 1, 2], 3)
     near = expected <= NEAR
     band = np.where(near, np.digitize(expected, BANDS), len(DISTANCES) - 1)
     need, line = needed(rows, events)
-    x = rows[ROW].assign(group=group, lon=lon, near=near, cell=group * len(DISTANCES) + band, left=c["end"].to_numpy() - t,
+    x = rows[ROW].assign(group=group, lon=lon, lat=lat, near=near, cell=group * len(DISTANCES) + band, left=c["end"].to_numpy() - t,
                          seg_left=c["t_last"].to_numpy() - t, need=need, line=line,
                          **{k: tries[k].to_numpy() for k in ("touch", "reach", "inside")})
     return x.assign(lost=x["seg_left"] - x["left"] >= GOES_ON_S - TOL)

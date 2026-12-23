@@ -18,12 +18,20 @@ _spec = importlib.util.spec_from_file_location("s46", Path(__file__).resolve().p
 s46 = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(s46)
 
+LOGIT, ADJUSTED, MH = lfl.ESTIMATORS
+
 
 def cells(group: np.ndarray, expected: np.ndarray) -> np.ndarray:
     return group * len(rl.DISTANCES) + np.where(expected <= rl.NEAR, np.digitize(expected, rl.BANDS), len(rl.DISTANCES) - 1)
 
 
-# ---- a world with a known truth ---------------------------------------------------------------------
+def noise(rng: np.random.Generator, n: int) -> dict:
+    """Covariates that have nothing to do with anything."""
+    return {"lag_gap": rng.uniform(1, 60, n), "lead_gap_f": rng.uniform(-5, 100, n), "has_lead": rng.integers(0, 2, n), "v_c": rng.uniform(3, 30, n),
+            "own_thw_f": rng.uniform(0, 10, n), "has_own": rng.integers(0, 2, n), "lane_end_100": rng.integers(0, 2, n), "to_left": rng.integers(0, 2, n)}
+
+
+# ---- worlds with a known truth ------------------------------------------------------------------------
 
 LOSS = (0.01, 0.03, 0.05, 0.15)         # 1/s, by kind of follower, before the line
 AFTER = (0.01, 0.12, 0.08, 0.20)        # and from the line on
@@ -33,7 +41,8 @@ SEEN = {"beside": 1.0, "behind": 0.6}   # share of the lane changes that are det
 def world(true_or: float, n_seg: int, seed: int) -> pd.DataFrame:
     """Rows of `n_seg` segments as record_loss.columns() gives them: 10 instants with 4 cutters each, whose followers are the SDC, a human
     beside it, one behind it and one in another direction. Every cutter starts at the same rate, times `true_or` in front of the SDC,
-    and slower or faster with the bands; behind the SDC part of the lane changes is not seen; records end at the rates LOSS and AFTER."""
+    and slower or faster with the bands; behind the SDC part of the lane changes is not seen; records end at the rates LOSS and AFTER.
+    Every row is a draw of its own."""
     rng = np.random.default_rng(seed)
     n = 40 * n_seg
     uid, t = np.repeat(np.arange(n_seg), 40), np.tile(np.repeat(np.arange(10) * 0.5, 4), n_seg)
@@ -50,10 +59,25 @@ def world(true_or: float, n_seg: int, seed: int) -> pd.DataFrame:
     expected = rng.uniform(0.0, 60.0, n)
     lon = np.select([group == 0, group == 1, group == 2], [0.0, rng.uniform(-15, 15, n), rng.uniform(-60, -15.1, n)], rng.uniform(-60, 60, n))
     x = pd.DataFrame({"uid": uid, "t": t, "cutter_id": np.tile(rng.permutation(40), n_seg)[:n] % 7, "gb": gb, "vb": vb, "junction": np.repeat(rng.integers(0, 2, n_seg), 40),
-                      "sdc": (group == 0).astype(int), "y": y.astype(int), "group": group, "lon": lon, "near": True, "cell": cells(group, expected),
-                      "left": left, "seg_left": seg_left, "need": np.where(y, need, np.nan), "line": np.where(y, line, np.nan),
-                      "touch": np.where(tried, line, np.nan), "reach": np.where(tried, 0.5, np.nan), "inside": False})
+                      "sdc": (group == 0).astype(int), "y": y.astype(int), "group": group, "lon": lon, "lat": np.where(group == 0, 0.0, rng.choice([-3.6, 3.6], n)),
+                      "near": True, "cell": cells(group, expected), "left": left, "seg_left": seg_left, "need": np.where(y, need, np.nan), "line": np.where(y, line, np.nan),
+                      "touch": np.where(tried, line, np.nan), "reach": np.where(tried, 0.5, np.nan), "inside": False, **noise(rng, n)})
     return x.assign(lost=x["seg_left"] - x["left"] >= rl.GOES_ON_S)
+
+
+def chain(true_or: float, n_seg: int, seed: int) -> pd.DataFrame:
+    """`n_seg` segments of 20 instants: one cutter in front of the SDC all the time, and five one after the other, 4 instants each, in
+    front of a human beside it. Nobody is lost, but a cut-in ends the rows of its cutter."""
+    rng, n = np.random.default_rng(seed), 40 * n_seg
+    sdc, step = np.tile(np.repeat([1, 0], 20), n_seg), np.tile(np.arange(20), 2 * n_seg)
+    y = rng.random(n) < 0.02 * np.where(sdc == 1, true_or, 1.0)
+    x = pd.DataFrame({"uid": np.repeat(np.arange(n_seg), 40), "t": step * 0.5, "cutter_id": np.where(sdc == 1, 9, step // 4), "sdc": sdc, "y": y.astype(int)})
+    before = x.groupby(["uid", "cutter_id"], sort=False)["y"].cumsum() - x["y"]
+    x = x[before == 0].reset_index(drop=True)
+    n, group, far = len(x), 1 - x["sdc"], 15.0
+    on = np.where(x["y"] == 1, 1.0, np.nan)
+    return x.assign(gb=rng.integers(0, 3, n), vb=0, junction=0, group=group, lon=5.0 * group, lat=3.6 * group, near=True, cell=group * len(rl.DISTANCES), left=far, seg_left=far,
+                    need=3.0 * on, line=on, touch=on, reach=0.5 * on, inside=False, lost=False, **noise(rng, n))
 
 
 def run(*parts: pd.DataFrame, n_boot: int = 300, **kw) -> dict:
@@ -67,51 +91,74 @@ def run(*parts: pd.DataFrame, n_boot: int = 300, **kw) -> dict:
 def test_the_followers_beside_the_sdc_give_the_true_odds_ratio_and_the_others_do_not(true_or: float) -> None:
     r = run(world(true_or, 9000, seed=1))
     d, truth = r["designs"]["all_rows"], math.log(true_or)
-    for name in ("beside_sdc", "beside_same_instant"):
-        for what in ("completed", "attempts"):
-            for how, o in d[name][what].items():
-                assert abs(o["log_odds_ratio"] - truth) < 3.0 * o["se"] and o["se"] < 0.09, (name, what, how)
-    for how in ("mantel_haenszel", "conditional_logit"):
-        lost = d["beside_sdc"]["completed_unweighted"][how]                       # the losses alone
-        assert lost["log_odds_ratio"] > truth + 0.15 and lost["log_odds_ratio"] > d["beside_sdc"]["completed"][how]["log_odds_ratio"] + 0.15
+    for what in ("completed", "attempts"):
+        for how in lfl.ESTIMATORS:
+            o = d["beside_sdc"][what][how]
+            assert abs(o["log_odds_ratio"] - truth) < 3.0 * o["se"] and o["se"] < 0.09, (what, how)
+    for how in lfl.ESTIMATORS:
+        done = d["beside_sdc"]["completed"][how]["log_odds_ratio"]
+        lost = d["beside_sdc"]["completed_unweighted"][how]["log_odds_ratio"]     # the losses alone
+        assert lost > truth + 0.15 and lost > done + 0.15 and done - d["beside_sdc"]["completed_lost_twice"][how]["log_odds_ratio"] > 0.15
         behind = d["with_sdc"]["completed"][how]                                    # the place of the others: not all seen
         assert behind["log_odds_ratio"] > truth + 0.12
     s = r["steps"]
-    assert s["registered"]["all_rows"]["beside_sdc"]["log_odds_ratio"] == pytest.approx(d["beside_sdc"]["completed_unweighted"]["mantel_haenszel"]["log_odds_ratio"])
+    assert s["registered"]["all_rows"]["beside_sdc"]["log_odds_ratio"] == pytest.approx(d["beside_sdc"]["completed_unweighted"][MH]["log_odds_ratio"])
     assert s["registered"]["all_rows"]["all_followers"]["log_odds_ratio"] > truth + 0.3
     place = r["by_place"]["all_rows"]["attempts"]
     assert abs(place["sdc"]["log_odds_ratio"] - truth) < 3 * place["sdc"]["se"]
     assert abs(place["behind_30_45_m"]["log_odds_ratio"] - math.log(SEEN["behind"])) < 3 * place["behind_30_45_m"]["se"]
-    w = r["weight"]["completed"]
+    w = r["weight"]["all_rows"]["completed"]
     assert w["sdc"]["mean"] < w["human_beside_sdc"]["mean"] < w["human_other_direction"]["mean"]
+
+
+@pytest.mark.parametrize("true_or", [1.0, 1.6])
+def test_a_cut_in_that_ends_its_cutters_rows_misleads_the_pooled_estimator_but_not_the_one_within_the_instant(true_or: float) -> None:
+    d, truth = run(chain(true_or, 6000, seed=3), n_boot=200)["designs"]["outside_junctions"]["beside_sdc"]["completed"], math.log(true_or)
+    for how in (LOGIT, ADJUSTED):
+        assert abs(d[how]["log_odds_ratio"] - truth) < 3 * d[how]["se"] and d[how]["se"] < 0.05
+    assert d[MH]["log_odds_ratio"] > truth + 0.15
 
 
 def test_the_curves_after_the_line_show_the_losses_that_go_with_a_lane_change() -> None:
     r = run(world(1.0, 4000, seed=2), n_boot=20)
     for g, name in enumerate(rl.GROUPS):
-        q, want = r["records"]["after_touching_the_line"][name], r["after_touching_the_line_expected"][name]
+        q, want = r["records"]["all_rows"]["after_touching_the_line"][name], r["after_touching_the_line_expected"]["all_rows"][name]
         assert q["attempts"] > 200 and np.allclose(q["still_on_record"][:3], np.exp(-AFTER[g] * np.arange(1, 4)), atol=0.05)
         assert np.allclose(want[:3], np.exp(-LOSS[g] * np.arange(1, 4)), atol=0.03)
+
+
+def test_the_lane_control_finds_a_lane_that_is_entered_more() -> None:
+    """No SDC among the followers: 20 m ahead of it, twice as many cut-ins in its lane as in the next one, where more records are lost."""
+    x = world(2.0, 6000, seed=5)
+    x = x[x["group"] <= 1].assign(lon=20.0, lat=lambda q: np.where(q["group"] == 0, 0.4, 3.6), sdc=0, group=2, cell=lambda q: 10 + q["cell"] % 5)
+    r = run(x, n_boot=50)
+    d = r["lane_control"]["all_rows"]
+    assert r["designs"]["all_rows"]["with_sdc"]["completed"][LOGIT]["log_odds_ratio"] is None                    # no SDC, no comparison with it
+    for how in (LOGIT, MH):
+        assert abs(d["completed"][how]["log_odds_ratio"] - math.log(2)) < 3 * d["completed"][how]["se"], how
+        assert d["completed_unweighted"][how]["log_odds_ratio"] > d["completed"][how]["log_odds_ratio"] + 0.15
 
 
 # ---- the sums against plain loops ---------------------------------------------------------------------
 
 def some(seed: int, n: int = 2500, n_seg: int = 60) -> pd.DataFrame:
-    """Rows with every column at random, sorted by segment."""
+    """Rows with every column at random, sorted by segment; many of them at the limits of the designs."""
     rng = np.random.default_rng(seed)
-    group = rng.choice(4, n, p=[0.2, 0.25, 0.3, 0.25])
+    sdc, along = rng.random(n) < 0.2, rng.random(n) < 0.7
+    lon = np.where(sdc, 0.0, rng.choice([-50, -45, -30, -20, -15, -10, -3, 0, 7, 10, 15, 15.5, 20, 30, 40, 40.5, 45, 60], n))
+    lat = np.where(sdc, 0.0, rng.choice([-7, -5.5, -3.6, -1.5, -1.4, 0, 0.7, 1.5, 3.6, 5.4, 5.5, 9], n))
+    group = np.select([sdc, ~along, (np.abs(lon) <= 15) & (np.abs(lat) >= 1.5)], [0, 3, 1], 2)
     y, tried = rng.random(n) < 0.05, rng.random(n) < 0.08
     expected = rng.uniform(0, 80, n)
     x = pd.DataFrame({"uid": np.sort(rng.integers(0, n_seg, n)) * 11 + 5, "t": rng.integers(0, 6, n) * 0.5, "cutter_id": rng.integers(1, 6, n), "gb": rng.integers(0, 5, n),
-                      "vb": rng.integers(0, 3, n), "junction": rng.integers(0, 2, n), "sdc": (group == 0).astype(int), "y": y.astype(int), "group": group,
-                      "lon": np.select([group == 0, group == 1], [0.0, rng.uniform(-15, 15, n)], rng.choice([-1, 1], n) * rng.uniform(15.1, 60, n)),
+                      "vb": rng.integers(0, 3, n), "junction": rng.integers(0, 2, n), "sdc": sdc.astype(int), "y": y.astype(int), "group": group, "lon": lon, "lat": lat,
                       "near": expected <= 60, "cell": cells(group, expected), "left": rng.uniform(7.0, 12.0, n), "seg_left": rng.uniform(12.0, 15.0, n),
                       "need": np.where(y, 5.0, np.nan), "line": np.where(y & (rng.random(n) < 0.9), 2.0, np.nan), "touch": np.where(tried, 2.5, np.nan),
-                      "reach": np.where(tried, rng.uniform(0, 0.8, n), np.nan), "inside": rng.random(n) < 0.1})
+                      "reach": np.where(tried, rng.choice([0.0, 0.29, 0.3, 0.7], n), np.nan), "inside": rng.random(n) < 0.1, **noise(rng, n)})
     return x.assign(lost=rng.random(n) < 0.7)
 
 
-def slow(x: pd.DataFrame, keys: list[str], event: np.ndarray, w: np.ndarray) -> tuple[float, dict]:
+def slow_mh(x: pd.DataFrame, keys: list[str], event: np.ndarray, w: np.ndarray) -> tuple[float, dict]:
     num = den = 0.0
     n = {"sdc": 0, "hdv": 0}
     for _, g in x.assign(e=event, w=np.where(event, w, 0.0)).groupby(keys):
@@ -125,44 +172,73 @@ def slow(x: pd.DataFrame, keys: list[str], event: np.ndarray, w: np.ndarray) -> 
     return math.log(num / den) if num > 0 and den > 0 else math.inf, n
 
 
-KEYS = {"segment": ["uid", "gb", "vb"], "instant": ["uid", "t"], "cutter": ["uid", "cutter_id"]}
-
-
 def slow_design(name: str, x: pd.DataFrame) -> pd.DataFrame:
-    limit = {"beside_sdc": 15, "beside_10_m": 10, "beside_20_m": 20, "beside_30_m": 30, "beside_same_instant": 15, "with_sdc": 1e9}.get(name)
-    return x if limit is None else x[(x["sdc"] == 1) | ((x["group"] != 3) & (x["lon"].abs() <= limit))]
+    if name in ("same_cutter", "all_followers"):
+        return x
+    drives_with = x[x["group"] != 3]
+    if name == "with_sdc":
+        return drives_with
+    limit = {"beside_10_m": 10, "beside_20_m": 20, "beside_30_m": 30}.get(name, 15)
+    other_lane = (drives_with["lat"] >= 1.5) | (drives_with["lat"] <= -1.5)
+    keep = (drives_with["lon"] >= -limit) & (drives_with["lon"] <= limit) & other_lane
+    if name == "beside_not_from_the_sdcs_lane":
+        lat, left = drives_with["lat"], drives_with["to_left"] == 1
+        keep &= ~((lat > 0) & (lat < 5.5) & left) & ~((lat < 0) & (lat > -5.5) & ~left)
+    return drives_with[(drives_with["sdc"] == 1) | keep]
+
+
+def weighted(x: pd.DataFrame) -> pd.DataFrame:
+    """x with its weights, from its own curves, and the outcomes."""
+    acc: dict = {}
+    rl.collect(acc, x)
+    cut_in, attempt = rl.weights(x, *rl.curves(acc))
+    return x.assign(cut_in=cut_in, attempt=attempt, one=1.0, twice=cut_in ** 2, done=x["y"] == 1, tried=x["touch"].notna(), far=x["touch"].notna() & (x["reach"] >= 0.3))
+
+
+OUTCOMES = {"completed": ("done", "cut_in"), "completed_unweighted": ("done", "one"), "completed_lost_twice": ("done", "twice"), "attempts": ("tried", "attempt"),
+            "attempts_reach_0.3_m": ("far", "attempt")}
+
+
+def check(got: dict, q: pd.DataFrame, event: str, w: str, cutter: bool) -> None:
+    """The three estimators of `got` against plain loops over the rows q."""
+    now = ["uid", "cutter_id", "t"] if cutter else ["uid", "t"]
+    want, n = slow_mh(q, now if cutter else ["uid", "gb", "vb"], q[event].to_numpy(), q[w].to_numpy())
+    mh = got[MH]
+    assert mh["events_in_those_strata"] == n and (mh["log_odds_ratio"] is None if math.isinf(want) else mh["log_odds_ratio"] == pytest.approx(want, abs=1e-5))
+    strata = q.groupby(now)
+    both = q[(strata[event].transform("any") & (strata["sdc"].transform("max") > strata["sdc"].transform("min"))).to_numpy(bool)]
+    bands = [both["sdc"] == 1, *(both["gb"] == i for i in range(1, 5)), *(both["vb"] == i for i in range(1, 3))]
+    for how, more in ((LOGIT, []), (ADJUSTED, [both[c] for c in lfl.COVARIATES])):
+        ref = clogit.fit(np.column_stack([*bands, *more]).astype(float), np.ones(len(both)), np.where(both[event], both[w], 0.0), both.groupby(now).ngroup().to_numpy(), both["uid"].to_numpy())
+        fit = got[how]
+        if ref["converged"] and math.isfinite(ref["cov"][0, 0]):
+            assert fit["log_odds_ratio"] == pytest.approx(ref["beta"][0], abs=1e-4) and fit["se"] == pytest.approx(math.sqrt(ref["cov"][0, 0]), rel=1e-3)
+        else:
+            assert fit["log_odds_ratio"] is None
+        assert fit["events_in_those_strata"] == {"sdc": int((both[event] & (both["sdc"] == 1)).sum()), "hdv": int((both[event] & (both["sdc"] == 0)).sum())}
 
 
 @pytest.mark.parametrize("seed", [0, 1])
 def test_every_design_equals_plain_loops(seed: int) -> None:
-    x = some(seed)
+    x = some(seed, n=4000)
     r = run(x, n_boot=100)
-    acc: dict = {}
-    rl.collect(acc, x)
-    cut_in, attempt = rl.weights(x, *rl.curves(acc))
-    x = x.assign(cut_in=cut_in, attempt=attempt, one=1.0, done=x["y"] == 1, tried=x["touch"].notna(), far=x["touch"].notna() & (x["reach"] >= 0.3))
-    near = x[x["near"]]
-    outcomes = {"completed": ("done", "cut_in", near), "completed_unweighted": ("done", "one", near), "attempts": ("tried", "attempt", near[~near["inside"]]),
-                "attempts_reach_0.3_m": ("far", "attempt", near[~near["inside"]])}
+    assert r["draws"] == 100 and tuple(r["designs"]["all_rows"]) == tuple(lfl.DESIGNS)
+    fitted = 0
     for road in lfl.ROADS:
-        for name, (_, share) in lfl.DESIGNS.items():
-            for what, (event, w, rows) in outcomes.items():
-                q = slow_design(name, rows if road == "all_rows" else rows[rows["junction"] == 0])
-                want, n = slow(q, KEYS[share], q[event].to_numpy(), q[w].to_numpy())
+        near = weighted(x if road == "all_rows" else x[x["junction"] == 0])                       # the curves come from the rows of that road
+        near = near[near["near"]]
+        for name in lfl.DESIGNS:
+            for what, (event, w) in OUTCOMES.items():
                 got = r["designs"][road][name][what]
-                mh = got["mantel_haenszel"]
-                assert mh["events_in_those_strata"] == n and (mh["log_odds_ratio"] is None if math.isinf(want) else mh["log_odds_ratio"] == pytest.approx(want, abs=1e-5))
-                keys = KEYS[share][:1] if share == "segment" else KEYS[share]
-                strata = q.groupby(keys)
-                both = q[(strata[event].transform("any") & (strata["sdc"].transform("max") > strata["sdc"].transform("min"))).to_numpy(bool)]
-                b = np.column_stack([both["sdc"] == 1, *(both["gb"] == i for i in range(1, 5)), *(both["vb"] == i for i in range(1, 3))]).astype(float)
-                ref = clogit.fit(b, np.ones(len(both)), np.where(both[event], both[w], 0.0), both.groupby(keys).ngroup().to_numpy(), both["uid"].to_numpy())
-                fit = got["conditional_logit"]
-                if math.isfinite(ref["cov"][0, 0]):
-                    assert fit["log_odds_ratio"] == pytest.approx(ref["beta"][0], abs=1e-5) and fit["se"] == pytest.approx(math.sqrt(ref["cov"][0, 0]), rel=1e-4)
-                else:
-                    assert fit["log_odds_ratio"] is None and abs(ref["beta"][0]) == clogit.LARGEST
-                assert fit["events_in_those_strata"] == {"sdc": int((both[event] & (both["sdc"] == 1)).sum()), "hdv": int((both[event] & (both["sdc"] == 0)).sum())}
+                check(got, slow_design(name, near if event == "done" else near[~near["inside"]]), event, w, name == "same_cutter")
+                fitted += got[ADJUSTED]["log_odds_ratio"] is not None
+        own = x[(x["group"] != 3) & (x["sdc"] == 0) & (x["lon"] > 15) & (x["lon"] <= 40) & ((x["junction"] == 0) | (road == "all_rows"))]
+        lane = (own["lat"] > -1.5) & (own["lat"] < 1.5)
+        own = weighted(own.assign(sdc=lane.astype(int), group=np.where(lane, 0, 1), cell=np.where(lane, 0, 5) + own["cell"] % 5))
+        own = own[own["near"]]
+        for what, (event, w) in OUTCOMES.items():
+            check(r["lane_control"][road][what], own if event == "done" else own[~own["inside"]], event, w, False)
+    assert fitted > 60
 
 
 def test_the_steps_are_h1_as_s46_computes_it() -> None:
@@ -179,20 +255,22 @@ def test_the_steps_are_h1_as_s46_computes_it() -> None:
 def test_places_against_the_humans_beside_the_sdc() -> None:
     x = some(4, n=5000, n_seg=40)
     got = run(x, n_boot=5)["by_place"]["outside_junctions"]["attempts"]
-    acc: dict = {}
-    rl.collect(acc, x)
-    x = x.assign(w=rl.weights(x, *rl.curves(acc))[1])
-    q = x[x["near"] & (x["junction"] == 0) & (x["group"] != 3) & ~x["inside"]]
-    g = q.assign(tried=q["touch"].notna(), place=np.where(q["group"] < 2, q["group"], 2 + np.digitize(q["lon"], [-45, -30, 0, 30, 45]))).groupby("uid")
-    q = q[(g["tried"].transform("any") & (g["place"].transform("nunique") > 1)).to_numpy(bool)]
+    q = weighted(x[x["junction"] == 0])
+    q = q[q["near"] & (q["group"] != 3) & ~q["inside"]]
     limits = {"behind_more_than_45_m": (-99, -45), "behind_30_45_m": (-45, -30), "behind_15_30_m": (-30, -15), "ahead_15_30_m": (15, 30), "ahead_30_45_m": (30, 45), "ahead_more_than_45_m": (45, 99)}
-    kinds = {"sdc": q["sdc"] == 1, **{k: (q["group"] == 2) & (q["lon"] >= a) & (q["lon"] < b) for k, (a, b) in limits.items()}}
+    own_lane = (q["group"] == 2) & q["lon"].between(-15, 15)
+    kinds = {"sdc": q["sdc"] == 1, "in_the_sdcs_lane_within_15_m": own_lane, **{k: (q["group"] == 2) & ~own_lane & (q["lon"] >= a) & (q["lon"] < b) for k, (a, b) in limits.items()}}
+    place = sum((i + 1) * m.astype(int) for i, m in enumerate(kinds.values()))
+    assert ((place == 0) == (q["group"] == 1)).all()
+    now = q.assign(place=place).groupby(["uid", "t"])
+    keep = (now["tried"].transform("any") & (now["place"].transform("nunique") > 1)).to_numpy(bool)
+    q, kinds = q[keep], {k: m[keep] for k, m in kinds.items()}
     b = np.column_stack([*kinds.values(), *(q["gb"] == i for i in range(1, 5)), *(q["vb"] == i for i in range(1, 3))]).astype(float)
-    ref = clogit.fit(b, np.ones(len(q)), np.where(q["touch"].notna(), q["w"], 0.0), q["uid"].to_numpy(), q["uid"].to_numpy())
-    assert list(got) == ["human_beside_sdc", *kinds] and got["human_beside_sdc"]["rows"] == int((q["group"] == 1).sum())
+    ref = clogit.fit(b, np.ones(len(q)), np.where(q["tried"], q["attempt"], 0.0), q.groupby(["uid", "t"]).ngroup().to_numpy(), q["uid"].to_numpy())
+    assert set(got) == {"human_beside_sdc", *kinds} and got["human_beside_sdc"]["rows"] == int((q["group"] == 1).sum())
     for j, (k, m) in enumerate(kinds.items()):
         assert got[k]["log_odds_ratio"] == pytest.approx(ref["beta"][j], abs=1e-5) and got[k]["se"] == pytest.approx(math.sqrt(ref["cov"][j, j]), rel=1e-4)
-        assert got[k]["rows"] == int(m.sum()) and got[k]["events"] == int((m & q["touch"].notna()).sum())
+        assert got[k]["rows"] == int(m.sum()) and got[k]["events"] == int((m & q["tried"]).sum())
 
 
 # ---- parts, clusters, empty tables ----------------------------------------------------------------------
@@ -208,10 +286,12 @@ def test_parts_add_up_to_the_whole() -> None:
 def test_the_segments_without_rows_of_both_kinds_are_counted_but_not_kept() -> None:
     x = some(6)
     acc: dict = {}
-    lfl.collect(acc, x.assign(sdc=np.where(x["uid"] < 200, 0, x["sdc"]), group=np.where((x["uid"] < 200) & (x["group"] == 0), 1, x["group"])))
+    human = x["uid"] < 200
+    lfl.collect(acc, x.assign(sdc=np.where(human, 0, x["sdc"]), group=np.where(human & (x["group"] == 0), 2, x["group"])))
     kept = pd.concat(acc["rows"])
     assert sum(len(u) for u in acc["uids"]) == x["uid"].nunique() and kept["near"].all()
     assert set(acc["uids"][0][kept["segment"].unique()]) <= set(x.loc[x["uid"] >= 200, "uid"])
+    assert set(acc["uids"][0][pd.concat(acc["lane_rows"])["segment"].unique()]) & set(x.loc[human, "uid"])          # the control needs no SDC
 
 
 def test_clusters_are_the_units_of_both_intervals() -> None:
@@ -220,11 +300,11 @@ def test_clusters_are_the_units_of_both_intervals() -> None:
     names = pd.Series({u: f"drive {u % 1000}" for u in many["uid"].unique()})
     one, six, alone = run(x, n_boot=2000), run(many, n_boot=2000, cluster=names), run(many, n_boot=2000)
     assert six["clusters"] == 30 and six["segments"] == 180
-    for how in ("mantel_haenszel", "conditional_logit"):
-        a, b, c = (r["designs"]["all_rows"]["beside_sdc"]["attempts"][how] for r in (one, six, alone))
+    for how in (LOGIT, MH):
+        a, b, c = (r["designs"]["all_rows"]["all_followers"]["attempts"][how] for r in (one, six, alone))
         assert b["log_odds_ratio"] == pytest.approx(a["log_odds_ratio"], abs=0.02)
         assert b["se"] == pytest.approx(a["se"], rel=0.12) and c["se"] == pytest.approx(a["se"] / math.sqrt(6), rel=0.12)
-    a, b = one["steps"]["registered"]["all_rows"]["beside_sdc"], six["steps"]["registered"]["all_rows"]["beside_sdc"]
+    a, b = one["steps"]["registered"]["all_rows"]["all_followers"], six["steps"]["registered"]["all_rows"]["all_followers"]
     assert b["log_odds_ratio"] == pytest.approx(a["log_odds_ratio"]) and b["se"] == pytest.approx(a["se"], rel=0.12)
     with pytest.raises(ValueError, match="no cluster"):
         run(many, n_boot=5, cluster=names.iloc[1:])
@@ -234,7 +314,7 @@ def test_no_event_gives_no_number() -> None:
     x = some(8).assign(touch=np.nan, reach=np.nan)
     r = run(x.assign(y=np.where((x["y"] == 1) & (x["sdc"] == 1), 0, x["y"])), n_boot=5)                # no cut-in in front of the SDC
     d = r["designs"]["all_rows"]["beside_sdc"]
-    for how in ("mantel_haenszel", "conditional_logit"):
+    for how in lfl.ESTIMATORS:
         assert d["completed"][how]["log_odds_ratio"] is None and d["completed"][how]["events_in_those_strata"]["sdc"] == 0
         assert d["attempts"][how] == {"log_odds_ratio": None, "events_in_those_strata": {"sdc": 0, "hdv": 0}}
     json.dumps(r, allow_nan=False)
