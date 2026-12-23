@@ -56,6 +56,7 @@ THREATS = (
     ("lost", (("ends", "<more.{s}.lost.sdc> / <more.{s}.lost.hdv>"),)),
     ("room", (("leader", "<bal.{s}.sdc.haslead.mean> / <bal.{s}.hdv.haslead.mean>"),
               ("gap", "<bal.{s}.sdc.leadgap.mean> / <bal.{s}.hdv.leadgap.mean>"))),
+    ("lane", (("control", "<like.{s}.out.lane.or> <like.{s}.out.lane.ci>"),)),
     ("pressure", ()),
     ("estimator", ()),
     ("overlap", (("weakest", "<H5.{s}.indep.b> <H5.{s}.indep.ci>"),)),

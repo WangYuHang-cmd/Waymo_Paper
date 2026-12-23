@@ -31,13 +31,17 @@ reading of its own, is 1.27 [1.02, 1.58].
 
 **The control is above 1 as well.** Among human followers 15 to 40 m ahead of the SDC, those in its lane had more cut-ins in front of
 them than those in other lanes: 1.74 [1.27, 2.39] on the confirmation part, 1.16 [0.59, 2.26] on the validation split. The SDC is not
-a follower there. By the rule of D4 part of the main estimate may therefore belong to the lane in which the SDC drives. It may be all
-of it: if the lane adds as much in front of the SDC, 0.76 [0.51, 1.13] is left for the SDC itself (the main estimate divided by the
-control, the two taken as independent; this ratio was added after the control was known). Human followers in the SDC's lane within 15 m
-of it had nearly the same odds as the SDC, 1.28 [0.84, 1.94] and 1.33 [1.13, 1.58], both against the humans beside it (`by_place`).
-Within the same target lane H1 as registered is still 1.56 [1.29, 1.89], but with followers at any distance along the lane and without
-weights for lost records. **These data do not show that drivers prefer the space in front of the SDC to that in front of a human driver
-in the same lane.**
+a follower there. By the rule of D4 part of the main estimate may therefore belong to the lane in which the SDC drives. How much is
+open:
+- The main estimate divided by the control is 0.76 [0.51, 1.13] (the two taken as independent; added after the control was known):
+  if the lane adds as much in front of the SDC, nothing is left for the SDC itself.
+- That may go too far. Any vehicle is more likely to be found in a lane that many drivers enter, so the control can lie above 1 around
+  ordinary vehicles too; of two neighbours, neither is more likely to be in the busier lane, so the main comparison is free of this.
+- Within the SDC's lane the comparisons point both ways. Human followers within 15 m of the SDC had nearly its odds, 1.28 [0.84, 1.94]
+  against 1.33 [1.13, 1.58], both relative to the humans beside it (`by_place`). H1 as registered is still 1.56 [1.29, 1.89] within the
+  same target lane, but with followers at any distance along the lane and without weights for lost records.
+
+**These data do not settle whether drivers prefer the space in front of the SDC to that in front of a human driver in the same lane.**
 
 **From H1 to the main comparison** (outside junctions, H1's estimator): 2.20 for every human follower, 1.72 without the cutters that
 would soon be far from the SDC, 1.71 for the followers that drive with the SDC, 1.45 for those beside it, 1.35 with the weights;
