@@ -23,7 +23,8 @@ simulation    The rows are the exposures. A cut-in starts at a row with a probab
               subset): the spread of the estimates, their mean standard error, and the shares of the 95% intervals that hold the
               value put in, that lie above it and below it. Standard error of Mantel-Haenszel: linearised, over segments.
 records_alone The value of each estimator were cut-ins equally likely ahead of both kinds of follower and a cut-in counted when the
-              record of its cutter, as it is, lasts as long as real cut-ins need: expected counts, no draws.
+              record of its cutter, as it is, lasts as long as real cut-ins need: expected counts, no draws. The same for the
+              control of the lane (like_for_like.lane_control: human followers in the SDC's lane against those in other lanes).
 
     python scripts/s52_estimator_simulation.py            # results/dev/estimator_simulation.json
 """
@@ -51,8 +52,8 @@ AFTER = {"as_recorded": (1.0, 1.25, 1.67), "others_too": (1.0, 1.67), "gone": (1
 ONLY_BESIDE = ("gone", "unchanged")
 ESTIMATORS = ("conditional_logit", "mantel_haenszel")
 COLUMNS = {"segment": np.int32, "cutter": np.int32, "follower": np.int32, "step": np.int32, "band": np.int8, "sdc": np.int8, "y": np.int8,
-           "junction": np.int8, "beside": np.int8, "lag_gap": np.float32, "lon": np.float32, "left": np.float32, "seg_left": np.float32,
-           "need": np.float32}
+           "junction": np.int8, "beside": np.int8, "lane": np.int8, "lag_gap": np.float32, "lon": np.float32, "left": np.float32,
+           "seg_left": np.float32, "need": np.float32}
 
 
 def _script(name: str):
@@ -63,7 +64,8 @@ def _script(name: str):
 
 
 def load() -> pd.DataFrame:
-    """The rows of H1 (COLUMNS), sorted by segment, cutter and time. beside: the rows of the comparison `beside_sdc`."""
+    """The rows of H1 (COLUMNS), sorted by segment, cutter and time. beside: the rows of the comparison `beside_sdc`; lane: 1 and 0
+    in the control of the lane, for followers in the SDC's lane and in others, -1 elsewhere."""
     s46 = _script("s46_dev_cutin_checks")
     paths, filters = s46.s45._paths()
     out, base = [], {"segment": 0, "cutter": 0, "follower": 0}
@@ -73,8 +75,10 @@ def load() -> pd.DataFrame:
         x = s46.alike(h1, raw, att, rec, s46.lane_changes(path))
         code = {"segment": pd.factorize(x["uid"])[0], "cutter": pd.MultiIndex.from_arrays([x["uid"], x["cutter_id"]]).factorize()[0],
                 "follower": pd.MultiIndex.from_arrays([x["uid"], h1["follower_id"]]).factorize()[0]}
-        beside = x["near"].to_numpy(bool) & lfl.followers(x, "beside_sdc")
-        x = x.assign(**{k: v + base[k] for k, v in code.items()}, step=np.rint(x["t"] * 10), band=x["gb"] * lfl.SPEEDS + x["vb"], beside=beside)
+        beside, x = x["near"].to_numpy(bool) & lfl.followers(x, "beside_sdc"), x.reset_index(drop=True)
+        lane = lfl.lane_control(x[x["near"].to_numpy(bool)])["sdc"].reindex(x.index, fill_value=-1)
+        x = x.assign(**{k: v + base[k] for k, v in code.items()}, step=np.rint(x["t"] * 10), band=x["gb"] * lfl.SPEEDS + x["vb"], beside=beside,
+                     lane=lane)
         base = {k: base[k] + int(v.max(initial=-1)) + 1 for k, v in code.items()}
         out.append(pd.DataFrame({k: x[k].to_numpy().astype(t) for k, t in COLUMNS.items()}))
     return pd.concat(out, ignore_index=True).sort_values(["segment", "cutter", "step"], kind="stable", ignore_index=True)
@@ -230,10 +234,11 @@ def simulate(x: pd.DataFrame, comparison: str, change: dict, reps: int, studies:
     return out
 
 
-def records_alone(x: pd.DataFrame) -> dict:
-    """The estimators for expected counts of recorded cut-ins at equal rates: at each row, the share of real cut-ins that need no
-    longer than the record of its cutter goes on."""
-    needs = np.sort(x["need"].to_numpy()[x["y"].to_numpy() == 1])
+def records_alone(x: pd.DataFrame, of: pd.DataFrame | None = None) -> dict:
+    """The estimators for expected counts of recorded cut-ins at equal rates: at each row, the share of real cut-ins (those of the
+    rows `of`, by default the same) that need no longer than the record of its cutter goes on."""
+    of = x if of is None else of
+    needs = np.sort(of["need"].to_numpy()[of["y"].to_numpy() == 1])
     share = np.searchsorted(needs, x["left"].to_numpy() + 0.02, side="right") / len(needs)
     effect = np.array(GAP_EFFECT)[x["band"] // lfl.SPEEDS] + np.array(SPEED_EFFECT)[x["band"] % lfl.SPEEDS]
     d = {k: x[k].to_numpy(np.int64) for k in ("segment", "step", "band", "sdc")}
@@ -260,6 +265,11 @@ def main(argv: list[str] | None = None) -> int:
             res["comparisons"][name][road] = {"records_alone": records_alone(d),
                                               **simulate(d.reset_index(drop=True), name, change, a.reps or reps, a.studies, 20261223)}
             print(name, road, json.dumps(res["comparisons"][name][road]), flush=True)
+    out = x[x["junction"] == 0]
+    lane = out[out["lane"] >= 0]
+    res["lane_control"] = {"outside_junctions": {"rows": {"own_lane": int(lane["lane"].sum()), "other_lanes": int((lane["lane"] == 0).sum())},
+                                                 "records_alone": records_alone(lane.assign(sdc=lane["lane"]), out)}}
+    print("lane_control", json.dumps(res["lane_control"]))
     with open(out_file, "w") as fh:
         json.dump(sample.stamp(res), fh, indent=1)
     return 0

@@ -22,7 +22,7 @@ def world(segments: int = 400, cutters: int = 4, steps: int = 20, seed: int = 0)
     step = np.tile(np.arange(steps) * 5, segments * cutters)
     sdc = (cutter % 2 == 0).astype(np.int8)
     x = pd.DataFrame({"segment": cutter // cutters, "cutter": cutter, "follower": cutter // cutters * 2 + sdc, "step": step,
-                      "band": rng.integers(0, 15, n), "sdc": sdc, "y": 0, "junction": 0, "beside": 1, "lag_gap": rng.uniform(1, 40, n), "lon": 0.0,
+                      "band": rng.integers(0, 15, n), "sdc": sdc, "y": 0, "junction": 0, "beside": 1, "lane": -1, "lag_gap": rng.uniform(1, 40, n), "lon": 0.0,
                       "left": 10.0 - step / 10, "seg_left": 10.0 - step / 10, "need": np.nan})
     x = x.astype(s52.COLUMNS)
     i = rng.choice(np.flatnonzero(x["step"].to_numpy() < 50), n // 50, replace=False)
@@ -85,3 +85,5 @@ def test_aftermath_and_records():
     assert all(abs(v - 1) < 0.05 for v in s52.records_alone(x).values())                    # the same records ahead of both kinds
     x["left"] = np.where(x["sdc"] == 1, x["left"], x["left"] * 0.5).astype(np.float32)
     assert all(v > 1.2 for v in s52.records_alone(x).values())
+    quick = x.assign(need=0.0)                                                             # cut-ins that need no time lose nothing
+    assert all(abs(v - 1) < 0.05 for v in s52.records_alone(x, quick).values())
