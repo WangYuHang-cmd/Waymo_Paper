@@ -30,14 +30,19 @@ Keys are dotted, <subject>.<sample>.<detail>, sample = conf (confirmation part),
   dv.S, onset.S                follower's speed change from onset to crossing; medians at the onset
   thw.S.before|0|1|3|5, open.S, regain3.S, regain5.S   headway of F to the cutter, by mining status
   curve.S.b4acc|b4thw|b2acc    event-time curves (post hoc): sdc, hdv, diff at tm4.0 ... t5.0, peak of the difference
-  like.S.<road>.<design>       H1 between followers recorded alike (post hoc, deviation D4): or, ci, lo, hi, nsdc, nhdv; road = all
-                               (all rows), out (outside junctions); design = beside (the main comparison; also p, pholm, reading),
-                               beside10|20|30, instant, cutter, along, every; .plain without weights, .try attempts, .reach those
-                               0.3 m or more over the line; .logit the conditional logit
+  like.S.<road>.<design>       H1 between followers recorded alike (post hoc, deviation D4), the logit within the instant: or, ci, lo,
+                               hi, nsdc, nhdv; road = out (outside junctions), all (all rows); design = beside (like.S.out.beside is
+                               the main comparison; also p, ci90, reading, and like.both.out.beside, the mean over conf and val),
+                               beside10|20|30, notlane (no cutters from the SDC's lane),
+                               cutter (the same cutter), along, every, lane (control: the SDC's lane without the SDC); .plain without
+                               weights, .twice weights squared, .try attempts, .reach those 0.3 m or more over the line; then .adj with
+                               the covariates of the hazard model, .mh Mantel-Haenszel in H1's strata
   step.S.<road>.registered|near.every|along|beside   H1 on fewer rows and followers, every cut-in counted once
-  place.S.<road>.<place>       odds against the human followers beside the SDC: sdc, back15|30|45, front15|30|45; .try attempts
-  kept.S.<follower>.t1 ... t6  share of the cutters still on record; follower = sdc, beside, along, other
-  weight.S.<follower>          mean, max of a cut-in's weight (.try: an attempt's); need, median length of record it takes
+  place.S.<road>.<place>       odds against the human followers beside the SDC: sdc, own (in its lane, within 15 m), back15|30|45,
+                               front15|30|45; .try attempts
+  kept.S.<follower>.t1 ... t6  share of the cutters of H1's rows still on record; .near those expected to stay within 60 m; .line after
+                               they touched the line, and n; follower = sdc, beside, along, other
+  weight.S.<follower>          mean, max of a cut-in's weight outside junctions (.try: an attempt's); need, median length of record it takes
   near.S.<limit>.H2 ... H5     against pairs of human-driven vehicles within 15, 30, 45 m of the SDC, or all: b, ci, nsdc, nhdv
   n.S, seg.S, overlap, stitch, ooi, data, box    counts
   b0, accgap                   headways behind the SDC and accepted gaps (development subset)
@@ -111,17 +116,17 @@ CURVES = {"b4acc": ("B4_follower_acceleration", "h_acceleration", 3), "b4thw": (
 # deviation D4: the comparison between followers recorded alike (womdcut/like_for_like.py) and its companions
 ROADS = {"all_rows": "all", "outside_junctions": "out"}
 DESIGNS = {"beside_sdc": "beside", "beside_10_m": "beside10", "beside_20_m": "beside20", "beside_30_m": "beside30",
-           "beside_same_instant": "instant", "same_cutter": "cutter", "with_sdc": "along", "all_followers": "every"}
-OUTCOMES = {"completed": "", "completed_unweighted": ".plain", "attempts": ".try", "attempts_reach_0.3_m": ".reach"}
-ESTIMATORS = {"mantel_haenszel": "", "conditional_logit": ".logit"}
+           "beside_not_from_the_sdcs_lane": "notlane", "same_cutter": "cutter", "with_sdc": "along", "all_followers": "every"}
+OUTCOMES = {"completed": "", "completed_unweighted": ".plain", "completed_lost_twice": ".twice", "attempts": ".try", "attempts_reach_0.3_m": ".reach"}
+ESTIMATORS = {"conditional_logit": "", "conditional_logit_adjusted": ".adj", "mantel_haenszel": ".mh"}
 FOLLOWERS = {"sdc": "sdc", "human_beside_sdc": "beside", "human_with_sdc": "along", "human_other_direction": "other"}
 PLACES = {"behind_more_than_45_m": "back45", "behind_30_45_m": "back30", "behind_15_30_m": "back15", "sdc": "sdc",
-          "ahead_15_30_m": "front15", "ahead_30_45_m": "front30", "ahead_more_than_45_m": "front45"}
-MAIN = "beside"                  # the main comparison of D4, on both sets of rows
+          "in_the_sdcs_lane_within_15_m": "own", "ahead_15_30_m": "front15", "ahead_30_45_m": "front30", "ahead_more_than_45_m": "front45"}
+MAIN = "outside_junctions"       # the rows of the main comparison of D4, with the followers beside the SDC
 LIMITS = {"all": "all", "within_15_m": "within15", "within_30_m": "within30", "within_45_m": "within45"}
 # keys that come from the post hoc blocks: extra strata, exposure and balance of H1's rows, event-time curves, D4
 POST_HOC = re.compile(rf"H1\.\w+\.({'|'.join(EXTRA_STRATA.values())}|rate|hours|rows)\.|bal\.|curve\.|(like|step|place|kept|weight|near)\.")
-Z95 = 1.96                  # as s50 and s51
+Z95, Z90 = 1.96, 1.645      # as s50 and s51
 MIN_EVENTS = 15             # as the contrasts of s43, s44 and s48
 
 
@@ -735,8 +740,8 @@ def conference(n: Numbers) -> None:
 
 
 def like_for_like(n: Numbers, s: str) -> None:
-    """s46, deviations D4 and V2: the SDC against human followers recorded alike, the steps from H1 to it, the places along
-    the road, how long records last, and the weights of the cut-ins."""
+    """s46, deviations D4 and V2: the SDC against human followers recorded alike, the steps from H1 to it, the control of the SDC's
+    lane, the places along the road, how long records last, and the weights of the cut-ins."""
     x = n.block(s, "alike", "post_hoc_h1_like_for_like")
     if x is None:
         return
@@ -744,38 +749,58 @@ def like_for_like(n: Numbers, s: str) -> None:
         for rows in ("registered", "near"):
             for name in ("all_followers", "with_sdc", "beside_sdc"):
                 events_or_none(n, f"step.{s}.{r}.{rows}.{DESIGNS[name]}", x["steps"][rows][road][name])
-        for name, d in DESIGNS.items():
+        for d, q in (*((d, x["designs"][road][name]) for name, d in DESIGNS.items()), ("lane", x["lane_control"][road])):
             for outcome, o in OUTCOMES.items():
                 for how, e in ESTIMATORS.items():
-                    events_or_none(n, f"like.{s}.{r}.{d}{o}{e}", x["designs"][road][name][outcome][how])
+                    events_or_none(n, f"like.{s}.{r}.{d}{o}{e}", q[outcome][how])
         for outcome in ("completed", "attempts"):
             for name, k in PLACES.items():
                 q = x["by_place"][road][outcome][name]
                 if q["log_odds_ratio"].value is not None:
                     odds(n, f"place.{s}.{r}.{k}{OUTCOMES[outcome]}", q, "ci95")
-    main = {r: x["designs"][road]["beside_sdc"]["completed"]["mantel_haenszel"] for road, r in ROADS.items()}
-    p = {r: math.erfc(abs(q["log_odds_ratio"].value / q["se"].value) / math.sqrt(2)) for r, q in main.items()}
-    for r, q in main.items():
-        n.derive(f"like.{s}.{r}.{MAIN}.p", p[r], pval, f"two-sided p of log_odds_ratio / se of {q.source}")
-        least = min(1.0, 2 * min(p.values()))
-        n.derive(f"like.{s}.{r}.{MAIN}.pholm", least if p[r] == min(p.values()) else max(p[r], least), pval,
-                 "Holm over all rows and the rows outside junctions")
-        n.derive(f"like.{s}.{r}.{MAIN}.reading", reads(q["ci95"].value, n.entries["H1.bounds"]["value"]), str,
-                 f"rule of deviation D4 applied to {q['ci95'].source}")
+                    n.put(f"place.{s}.{r}.{k}{OUTCOMES[outcome]}.n", q["events"], count)
+    q, key = main_comparison(x), f"like.{s}.{ROADS[MAIN]}.beside"
+    b, se = q["log_odds_ratio"].value, q["se"].value
+    n.derive(f"{key}.p", math.erfc(abs(b / se) / math.sqrt(2)), pval, f"two-sided p of log_odds_ratio / se of {q.source}")
+    n.derive(f"{key}.ci90", [math.exp(b - Z90 * se), math.exp(b + Z90 * se)], interval(2), f"90% interval of {q.source}")
+    n.derive(f"{key}.reading", reads(b, se, n.entries["H1.bounds"]["value"]), str, f"rule of deviation D4 applied to {q.source}")
+    records = x["records"]["all_rows"]
     for name, g in FOLLOWERS.items():
-        for i, t in enumerate(x["records"]["seconds_shown"].value):
-            n.put(f"kept.{s}.{g}.t{t}", x["records"]["still_on_record"][name]["near"][i], percent())
+        for i, t in enumerate(records["seconds_shown"].value):
+            n.put(f"kept.{s}.{g}.t{t}", records["still_on_record"][name]["all"][i], percent())
+            n.put(f"kept.{s}.{g}.near.t{t}", records["still_on_record"][name]["near"][i], percent())
+            n.put(f"kept.{s}.{g}.line.t{t}", records["after_touching_the_line"][name]["still_on_record"][i], percent())
+        n.put(f"kept.{s}.{g}.line.n", records["after_touching_the_line"][name]["attempts"], count)
         for outcome, o in (("completed", ""), ("attempts", ".try")):
-            n.put(f"weight.{s}.{g}{o}.mean", x["weight"][outcome][name]["mean"], fix(2))
-            n.put(f"weight.{s}.{g}{o}.max", x["weight"][outcome][name]["max"], fix(2))
+            n.put(f"weight.{s}.{g}{o}.mean", x["weight"][MAIN][outcome][name]["mean"], fix(2))
+            n.put(f"weight.{s}.{g}{o}.max", x["weight"][MAIN][outcome][name]["max"], fix(2))
         n.put(f"weight.{s}.{g}.need", x["need_s"][name]["median"], fix(1))
 
 
-def reads(ci: list[float], bounds: list[float]) -> str:
-    """The reading that deviation D4 fixes for a 95% interval of its main comparison."""
-    if ci[0] > 1 or ci[1] < 1:
-        return "more frequent" if ci[0] > 1 else "less frequent"
-    return "no difference that matters" if bounds[0] <= ci[0] and ci[1] <= bounds[1] else "undecided"
+def main_comparison(x: Node) -> Node:
+    """The estimate of D4 that is read, from post_hoc_h1_like_for_like."""
+    return x["designs"][MAIN]["beside_sdc"]["completed"]["conditional_logit"]
+
+
+def both_samples(n: Numbers) -> None:
+    """Deviation V2: the mean of the main comparisons on the confirmation part and the validation split, by inverse variance."""
+    blocks = [n.block(s, "alike", "post_hoc_h1_like_for_like") for s in ("conf", "val")]
+    if None in blocks:
+        return
+    b, se = zip(*((q["log_odds_ratio"].value, q["se"].value) for q in map(main_comparison, blocks)), strict=True)
+    w = [1 / v ** 2 for v in se]
+    mean, sd = sum(a * c for a, c in zip(b, w, strict=True)) / sum(w), 1 / math.sqrt(sum(w))
+    how = "inverse-variance mean of the main comparisons of D4 on the confirmation part and the validation split"
+    n.derive("like.both.out.beside.or", math.exp(mean), fix(2), how)
+    n.derive("like.both.out.beside.ci", [math.exp(mean - Z95 * sd), math.exp(mean + Z95 * sd)], interval(2), f"95% interval of the {how}")
+
+
+def reads(log: float, se: float, bounds: list[float]) -> str:
+    """The reading that deviation D4 fixes for its main comparison: the decision rule of the plan for one estimate."""
+    inside = bounds[0] < math.exp(log - Z90 * se) and math.exp(log + Z90 * se) < bounds[1]
+    if abs(log) > Z95 * se:
+        return ("more" if log > 0 else "less") + " frequent" + (", by less than matters" if inside else "")
+    return "no difference that matters" if inside else "undecided"
 
 
 def events_or_none(n: Numbers, key: str, r: Node) -> None:
@@ -837,6 +862,7 @@ def build(results: Path = RESULTS) -> Numbers:
             except MissingPath as e:
                 if str(e) not in n.pending:
                     n.pending.append(str(e))
+    both_samples(n)
     criterion(n)
     sizes(n)
     structure(n)
