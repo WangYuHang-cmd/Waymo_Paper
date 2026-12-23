@@ -41,6 +41,7 @@ PLACE = np.array([0.0, -8.0, 8.0, -25.0, 5.0])          # m along the road from 
 SIDE = np.array([0.0, 3.5, -3.5, 3.5, 9.0])             # m to its left
 REFERENCE = s62.womd_reference(REPO / "results" / "dev")
 ROAD = pd.Series(np.arange(2400) % 60, index=range(2400))           # the stretch of road of a segment
+DAYS = pd.DataFrame({"city": np.where(np.arange(2400) % 3 == 0, "boston", "las_vegas"), "date": np.arange(2400) // 200}, index=range(2400))
 
 
 def part(d: pd.DataFrame, lost: bool = False) -> s62.nh.Part:
@@ -48,13 +49,13 @@ def part(d: pd.DataFrame, lost: bool = False) -> s62.nh.Part:
     later, touches the line at 3 s and ends in a lane change where y = 1; one attempt in five more turns back. lost: the records of
     half of the cutters ahead of human followers end 0.5 s after their row, and take cut-ins and attempts with them."""
     d = d.reset_index(drop=True)
-    d = d.assign(cutter_id=100 + np.arange(len(d)), t=2.0, side="left", lane_b=1, lag_dist=d["lag_gap"] + 5.0)
+    d = d.assign(cutter_id=100 + np.arange(len(d)), t=2.0, side="left", lane_b=10 * (d["uid"] % 5) + (d["uid"] + d["follower_id"]) % 4, lag_dist=d["lag_gap"] + 5.0)
     gone = lost & (d["sdc"] == 0) & (np.arange(len(d)) % 2 == 0)
     d["y"] = np.where(gone, 0, d["y"])
     tries = d[(d["y"] == 1) | ((d["cutter_id"] % 25 == 0) & ~gone)]
     done = (tries["y"] == 1).to_numpy()
     att = pd.DataFrame({"uid": tries["uid"], "cutter_id": tries["cutter_id"], "side": "left", "t_on": 2.1, "t_reach": 3.0, "t_end": 5.0,
-                        "corridor_b": [[1]] * len(tries), "reach_max": np.where(done, 2.0, 0.1), "outcome": np.where(done, "completed", "returned")})
+                        "corridor_b": [[b] for b in tries["lane_b"]], "reach_max": np.where(done, 2.0, 0.1), "outcome": np.where(done, "completed", "returned")})
     ids = pd.concat([d[["uid", "cutter_id"]].set_axis(["uid", "object_id"], axis=1).assign(end=np.where(gone, 2.5, 19.9), place=0.0, along=1),
                      d[["uid", "follower_id"]].drop_duplicates().set_axis(["uid", "object_id"], axis=1).assign(
                          end=19.9, place=lambda z: PLACE[z["object_id"]], side=lambda z: SIDE[z["object_id"]],
@@ -89,7 +90,7 @@ def analysed(lost: bool) -> dict:
     reference = {**REFERENCE, "H": {h: {"estimate": 0.5 if h == "H1" else 0.1, "se": 0.05} for h in ("H1", "H2", "H3", "H4", "H5")}}
     met = s62.Met(pd.Series(uid // 16, index=uid), set(range(0, 2400, 7)))
     return s62.analyse((part(d[(d["uid"] >= a) & (d["uid"] < a + 600)], lost) for a in range(0, 2400, 600)), (resp, near, alike),
-                       pd.Series(uid // 8, index=uid), pd.Series(np.where(uid % 3 == 0, "boston", "las_vegas"), index=uid), reference, s62.Sums(lanes, kerb_lanes), met, ROAD)
+                       pd.Series(uid // 8, index=uid), reference, s62.Sums(lanes, kerb_lanes), met, s62.Where(ROAD, DAYS))
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -111,7 +112,7 @@ def comparison() -> beside.Comparison:
     for a in range(0, 2400, 600):
         p = part(d[(d["uid"] >= a) & (d["uid"] < a + 600)])
         beside.collect(near, p.h1, p.alike, p.records, kerb_lanes)
-    return beside.Comparison(near, pd.Series([f"d{u // 8}" for u in range(2400)], index=range(2400)), ROAD)
+    return beside.Comparison(near, pd.Series([f"d{u // 8}" for u in range(2400)], index=range(2400)), ROAD, DAYS)
 
 
 def same(a: dict, b: dict) -> bool:
@@ -120,7 +121,9 @@ def same(a: dict, b: dict) -> bool:
 
 def test_the_first_question_holds_the_lane_and_the_place(comparison, result):
     q = result["first_question"]
-    assert q["estimate"] == s62.nh.PRIMARY == "along_the_road, lanes by place" and same(q["N1"], comparison.odds(s62.nh.PRIMARY))
+    assert q["estimate"] == s62.nh.PRIMARY == "along_the_road, lanes by place and other days" and same(q["N1"], comparison.odds(s62.nh.PRIMARY))
+    without = result["estimators"]["completed"][s62.WITHOUT_DAYS]
+    assert without["log_odds_ratio"] != q["N1"]["log_odds_ratio"] and q["N1"]["other_days"]["power"] != 0 and "other_days" not in without
     assert same(result["attempts_by_the_same_rule"]["N1"], comparison.odds(s62.nh.PRIMARY, "attempts")) and set(q["N1"]["lanes_to_the_kerb"]) == {"beside", "elsewhere"}
     womd = REFERENCE["like_for_like"]["by_place"]["outside_junctions"]["completed"]["sdc"]
     assert q["over_womd"]["womd"]["log_odds_ratio"] == womd["log_odds_ratio"] and q["over_womd"]["log_ratio"] == pytest.approx(q["N1"]["log_odds_ratio"] - womd["log_odds_ratio"])
@@ -140,12 +143,13 @@ def test_the_versions_of_the_first_question(comparison, result):
     assert out["units_with_a_cut_in"] == whole["units_with_one"] and same(out["followers_of_a_cars_length"], whole)                  # every box is 4.5 m long here
     assert same(out["without_segments_where_cars_met"], comparison.odds(how, among=(x["uid"] % 7 != 0).to_numpy()))
     one = out["drives_that_met_as_one"]
-    assert one["log_odds_ratio"] == pytest.approx(whole["log_odds_ratio"], abs=1e-9) and one["se"] != whole["se"] and one["clusters"] == 150
+    assert one["log_odds_ratio"] == pytest.approx(whole["log_odds_ratio"], abs=1e-9) and one["se"] != whole["se"]
+    assert one["by_city"] == {c: {"clusters": 150, "share_of_the_largest": pytest.approx(6 / 800 if c == "boston" else 11 / 1600, abs=1e-3)} for c in ("boston", "las_vegas")}
     # 0.045 s at the cutter's speed more room behind it moves a few of the ego's rows to the next band
     late = out["boxes_late"]
     assert late["log_odds_ratio"] != whole["log_odds_ratio"] and abs(late["log_odds_ratio"] - whole["log_odds_ratio"]) < 0.3 * whole["se"]
     assert late["events_in_those_strata"] == whole["events_in_those_strata"]
-    assert set(out["by_band"]) == {"cutter_speed", "lag_gap"} and out["without_one_drive"]["units"] == whole["units_with_one"] and set(out["lanes"]) == {"rows", "sdc", "hdv"}
+    assert set(out["by_band"]) == {"cutter_speed", "lag_gap"} and out["without_one_day_of_a_vehicle"]["units"] == whole["units_with_one"] and out["without_one_stretch"]["units"] == 60 and set(out["lanes"]) == {"rows", "sdc", "hdv"}
 
 
 def test_the_check_reads_and_shows_nothing_else(monkeypatch, capsys):
@@ -157,7 +161,7 @@ def test_the_check_reads_and_shows_nothing_else(monkeypatch, capsys):
             seen.append(a)
             yield part(d[(d["uid"] >= a) & (d["uid"] < a + 100)])
 
-    link = pd.DataFrame({"uid": range(200), "city": "boston", "drive": "x"})
+    link = pd.DataFrame({"uid": range(200), "city": "boston", "vehicle": "x", "start_us": 1_622_540_000_000_000})
     monkeypatch.delenv("WOMD_EXTERNAL", raising=False)
     monkeypatch.setattr(s62, "segments", lambda root: (link[link["uid"] != 7], link[link["uid"] == 7]))
     monkeypatch.setattr(s62, "in_place_of_womd", lambda root: contextlib.nullcontext())
@@ -168,7 +172,6 @@ def test_the_check_reads_and_shows_nothing_else(monkeypatch, capsys):
     monkeypatch.setattr(s62.lane_match, "from_store", lambda index: lanes)
     monkeypatch.setattr(s62.kerb, "from_store", lambda index, left: kerb_lanes)
     monkeypatch.setattr(s62.external, "output_file", lambda name: pytest.fail("it writes nothing"))
-    link = link.assign(drive=link["uid"].astype(str))
     with pytest.raises(ValueError, match="no unit"):                             # segment 7 has rows here, though read_parts would have left it out
         s62.main(["--check"])
     d = d[d["uid"] != 7]
@@ -194,7 +197,8 @@ def test_a_scrambled_run_measures_no_event_of_the_ego(monkeypatch):
 def test_segments_of_the_logs_of_mini_are_told_apart(tmp_path):
     logs = json.loads(s62.IN_MINI.read_text())
     (tmp_path / "links").mkdir()
-    pd.DataFrame({"uid": range(4), "archive": "a", "log": ["x", logs["val"][0], logs["test"][3], "y"], "drive": "d", "city": "boston", "duration_s": 20.0}).to_parquet(
+    pd.DataFrame({"uid": range(4), "archive": "a", "log": ["x", logs["val"][0], logs["test"][3], "y"], "drive": "d", "vehicle": "v", "city": "boston", "start_us": 0,
+                  "duration_s": 20.0}).to_parquet(
         tmp_path / "links" / "nuplan_seg.parquet")
     use, left_out = s62.segments(tmp_path)
     assert use["uid"].tolist() == [0, 3] and left_out["uid"].tolist() == [1, 2]
@@ -263,7 +267,7 @@ def test_every_odds_ratio_is_set_beside_womds(result):
 def test_the_lane_model_holds_the_main_estimate_and_womds_ratios(result):
     main, ours, theirs = result["lane"]["main"]["completed"], s62.lane_ratios(result["lane"]), s62.lane_ratios(REFERENCE["lane"])
     d4 = result["estimators"]["completed"]["beside"]
-    assert (main["log_odds_ratio"], main["se"]) == (pytest.approx(d4["log_odds_ratio"], abs=1e-7), pytest.approx(d4["se"], rel=1e-6))
+    assert main["log_odds_ratio"] == pytest.approx(d4["log_odds_ratio"], abs=1e-7) and main["se"] <= d4["se"] == pytest.approx(main["se"], rel=0.1)      # d4: over stretches as well
     assert ours.keys() == theirs.keys() and len(ours) == 2 * 2 * 3 * 3 + 3 * 2 * 2 * 3
     assert all("over_womd" in r for r in ours.values()) and all(r["log_odds_ratio"] is None for r in ours.values())       # nobody in the ego's lane here
     assert result["lane"]["lane"]["behind_15_45_m"]["map"]["rows_at_instants_with_an_event"]["neighbour"] > 100

@@ -185,12 +185,14 @@ LANE_VARIANTS = {"covariates": "adj", "own_lane_within_15_m": "own15", "lane_by_
                  "neighbours_without_possible_cutters": "calm"}
 SEEN_TWICE = "external/nuplan_cars_seen_twice.json"                                                         # s58
 DETECTION, SIDE = "external/nuplan_detection_check.json", "external/side_numbers.json"
-NUPLAN_DESIGN, PLANNED = "external/nuplan_design.json", "along_the_road, lanes by place"                       # s57, the estimator of the plan
+NUPLAN_DESIGN, PLANNED = "external/nuplan_design.json", "along_the_road, lanes by place and other days"        # s57, the estimator of the plan
+WITHOUT_DAYS = "along_the_road, lanes by place"                                                                   # the same without the cut-ins of other days
+DESIGN_CASES = {"single lanes": "", "lanes by their place alone": ".best", "single lanes, cut-ins as rare as on WOMD": ".rare"}      # with their twins, where the ego's odds ratio is 1.33
 FAR = {"all": "all", "0_15_m": "near", "15_30_m": "m15", "30_45_m": "m30", "45_60_m": "m45", "beyond_60_m": "m60", "same_way": "same", "other_way": "other"}
 APART = {"followers_of_a_cars_length": "carsize", "boxes_late": "late", "drives_that_met_as_one": "metasone", "without_segments_where_cars_met": "nevermet"}
 LANE_CHECKS = {"by_drive": "drive", "independent_segments": "apart", "jackknife": "jack", "one_by_one": "one"}
 KERB = {"beside": "beside", "beside, lanes": "beside.lanes", "along_the_road": "along", "along_the_road, lanes": "along.lanes",
-        "along_the_road, lanes by place": "along.byplace"}                       # womdcut/beside.py, ESTIMATORS
+        "along_the_road, lanes by place": "along.byplace", "along_the_road, lanes by place and other days": "along.days"}                       # womdcut/beside.py, ESTIMATORS
 KERB_LANES = {"none": "none", "one": "one", "two": "two", "three_or_more": "more"}
 KERB_EVENTS = {"sdc": "nsdc", "human_beside_sdc": "nbeside", "human_elsewhere": "nelse"}
 YARDSTICK, LANE_SIMULATION = "dev/lane_yardstick.json", "dev/lane_simulation.json"          # s55, s56
@@ -1077,12 +1079,17 @@ def nuplan_design(n: Numbers) -> None:
             odds(n, f"design.odds.{k}", x["odds_by_lane"]["alike"]["against_two_lanes_to_the_kerb"][name], "ci95")
     for lanes, k in (("alike", "alone"), ("by_place", "alone.place")):
         n.put(f"design.{k}", x["without_an_effect_of_the_ego"][lanes]["beside"], fix(2))
-    studies = x["studies"]["val_and_test"]
-    for case, k in {"": "", "cut-ins as rare as on WOMD": ".rare", "lanes with sd 0.45 over streets": ".streets"}.items():
-        none, more = (studies[", ".join(filter(None, (effect, case)))][PLANNED] for effect in ("none", "1.33"))
-        n.put(f"design{k}.se", none["mean_se"], fix(3))
-        n.put(f"design{k}.equivalent", none["equivalent"], percent())
-        n.put(f"design{k}.found", more["difference_above_1"], percent())
+    for o, k in {"completed": "", "attempts": ".try"}.items():
+        n.put(f"design.gain{k}", x["single_lanes"][o]["mini"]["gain"], fix(1))
+        n.put(f"design.gain{k}.chance", x["single_lanes"][o]["sd 0.0"]["gain"], fix(1))
+    for case, k in DESIGN_CASES.items():
+        more = case.replace("single lanes", "single lanes, 1.33") if "single" in case else f"{case}, 1.33"
+        for estimator, e in ((PLANNED, ""), (WITHOUT_DAYS, ".without")):
+            none, some = (x["studies"][c][estimator] for c in (case, more))
+            n.put(f"design{k}{e}.se", none["mean_se"], fix(3))
+            n.put(f"design{k}{e}.equivalent", none["equivalent"], percent())
+            n.put(f"design{k}{e}.found", some["difference_above_1"], percent())
+            n.put(f"design{k}{e}.covers", none["interval_holds_the_truth"], percent())
 
 
 def nuplan(n: Numbers) -> None:

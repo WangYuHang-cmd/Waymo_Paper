@@ -10,8 +10,9 @@ womdcut.like_for_like, called here unchanged; the ego takes the place of the SDC
   - second_question()   H2 to H4, Holm over the three, each with its reading (RESPONSE_READINGS); H3 with the ego recorded like the others
                   (womdcut.seen_twice);
   - scramble()    the labels of a dry run that shows nothing about the ego.
-A nuPlan drive holds many consecutive 20 s segments, and drives of different days pass the same streets: the standard errors of both questions allow
-for events that go together within a drive and at one stretch of road (stretches(), two_ways()), those of the other results over drives alone.
+A recording car of nuPlan drives for hours, one operator may drive it all day, and the cars of all days pass the same streets: the standard errors of both
+questions allow for events that go together within a day of one vehicle (vehicle_days()) and at one stretch of road (stretches(), two_ways()), those of the
+other results within a day of one vehicle alone.
 Run by scripts/s62_nuplan_h1.py.
 """
 from __future__ import annotations
@@ -37,8 +38,9 @@ BOUNDS = (0.80, 1.25)          # equivalence bounds of the odds ratio, as H1's
 RESPONSE_BOUND = 0.10          # m/s2 (H2, H3) and s (H4) to either side of 0, as in WOMD's plan
 WOMD_SIGN = {"H2": -1, "H3": -1, "H4": 1}
 NEAR = 60.0                    # m, the cutter's distance from the reference vehicle, as H1
-PRIMARY = "along_the_road, lanes by place"                                           # of womdcut.beside.ESTIMATORS; WOMD's counterpart is like_for_like.by_place
+PRIMARY = "along_the_road, lanes by place and other days"                            # of womdcut.beside.ESTIMATORS; WOMD's counterpart is like_for_like.by_place
 CELL_M = 250.0                 # m, the side of a cell of stretch()
+ZONE = {"las_vegas": "America/Los_Angeles", "boston": "America/New_York", "pittsburgh": "America/New_York", "singapore": "Asia/Singapore"}
 Z95, Z90 = 1.96, 1.645
 
 # The texts are those of the tables in prereg/EXTERNAL_PLAN.md, section 3 (tests/test_nuplan_h1.py compares them).
@@ -233,7 +235,20 @@ def relabelled(d: pd.DataFrame, x: pd.DataFrame, rng: np.random.Generator) -> tu
     return d, x.assign(sdc=d["sdc"], group=group, cell=group * len(rl.DISTANCES) + x["cell"] % len(rl.DISTANCES))
 
 
-# ---- stretches of road -------------------------------------------------------------------------------------
+# ---- days and stretches of road ------------------------------------------------------------------------------
+
+def dates(links: pd.DataFrame) -> pd.Series:
+    """The date in its city on which each segment of the link table (columns city, start_us) begins, with the index of `links`. The names of the logs
+    follow another clock in part."""
+    if unknown := set(links["city"]) - set(ZONE):
+        raise ValueError(f"no time zone for {sorted(unknown)}")
+    return pd.concat([pd.to_datetime(g["start_us"], unit="us", utc=True).dt.tz_convert(ZONE[c]).dt.strftime("%Y-%m-%d") for c, g in links.groupby("city")]).reindex(links.index)
+
+
+def vehicle_days(links: pd.DataFrame) -> pd.Series:
+    """uid -> the vehicle and the date of each segment of the link table: one operator may drive all drives of a vehicle on a day."""
+    return (links["vehicle"].astype(str) + " " + dates(links)).set_axis(links["uid"])
+
 
 def stretch(s: ScenarioArrays) -> tuple[int, int, int]:
     """The stretch of road of a segment: the cell of CELL_M x CELL_M and the quarter of the compass towards which the ego drives, at the middle step."""
@@ -249,10 +264,11 @@ def stretches(split: str, root: Path) -> pd.Series:
     return pd.Series(pd.factorize(pd.Series(list(found.values()), dtype=object))[0], index=pd.Index(list(found), dtype=np.int64))
 
 
-def two_ways(estimates: Callable[[pd.Series], dict], drive: pd.Series, road: pd.Series) -> dict:
-    """estimates(uid -> cluster) -> {name: {estimate, se, ...}} with standard errors for events that go together within a drive and within a stretch
-    of road, as womdcut.clogit.two_ways: the squares over drives plus those over stretches less those over the pairs, never less than over drives."""
-    road = road.reindex(drive.index)
-    pair = pd.Series(pd.factorize(pd.MultiIndex.from_arrays([drive.to_numpy(), road.to_numpy()]))[0], index=drive.index)
-    one, two, both = (estimates(c) for c in (drive, road, pair))
-    return {k: {**r, "se": math.sqrt(max(r["se"] ** 2 + two[k]["se"] ** 2 - both[k]["se"] ** 2, r["se"] ** 2)), "se_over_drives": r["se"]} for k, r in one.items()}
+def two_ways(estimates: Callable[[pd.Series], dict], day: pd.Series, road: pd.Series) -> dict:
+    """estimates(uid -> cluster) -> {name: {estimate, se, ...}} with standard errors for events that go together within a unit of `day` and within a stretch
+    of road, as womdcut.clogit.two_ways but by the sandwich: the squares over days plus those over stretches less those over the pairs, never less than
+    over days or over stretches."""
+    road = road.reindex(day.index)
+    pair = pd.Series(pd.factorize(pd.MultiIndex.from_arrays([day.to_numpy(), road.to_numpy()]))[0], index=day.index)
+    one, two, both = (estimates(c) for c in (day, road, pair))
+    return {k: {**r, "se": math.sqrt(max(r["se"] ** 2 + two[k]["se"] ** 2 - both[k]["se"] ** 2, r["se"] ** 2, two[k]["se"] ** 2)), "se_over_days": r["se"]} for k, r in one.items()}

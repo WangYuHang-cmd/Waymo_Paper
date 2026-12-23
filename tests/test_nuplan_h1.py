@@ -159,8 +159,20 @@ def test_two_ways_is_that_of_statsmodels():
     drive, road = d.set_index("uid")["drive"].astype(str), d.set_index("uid")["road"]
     got = nh.two_ways(estimates, drive, road.sample(frac=1.0, random_state=1))["H2"]
     want = smf.ols("y ~ g", d).fit(cov_type="cluster", cov_kwds={"groups": d[["drive", "road"]].to_numpy()})
-    assert got["se"] == pytest.approx(float(want.bse["g"]), rel=1e-6) and got["se"] > got["se_over_drives"] == estimates(drive)["H2"]["se"]
-    assert nh.two_ways(estimates, drive, drive.map(hash))["H2"]["se"] == pytest.approx(got["se_over_drives"])
+    assert got["se"] == pytest.approx(float(want.bse["g"]), rel=1e-6) and got["se"] > got["se_over_days"] == estimates(drive)["H2"]["se"]
+    assert nh.two_ways(estimates, drive, drive.map(hash))["H2"]["se"] == pytest.approx(got["se_over_days"])
+    few = drive.map(lambda v: int(v) % 2)                                                                       # never less than over one kind alone, be it the first or the second
+    for a, b in ((few, road), (road, few), (few, drive), (drive, few)):
+        assert nh.two_ways(estimates, a, b)["H2"]["se"] >= max(estimates(a)["H2"]["se"], estimates(b)["H2"]["se"])
+
+
+def test_the_date_is_that_of_the_city_and_the_vehicles_day_goes_by_it():
+    at = [int(pd.Timestamp(t, tz="UTC").timestamp() * 1e6) for t in ("2021-06-01 05:00", "2021-06-01 08:00", "2021-06-01 05:00", "2021-06-01 03:00")]
+    links = pd.DataFrame({"uid": [40, 41, 42, 43], "vehicle": [7, 7, 7, 8], "city": ["las_vegas", "las_vegas", "singapore", "boston"], "start_us": at}, index=[3, 1, 9, 5])
+    assert nh.dates(links).to_dict() == {3: "2021-05-31", 1: "2021-06-01", 9: "2021-06-01", 5: "2021-05-31"}
+    assert nh.vehicle_days(links).to_dict() == {40: "7 2021-05-31", 41: "7 2021-06-01", 42: "7 2021-06-01", 43: "8 2021-05-31"}
+    with pytest.raises(ValueError, match="time zone"):
+        nh.dates(links.assign(city="paris"))
 
 
 def test_the_texts_are_those_of_the_plan():

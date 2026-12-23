@@ -88,21 +88,36 @@ def test_two_ways_of_going_together_are_seen_in_repeated_samples() -> None:
     for seed in range(300):
         x, y, st, drive, road = crossed(seed)
         pair = drive * 100 + road
-        r, codes = clogit.fit(x, np.ones(len(x)), y, st, pair), np.unique(pair)
+        r, codes = clogit.fit(x, np.ones(len(x)), y, st, pair, each=True), np.unique(pair)
         both = clogit.two_ways(r, codes // 100, codes % 100)
         got.append((r["beta"][0], np.sqrt(both["cov"][0, 0]), np.sqrt(clogit.fit(x, np.ones(len(x)), y, st, drive)["cov"][0, 0])))
     beta, se, over_drives = np.array(got).T
     assert np.mean(se) == pytest.approx(np.std(beta), rel=0.12) and np.mean(over_drives) < 0.85 * np.std(beta)
 
 
-def test_two_ways_with_one_kind_of_unit_is_the_covariance_over_it() -> None:
-    x, y, st = rows(7, one_event=False)
-    r = clogit.fit(x, np.ones(len(x)), y, st, st // 3)
+def test_two_ways_with_one_kind_of_unit_is_the_jackknife_over_it() -> None:
+    x, y, st = rows(7, strata=600, one_event=False)
+    size = np.r_[np.full(6, 25), np.full(30, 5)]                                         # six units hold half of the strata
+    cluster = np.repeat(np.arange(len(size)), size)[np.unique(st, return_inverse=True)[1] % size.sum()]
+    r = clogit.fit(x, np.ones(len(x)), y, st, cluster, each=True)
     unit = np.arange(len(r["influence"]))
-    for second in (unit, np.zeros_like(unit)):                    # the same units again; one unit that holds all, over which the influences add up to 0
-        both = clogit.two_ways(r, unit, second)
-        assert np.allclose(np.diag(both["cov"]), np.diag(r["cov"])) and both["beta"] is r["beta"]
+    without = np.array([clogit.fit(x[i], np.ones(i.sum()), y[i], st[i], cluster[i])["beta"] for i in (cluster != c for c in range(len(size)))])
+    want = np.sqrt(((without - r["beta"]) ** 2).sum(0) * (len(size) - 1) / len(size))
+    for first, second in ((unit, unit), (unit, np.zeros_like(unit)), (np.zeros_like(unit), unit)):          # one unit that holds all tells nothing
+        both = clogit.two_ways(r, first, second)
+        assert np.sqrt(np.diag(both["cov"])) == pytest.approx(want, rel=0.02) and both["beta"] is r["beta"]
+    assert (want > 0.98 * np.sqrt(np.diag(r["cov"]))).all() and (want > 1.02 * np.sqrt(np.diag(r["cov"]))).any()
     assert clogit.two_ways({"converged": False}, unit, unit) == {"converged": False}
+
+
+def test_a_unit_that_alone_tells_of_a_covariate_can_be_left_out() -> None:
+    x, y, st = rows(8, one_event=False)
+    cluster = np.unique(st, return_inverse=True)[1] // 4
+    only = np.where(cluster == 5, np.random.default_rng(3).normal(size=len(y)), 0.0)
+    r, plain = (clogit.fit(z, np.ones(len(z)), y, st, cluster, each=True) for z in (np.column_stack([x, only]), x))
+    unit = np.arange(len(r["influence"]))
+    with_it, alone = (np.sqrt(np.diag(clogit.two_ways(q, unit, unit)["cov"])) for q in (r, plain))
+    assert np.isfinite(with_it).all() and with_it[:-1] == pytest.approx(alone, rel=0.1)
 
 
 def test_the_influence_of_a_cluster_is_what_beta_loses_without_it() -> None:

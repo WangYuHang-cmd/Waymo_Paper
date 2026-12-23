@@ -19,19 +19,26 @@ ODDS = (3.0, 1.5, 1.0, 2.0)                                          # of a cut-
 SDC_LANES, HUMAN_LANES = (0.3, 0.5, 0.2, 0.0), (0.1, 0.2, 0.4, 0.3)     # where the reference vehicle and the vehicles beside it drive
 
 
-def world(sdc: float, n_seg: int, seed: int, elsewhere: tuple[float, ...] = ODDS, spread: tuple[tuple[float, ...], ...] = (SDC_LANES, HUMAN_LANES), uid0: int = 0):
+def world(sdc: float, n_seg: int, seed: int, elsewhere: tuple[float, ...] = ODDS, spread: tuple[tuple[float, ...], ...] = (SDC_LANES, HUMAN_LANES), uid0: int = 0,
+          street: np.ndarray | None = None, sd: float = 0.0):
     """Opportunity rows, the same as record_loss.columns() gives them, and vehicle records: 8 instants per segment, each with the reference vehicle,
     two humans beside it and two 30 m ahead. The odds of a cut-in are ODDS by the lane (`elsewhere` for those ahead, halved there), and `sdc` times as
-    high in front of the reference vehicle. Records end early in front of those ahead."""
+    high in front of the reference vehicle. Records end early in front of those ahead. street: that of each segment (else all are on one), where the
+    reference vehicle keeps to the same lane in every segment; sd: that of the log odds that every single lane of a street has on top of these."""
     rng = np.random.default_rng(seed)
     m, n = 5, 5 * 8 * n_seg
     who, uid, t = np.tile(np.arange(m), 8 * n_seg), np.repeat(np.arange(n_seg), 8 * m), np.tile(np.repeat(np.arange(8) * 0.5, m), n_seg)
     group = np.array([0, 1, 1, 2, 2])[who]
     lanes = np.where(who == 0, rng.choice(4, n, p=spread[0]), rng.choice(4, n, p=spread[1]))
     lanes = np.where(lanes == 3, 3 + rng.integers(0, 3, n), lanes)                               # three, four or five count alike
+    if street is not None:
+        lanes = np.where(who == 0, rng.choice(4, street.max() + 1, p=spread[0])[np.repeat(street, 8 * m)], lanes)
+    street = np.zeros(n, dtype=int) if street is None else np.repeat(street, 8 * m)
     gb, vb = rng.integers(0, lfl.GAPS, n), np.repeat(rng.integers(0, lfl.SPEEDS, n_seg), 8 * m)
     here = np.where(group == 2, np.array(elsewhere)[np.minimum(lanes, 3)] * 0.5, np.array(ODDS)[np.minimum(lanes, 3)])
     odds = np.repeat(rng.uniform(0.005, 0.03, n_seg), 8 * m) * here * np.where(who == 0, sdc, 1.0) * np.array([0.6, 1.0, 1.2, 1.0, 0.8])[gb]
+    if sd:
+        odds = odds * np.exp(np.random.default_rng(seed + 1).normal(0, sd, (street.max() + 1, 6)))[street, lanes]
     move, line, need, seg_left = rng.random(n) < odds / (1 + odds), rng.uniform(0.8, 2.5, n), rng.uniform(2.6, 4.5, n), rng.uniform(6.0, 20.0, n)
     left = np.minimum(rng.exponential(np.where(group == 2, 15.0, 80.0)), seg_left)
     y, tried = move & (left >= need), move & (left >= line)
@@ -41,7 +48,7 @@ def world(sdc: float, n_seg: int, seed: int, elsewhere: tuple[float, ...] = ODDS
                       "line": np.where(y, line, np.nan), "touch": np.where(tried, line, np.nan), "reach": np.where(tried, 0.5, np.nan), "inside": False,
                       **{k: rng.normal(size=n) for k in lfl.COVARIATES}})
     x = x.assign(lost=x["seg_left"] - x["left"] >= rl.GOES_ON_S)
-    rows = pd.DataFrame({"uid": x["uid"], "t": t, "cutter_id": x["cutter_id"], "follower_id": 100 + who, "lane_b": lanes, "has_lead": who % 2, "lag_gap": 10.0,
+    rows = pd.DataFrame({"uid": x["uid"], "t": t, "cutter_id": x["cutter_id"], "follower_id": 100 + who, "lane_b": street * 10 + lanes, "has_lead": who % 2, "lag_gap": 10.0,
                          "lead_gap": np.where(who % 2, 6.0, np.nan), "v_f": np.where(who == 0, 8.0, 10.0)})
     ids = np.r_[100 + np.arange(m), 1000 + np.arange(m)]
     records = pd.DataFrame({"uid": np.repeat(np.arange(n_seg) + uid0, len(ids)), "object_id": np.tile(ids, n_seg), "length": np.tile(np.where(ids < 1000, 4.5, 4.0), n_seg), "t_last": 20.0})
@@ -49,15 +56,15 @@ def world(sdc: float, n_seg: int, seed: int, elsewhere: tuple[float, ...] = ODDS
 
 
 def count(rows: pd.DataFrame) -> np.ndarray:
-    """In place of the map: the lane is its number of lanes to the kerb."""
-    return rows["lane_b"].to_numpy()
+    """In place of the map: the last digit of a lane is its number of lanes to the kerb."""
+    return rows["lane_b"].to_numpy() % 10
 
 
-def comparison(*parts, cluster: pd.Series | None = None, stretch: pd.Series | None = None) -> beside.Comparison:
+def comparison(*parts, cluster: pd.Series | None = None, stretch: pd.Series | None = None, days: pd.DataFrame | None = None) -> beside.Comparison:
     acc: dict = {}
     for rows, x, records in parts:
         beside.collect(acc, rows, x, records, count)
-    return beside.Comparison(acc, cluster, stretch)
+    return beside.Comparison(acc, cluster, stretch, days)
 
 
 def near(r: dict, want: float, most: float = 0.12) -> bool:
@@ -86,6 +93,46 @@ def test_lanes_that_count_differently_farther_along_the_road() -> None:
     assert c.odds("along_the_road, lanes")["log_odds_ratio"] > 0.1                             # it takes the lanes to count alike
     where = c.odds("along_the_road, lanes by place")["lanes_to_the_kerb"]
     assert near(where["beside"]["none"], 3.0, 0.25) and near(where["elsewhere"]["none"], 1.0, 0.25)
+
+
+BY_PLACE, OTHER_DAYS = "along_the_road, lanes by place", "along_the_road, lanes by place and other days"
+
+
+@pytest.fixture(scope="module")
+def streets() -> dict:
+    """Segments of 40 drives on 8 days that pass the same 40 streets, whose single lanes are liked more or less."""
+    uid, street = np.arange(2400), np.random.default_rng(1).integers(0, 40, 2400)
+    return {"parts": world(1.4, 2400, seed=21, street=street, sd=0.9), "cluster": pd.Series(uid % 40, index=uid), "stretch": pd.Series(street, index=uid),
+            "days": pd.DataFrame({"city": "x", "date": uid % 8}, index=uid)}
+
+
+def test_lanes_that_drivers_like_for_themselves(streets) -> None:
+    c = comparison(streets["parts"], **{k: v for k, v in streets.items() if k != "parts"})
+    for outcome in ("completed", "attempts"):
+        without, r = c.odds(BY_PLACE, outcome), c.odds(OTHER_DAYS, outcome)
+        assert near(r, 1.4) and r["se"] < 0.75 * without["se"] and r["other_days"]["gain"] > 50 and 0.8 < r["other_days"]["power"] < 1.3, (outcome, without, r)
+        assert set(r["lanes_to_the_kerb"]) == {"beside", "elsewhere"} and "other_days" not in without and r["events_in_those_strata"] == without["events_in_those_strata"]
+    ends = c.without_one_unit(OTHER_DAYS, stretch=True)
+    assert ends["units"] == 40 and ends["smallest"]["log_odds_ratio"] < c.odds(OTHER_DAYS)["log_odds_ratio"] < ends["largest"]["log_odds_ratio"]
+    # with all on one day, or with a map of its own for every segment or day, nobody else tells of a lane
+    uid = streets["cluster"].index
+    for days in (None, streets["days"].assign(date=0), streets["days"].assign(city=streets["days"]["date"])):
+        r, without = (comparison(streets["parts"], cluster=streets["cluster"], days=days).odds(name) for name in (OTHER_DAYS, BY_PLACE))
+        assert r["log_odds_ratio"] == pytest.approx(without["log_odds_ratio"], abs=1e-9) and r["se"] == pytest.approx(without["se"], rel=1e-6) and r["other_days"] == {"power": 0.0, "gain": 0.0}
+    with pytest.raises(ValueError, match="no unit"):
+        comparison(streets["parts"], days=streets["days"].loc[uid[1:]])
+
+
+def test_the_ratio_of_other_days_by_hand(streets) -> None:
+    t, rng = comparison(streets["parts"], days=streets["days"]).counted(OTHER_DAYS, "completed"), np.random.default_rng(5)
+    odds, human, foretold = rng.uniform(0.5, 2.0, len(t["n"])), t["kind"] >= beside.KERB * lfl.BANDS, np.zeros(len(t["n"]))
+    for s in np.unique(t["stratum"]):
+        i = human & (t["stratum"] == s)
+        foretold[i] = t["n"][i] * odds[i] / (t["n"][i] * odds[i]).sum() * t["d"][i].sum()
+    got = beside.entered(t, odds)
+    for k in rng.choice(len(odds), 40, replace=False):
+        others = human & (t["lane"] == t["lane"][k]) & (t["day"] != t["day"][k])
+        assert got[k] == pytest.approx(math.log((t["d"][others].sum() + 1) / (foretold[others].sum() + 1))) and others.any()
 
 
 def test_without_lanes_it_is_d4s_main_comparison_and_its_odds_by_place() -> None:
@@ -149,9 +196,10 @@ def test_standard_errors_over_drives_and_stretches_of_road() -> None:
     assert alone.how_it_drives() == both.how_it_drives() and alone.lanes() == both.lanes()
     one, two = alone.without_one_unit(name), both.without_one_unit(name)
     assert one["units"] == two["units"] == a["units_with_one"] and one["largest"]["log_odds_ratio"] == pytest.approx(two["largest"]["log_odds_ratio"])
-    for same in (pd.Series(0, index=uid), drive):
+    for same, off in ((pd.Series(0, index=uid), 1e-6), (drive, 0.1)):                       # the second by the jackknife, a little larger than the sandwich
         c = comparison(w, cluster=drive, stretch=same)
-        assert c.odds(name)["se"] == pytest.approx(a["se"]) and c.by_band(name)["lag_gap"]["5_to_10_m"]["se"] == pytest.approx(alone.by_band(name)["lag_gap"]["5_to_10_m"]["se"])
+        assert c.odds(name)["se"] == pytest.approx(a["se"], rel=off) and c.by_band(name)["lag_gap"]["5_to_10_m"]["se"] == pytest.approx(alone.by_band(name)["lag_gap"]["5_to_10_m"]["se"], rel=2 * off)
+        assert c.odds(name)["se"] >= a["se"] * (1 - 1e-9)
     with pytest.raises(ValueError):
         comparison(w, cluster=drive, stretch=road[:-1])
 
