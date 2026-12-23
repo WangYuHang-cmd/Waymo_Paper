@@ -80,7 +80,10 @@ Keys are dotted, <subject>.<sample>.<detail>, sample = conf (confirmation part),
                                nu.N1.try, nu.reading.try the same for attempts
   nu.H1 ... nu.H5              H1 to H5 as registered for WOMD, on nuPlan: or | b, ci, nsdc, nhdv; .over or .minus: beside WOMD's; H2 to H4, the
                                second question: also ci90, pholm, decision, reading; H3 with the ego detected like the others, nu.H3.own by its own
-                               track; twice.<distance or direction>.b what detection does to H3's measure (s58)
+                               track; twice.<distance or direction>.b what detection does to H3's measure (s58), twice.response.b to H2's
+  design                       the design of nuPlan's first question on mini (s57): rows.sdc|hdv.<lanes to the kerb>, odds.<lanes> among human
+                               followers, alone(.place) D4's comparison if the ego had no effect; simulated studies: se, equivalent (a true 1),
+                               found (a true 1.33); .rare, .streets the two harder cases
   nu.apart.<part>              the first question with followers of a car's length (carsize), the boxes put right in time (late), without the
                                segments where recording cars met (nevermet), their drives as one (metasone), without one drive
                                (onedrive.smallest, .largest); nu.speed.<band>, nu.gap.<band>, nu.city.<city>: or, ci, nsdc, nbeside, nelse
@@ -177,6 +180,7 @@ LANE_RATIOS = {"lane": "own", "beyond_the_lane": "beyond", "sdc_vs_beside": "tot
 LANE_VARIANTS = {"covariates": "adj", "own_lane_within_15_m": "own15", "lane_by_distance": "bydist", "never_behind_the_sdc": "fresh",
                  "neighbours_without_possible_cutters": "calm"}
 SEEN_TWICE = "external/nuplan_cars_seen_twice.json"                                                         # s58
+NUPLAN_DESIGN, PLANNED = "external/nuplan_design.json", "along_the_road, lanes by place"                       # s57, the estimator of the plan
 FAR = {"all": "all", "0_15_m": "near", "15_30_m": "m15", "30_45_m": "m30", "45_60_m": "m45", "beyond_60_m": "m60", "same_way": "same", "other_way": "other"}
 APART = {"followers_of_a_cars_length": "carsize", "boxes_late": "late", "drives_that_met_as_one": "metasone", "without_segments_where_cars_met": "nevermet"}
 LANE_CHECKS = {"by_drive": "drive", "independent_segments": "apart", "jackknife": "jack", "one_by_one": "one"}
@@ -1030,6 +1034,25 @@ def seen_twice(n: Numbers) -> None:
         n.put(f"twice.{k}.b", x["seen_minus_own_of_moving_cars"][name]["mean"], fix(2))
     n.put("twice.vehicles", x["vehicles"], count)
     n.put("twice.pairs", x["pairs_of_segments"], count)
+    n.put("twice.response.b", x["response_seen_minus_own"]["all"]["mean"], fix(3))
+
+
+def nuplan_design(n: Numbers) -> None:
+    """The design of nuPlan's first question on the rows of mini (scripts/s57_nuplan_design.py): lanes to the kerb and simulated studies of the size of val + test."""
+    x = n.file(NUPLAN_DESIGN)
+    for name, k in KERB_LANES.items():
+        for g in GROUPS:
+            n.put(f"design.rows.{g}.{k}", x["lanes"][g][name], percent())
+        if name != "two":
+            odds(n, f"design.odds.{k}", x["odds_by_lane"]["alike"]["against_two_lanes_to_the_kerb"][name], "ci95")
+    for lanes, k in (("alike", "alone"), ("by_place", "alone.place")):
+        n.put(f"design.{k}", x["without_an_effect_of_the_ego"][lanes]["beside"], fix(2))
+    studies = x["studies"]["val_and_test"]
+    for case, k in {"": "", "cut-ins as rare as on WOMD": ".rare", "lanes with sd 0.45 over streets": ".streets"}.items():
+        none, more = (studies[", ".join(filter(None, (effect, case)))][PLANNED] for effect in ("none", "1.33"))
+        n.put(f"design{k}.se", none["mean_se"], fix(3))
+        n.put(f"design{k}.equivalent", none["equivalent"], percent())
+        n.put(f"design{k}.found", more["difference_above_1"], percent())
 
 
 def nuplan(n: Numbers) -> None:
@@ -1294,6 +1317,7 @@ def build(results: Path = RESULTS) -> Numbers:
     both_samples(n)
     nuplan(n)
     seen_twice(n)
+    nuplan_design(n)
     tgsim(n)
     excess(n)
     criterion(n)
