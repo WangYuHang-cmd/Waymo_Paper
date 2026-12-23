@@ -1,6 +1,7 @@
 """womdcut/nuplan_h1.py: the analysis of nuPlan by the frozen WOMD code (rows are synthetic)."""
 from __future__ import annotations
 
+import dataclasses
 import importlib.util
 import math
 from pathlib import Path
@@ -8,11 +9,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+from scipy.stats import norm
 
 from womdcut import events, paths, sample, store
 from womdcut import nuplan_h1 as nh
 from womdcut import record_loss as rl
-from womdcut.scenario import make_uid
+from womdcut.scenario import TYPE_VEHICLE, ScenarioArrays, make_uid
 
 _spec = importlib.util.spec_from_file_location("s50", Path(__file__).resolve().parents[1] / "scripts" / "s50_confirmatory.py")
 s50 = importlib.util.module_from_spec(_spec)
@@ -40,36 +42,111 @@ def est(odds: float, se: float) -> dict:
     return {"log_odds_ratio": math.log(odds), "se": se}
 
 
-WOMD = est(1.667, 0.0476)
+WOMD = est(1.3252, 0.1236)                 # as the main comparison of deviation D4 on the confirmation part
 
 
-def one(nuplan: dict, womd: dict = WOMD) -> dict:
-    return nh.family(nuplan, womd)
+@pytest.mark.parametrize(("nuplan", "decision", "row", "small"), [
+    (est(1.25, 0.10), "difference", "also_by_hand", False),
+    (est(1.10, 0.04), "difference", "also_by_hand", True),                      # different, and its 90% interval inside the bounds
+    (est(0.78, 0.10), "difference", "below_one", False),
+    (est(1.00, 0.10), "equivalent", "none_of_relevant_size", False),
+    (est(0.90, 0.10), "inconclusive", "none_shown_womds_left_out", False),      # 95% interval 0.74 to 1.09
+    (est(1.08, 0.10), "inconclusive", "none_shown_womds_left_out", False),      # to 1.314, just below WOMD's 1.325
+    (est(1.10, 0.10), "inconclusive", "undecided", False),                      # to 1.338
+    (est(1.00, 0.14), "inconclusive", "none_shown_womds_left_out", False),      # to 1.316, but the 90% interval is too wide for "equivalent"
+    (est(1.00, 0.20), "inconclusive", "undecided", False)])
+def test_decision_and_reading_of_the_first_question(nuplan, decision, row, small):
+    f = nh.first_question(nuplan, WOMD)
+    assert (f["N1"]["decision"], f["reading"]["row"], "adds" in f["reading"]) == (decision, row, small)
+    assert f["reading"]["text"] == nh.READINGS[row] and f["over_both_womd_samples"] is None
+    assert f["N1"]["p"] == pytest.approx(2 * norm.sf(abs(nuplan["log_odds_ratio"] / nuplan["se"])))
 
 
-@pytest.mark.parametrize(("nuplan", "womd", "n1", "n2", "row"), [
-    (est(1.00, 0.06), WOMD, "equivalent", "difference", "none_unlike_womd"),
-    (est(1.00, 0.06), est(1.10, 0.09), "equivalent", "no difference shown", "none_womd_no_different"),
-    (est(1.65, 0.06), WOMD, "difference", "no difference shown", "not_specific_to_the_sdc"),
-    (est(1.30, 0.06), WOMD, "difference", "difference", "part_with_look_or_viewpoint"),
-    (est(1.65, 0.06), est(1.00, 0.09), "difference", "difference", "larger_than_womd"),
-    (est(1.10, 0.20), WOMD, "inconclusive", "no difference shown", "undecided"),
-    (est(0.70, 0.06), WOMD, "difference", "difference", "below_one"),
-    (est(1.15, 0.04), WOMD, "difference", "difference", "part_with_look_or_viewpoint"),      # different and inside the bounds: a difference
-    (est(1.00, 0.16), WOMD, "inconclusive", "difference", "undecided")])                       # not different, 90% interval too wide
-def test_decisions_and_reading(nuplan, womd, n1, n2, row):
-    f = one(nuplan, womd)
-    assert (f["N1"]["decision"], f["N2"]["decision"], f["reading"]["row"]) == (n1, n2, row)
-    assert set(nh.READINGS) >= {row}
+def test_the_ratio_to_womd_is_an_estimate_and_decides_nothing():
+    both = nh.mean_of(WOMD, est(1.0410, 0.2562))
+    assert both["odds_ratio"] == pytest.approx(1.27, abs=0.005) and both["ci95"] == pytest.approx([1.02, 1.58], abs=0.01)
+    f = nh.first_question(est(1.0, 0.10), WOMD, both)
+    assert f["over_womd"]["ratio"] == pytest.approx(1 / 1.3252, abs=1e-4) and f["over_womd"]["womd"] is WOMD
+    assert f["over_both_womd_samples"]["ratio"] == pytest.approx(1 / both["odds_ratio"], abs=1e-3)
+    low, high = nh.first_question(est(0.9, 0.10), est(3.0, 0.05)), nh.first_question(est(0.9, 0.10), est(1.2, 0.05))
+    assert low["over_womd"]["p"] < 1e-6 and low["N1"]["decision"] == high["N1"]["decision"] == "inconclusive"
+    # it only tells which of the two inconclusive rows holds: whether the 95% interval leaves out WOMD's estimate
+    assert nh.first_question(est(1.1, 0.10), est(1.40, 0.12))["reading"]["row"] == "none_shown_womds_left_out"
 
 
-def test_holm_over_the_two_tests():
-    f = one(est(1.16, 0.07))                                   # p1 = 0.034, p2 = 2e-5
-    assert f["N1"]["p"] < 0.05 and f["N1"]["p_holm"] == pytest.approx(f["N1"]["p"])       # the larger p is not multiplied
+def test_a_main_fit_without_an_estimate_is_read_as_undecided():
+    f = nh.first_question({"log_odds_ratio": None, "events_in_those_strata": {"sdc": 0, "hdv": 3}}, WOMD)
+    assert f["N1"]["decision"] == "no estimate" and f["reading"]["row"] == "no_estimate" and f["over_womd"] is None
+
+
+def resp(**k: tuple[float, float]) -> dict:
+    return {h: {"estimate": b, "se": se} for h, (b, se) in k.items()}
+
+
+def test_second_question():
+    r = nh.second_question(resp(H2=(-0.12, 0.03), H3=(0.09, 0.03), H4=(0.01, 0.03), H5=(9.0, 0.1)))
+    assert list(r) == ["H2", "H3", "H4"]
+    assert [(v["decision"], v["row"]) for v in r.values()] == [("difference", "also_by_hand"), ("difference", "other_sign"), ("equivalent", "none_of_relevant_size")]
+    p = [2 * norm.sf(z) for z in (4.0, 3.0, 1 / 3)]
+    assert [v["p_holm"] for v in r.values()] == pytest.approx([3 * p[0], 2 * p[1], p[2]])
+    r = nh.second_question(resp(H2=(-0.07, 0.03), H3=(-0.06, 0.03), H4=(0.12, 0.03)))         # H2: p 0.0196, 0.039 after Holm; H3: 0.0455 beside it
+    assert [(v["decision"], v["row"]) for v in r.values()] == [("difference", "also_by_hand"), ("difference", "also_by_hand"), ("difference", "also_by_hand")]
+    r = nh.second_question(resp(H2=(-0.07, 0.035), H3=(-0.06, 0.03), H4=(-0.12, 0.03)))
+    assert [(v["decision"], v["row"]) for v in r.values()] == [("inconclusive", "undecided"), ("inconclusive", "undecided"), ("difference", "other_sign")]
+
+
+def test_noise_on_the_egos_track_is_told_only_if_it_changes_the_decision():
+    r = resp(H2=(-0.12, 0.03), H3=(0.09, 0.03), H4=(0.01, 0.03))
+    alike = nh.second_question(r, {"a": {"estimate": 0.08, "se": 0.03}})["H3"]
+    assert "adds" not in alike and alike["with_noise"]["a"]["decision"] == "difference"
+    other = nh.second_question(r, {"a": {"estimate": 0.08, "se": 0.03}, "b": {"estimate": 0.02, "se": 0.03}})["H3"]
+    assert other["adds"] == nh.NOISE and other["row"] == "other_sign" and other["with_noise"]["b"]["row"] == "none_of_relevant_size"
+    assert nh.second_question(r)["H3"] == {k: v for k, v in alike.items() if k != "with_noise"}
+
+
+def scenario(xyz: np.ndarray, valid: np.ndarray | None = None, vehicle: np.ndarray | None = None) -> ScenarioArrays:
+    """The ego is track 0; xyz [N, T, 3]."""
+    n, t, _ = xyz.shape
+    s = object.__new__(ScenarioArrays)
+    for f in dataclasses.fields(ScenarioArrays):
+        object.__setattr__(s, f.name, None)
+    kind = np.full(n, TYPE_VEHICLE, dtype=np.uint8) if vehicle is None else np.where(vehicle, TYPE_VEHICLE, TYPE_VEHICLE + 1).astype(np.uint8)
+    for name, value in {"xyz": xyz.astype(np.float32), "valid": np.ones((n, t), bool) if valid is None else valid, "sdc_track_index": 0, "object_type": kind}.items():
+        object.__setattr__(s, name, value)
+    return s
+
+
+def test_the_noise_is_that_of_the_nearest_standing_vehicle():
+    t, rng = np.arange(50) / 10, np.random.default_rng(3)
+    wander = {k: rng.normal(0, 0.03, (50, 2)) for k in ("near", "far", "gone")}
+    ego = np.column_stack([10 * t, 0 * t, 0 * t])
+    at = lambda x, y, w: np.column_stack([x + w[:, 0], y + w[:, 1], 0 * t])          # noqa: E731
+    xyz = np.stack([ego, at(20, 8, wander["near"]), at(20, 25, wander["far"]), at(20, 4, wander["gone"]), ego + [5, 3, 0]])
+    valid = np.ones((5, 50), bool)
+    valid[3, :10] = False                                                              # not on record all the time
+    s = scenario(xyz, valid)
+    noise = nh.standing_noise(s)
+    assert np.allclose(noise, wander["near"] - np.median(wander["near"], axis=0), atol=1e-5)
+    got = nh.noisy_ego(lambda: s, 2.0)()
+    assert np.allclose(got.xyz[0, :, :2] - xyz[0, :, :2], 2 * noise, atol=1e-4) and (got.xyz[1:] == s.xyz[1:]).all() and np.allclose(s.xyz[0], xyz[0])
+    # nobody stands here: the noise of the scenario before, and none before the first
+    alone, two = scenario(xyz[[0, 4]]), iter([scenario(xyz[[0, 4]]), s, scenario(xyz[[0, 4]])])
+    load = nh.noisy_ego(lambda: next(two), 1.0)
+    first, second, third = load(), load(), load()
+    assert nh.standing_noise(alone) is None and (first.xyz == alone.xyz).all() and (third.xyz[0] == second.xyz[0]).all()
+    assert nh.standing_noise(scenario(xyz[[0, 2]])) is not None and nh.standing_noise(scenario(xyz[[0, 1]], vehicle=np.array([True, False]))) is None
+
+
+def test_the_texts_are_those_of_the_plan():
+    """Every reading is a cell of the plan's tables, word for word."""
+    plan = " ".join((Path(__file__).resolve().parents[1] / "prereg" / "EXTERNAL_PLAN.md").read_text().split())
+    for text in (*nh.READINGS.values(), *nh.RESPONSE_READINGS.values(), nh.SMALL, nh.NOISE):
+        assert text in plan, text
+
+
+def test_holm():
     assert nh.holm([0.04, 0.03]) == [0.06, 0.06] and nh.holm([0.01, 0.04]) == [0.02, 0.04]
-    f = one(est(1.16, 0.07), est(1.10, 0.09))                  # the smaller p counts twice: N1 is no longer a difference
-    assert f["N1"]["p"] < 0.05 < f["N1"]["p_holm"] == pytest.approx(2 * f["N1"]["p"])
-    assert f["N1"]["decision"] == "inconclusive" and f["reading"]["row"] == "undecided"
+    assert nh.holm([0.01, 0.02, 0.03]) == pytest.approx([0.03, 0.04, 0.04])
 
 
 def test_ratio_of_two_independent_odds_ratios():

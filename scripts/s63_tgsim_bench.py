@@ -492,7 +492,7 @@ def main(argv: list[str] | None = None) -> int:
                       "tables": folder.relative_to(paths.FAST).as_posix()}}
     tables = {name: hashlib.sha256(json.dumps(recorded[name]["sha256"], sort_keys=True).encode()).hexdigest()
               for name in sorted(recorded)}
-    out_file.write_text(json.dumps(external.stamp(result, sha256_of_the_tables_by_chunk=tables), indent=1) + "\n")
+    external.write(out_file, external.stamp(result, sha256_of_the_tables_by_chunk=tables))
     print(json.dumps(bench_results.headlines(result), indent=1))
     return 0
 

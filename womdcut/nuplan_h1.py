@@ -5,8 +5,10 @@ The rows, strata, estimators and response measures are those of the WOMD scripts
 womdcut.like_for_like, called here unchanged; the ego takes the place of the SDC. What differs, and is written in this module:
   - dataset()     points the sample switch of those scripts (womdcut.sample) and the store and table roots to a store split
                   of another dataset while a `with` block runs;
-  - family()      the planned tests on the odds ratio PRIMARY, against 1 (N1) and against WOMD's confirmation part (N2);
-  - reading()     the row of the plan's table of readings that the two decisions select;
+  - first_question()    the planned test N1 of the odds ratio PRIMARY (womdcut.beside) against 1, by the rule of deviation D4, its ratio to
+                  WOMD's as an estimate, and the row of the plan's table of readings (READINGS) that belongs to it;
+  - second_question()   H2 to H4, Holm over the three, each with its reading (RESPONSE_READINGS);
+  - noisy_ego()   a scenario whose ego is recorded as roughly as the vehicles around it, for H3;
   - scramble()    the labels of a dry run that shows nothing about the ego.
 Every interval is one over drives: a nuPlan drive holds many consecutive 20 s segments.
 Run by scripts/s62_nuplan_h1.py.
@@ -14,8 +16,9 @@ Run by scripts/s62_nuplan_h1.py.
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import math
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import ModuleType
 from typing import NamedTuple
@@ -26,26 +29,44 @@ from scipy.stats import norm
 
 from womdcut import paths, sample
 from womdcut import record_loss as rl
-from womdcut.scenario import split_uid
+from womdcut.scenario import ScenarioArrays, split_uid
 
 ALPHA = 0.05
 BOOT = 2000
 BOUNDS = (0.80, 1.25)          # equivalence bounds of the odds ratio, as H1's
+RESPONSE_BOUND = 0.10          # m/s2 (H2, H3) and s (H4) to either side of 0, as in WOMD's plan
+WOMD_SIGN = {"H2": -1, "H3": -1, "H4": 1}
 NEAR = 60.0                    # m, the cutter's distance from the reference vehicle, as H1
-PRIMARY = ("outside_junctions", "beside_sdc", "completed", "conditional_logit")     # rows, design, outcome and estimator of womdcut.like_for_like
+PRIMARY = "along_the_road, lanes by place"                                           # of womdcut.beside.ESTIMATORS; WOMD's counterpart is like_for_like.by_place
+STILL, CLOSE = 0.5, 30.0       # m: a standing vehicle moves less than this in a segment; the noise is that of one this close to the ego
 Z95, Z90 = 1.96, 1.645
 
+# The texts are those of the tables in prereg/EXTERNAL_PLAN.md, section 3 (tests/test_nuplan_h1.py compares them).
 READINGS = {
-    "none_unlike_womd": "N1 equivalent and N2 different: the look and the viewpoint of a sensor vehicle do not go with an excess when a "
-                        "professional drives it by hand",
-    "none_womd_no_different": "N1 equivalent and N2 not different: no excess ahead of this sensor vehicle, and none shown ahead of the Waymo "
-                              "vehicle beyond it",
-    "not_specific_to_the_sdc": "N1 different, above 1, and N2 not different: the excess is not specific to the Waymo vehicle",
-    "part_with_look_or_viewpoint": "N1 different, above 1, and N2 different, below WOMD: part of the excess goes with look, viewpoint or "
-                                   "professional driving",
-    "larger_than_womd": "N1 different, above 1, and N2 different, above WOMD: an excess that needs no Waymo vehicle",
-    "below_one": "N1 different, below 1: fewer cut-ins ahead of the ego than ahead of the cars beside it",
-    "undecided": "N1 inconclusive: these data do not tell"}
+    "also_by_hand": "an excess also appears ahead of a sensor vehicle that a professional drives by hand, beyond what the place of its lane on the road "
+                    "explains, so it needs neither the Waymo vehicle nor an automated driver. The look, what is left of the viewpoint, the way "
+                    "professionals drive or the labels can produce it. The excess on WOMD no longer counts as evidence about the Waymo vehicle in "
+                    "particular, in the abstract too",
+    "below_one": "fewer cut-ins ahead of the ego than ahead of human drivers beside it in such lanes. Being a sensor vehicle is not enough to draw cut-ins; "
+                 "an effect of the look or the viewpoint that the way the operators drive outweighs is not excluded",
+    "none_of_relevant_size": "no excess of a relevant size ahead of this vehicle. Its look, the viewpoint and professional driving together do not produce "
+                             "one here, though the last may cancel the others. Whether the Waymo vehicle has more is told only by the ratio to WOMD and its "
+                             "interval",
+    "none_shown_womds_left_out": "no excess shown. The 95% interval leaves out one as large as the estimate from WOMD, taken as exact; whether the two samples "
+                                 "differ is told only by their ratio and its interval. This neither supports nor refutes that any sensor vehicle draws such an "
+                                 "excess",
+    "undecided": "undecided. The 95% interval holds both no excess and one as large as the estimate from WOMD",
+    "no_estimate": "undecided. The fit gave no estimate"}
+SMALL = "The difference is smaller than the smallest one that the plan of WOMD calls relevant"
+RESPONSE_READINGS = {
+    "also_by_hand": "a recording vehicle that a professional drives by hand shows it too. Measuring one's own motion or professional driving can produce it, "
+                    "and the abstract and the conclusion no longer give it as something particular to the Waymo vehicle",
+    "other_sign": "the recording vehicle differs from the others in the other direction. Measuring one's own motion and professional driving do not produce "
+                  "the difference found on WOMD here",
+    "none_of_relevant_size": "no difference of a relevant size. Measuring one's own motion and professional driving do not produce the difference found on "
+                             "WOMD here",
+    "undecided": "undecided; no statement"}
+NOISE = "With the ego recorded as roughly as the vehicles around it the decision is another one, so the noise of tracked vehicles can produce this result"
 
 
 @contextlib.contextmanager
@@ -97,35 +118,65 @@ def two_sided(z: float) -> float:
     return float(2 * norm.sf(abs(z)))
 
 
-def family(nuplan: dict, womd: dict) -> dict:
-    """The planned tests on the odds ratio PRIMARY (log_odds_ratio, se). N1: that of nuPlan is 1. N2: it is that of WOMD's
-    confirmation part. Two-sided, Holm over the two at ALPHA. N1 is "equivalent" when it is not different and its 90% interval
-    lies strictly inside BOUNDS."""
+def first_question(nuplan: dict, womd: dict, both: dict | None = None) -> dict:
+    """N1: is the odds ratio of nuPlan 1 (log_odds_ratio, se)? Two-sided at ALPHA, one test, as deviation D4 has it for WOMD. "difference" if
+    p < ALPHA, "equivalent" if not and the 90% interval lies strictly inside BOUNDS, "inconclusive" otherwise. Beside it the ratio to WOMD's
+    confirmation part `womd`, and to `both` samples of WOMD together, as estimates; and the reading."""
+    if nuplan["log_odds_ratio"] is None:
+        return {"N1": {**nuplan, "decision": "no estimate"}, "over_womd": None, "over_both_womd_samples": None, "reading": {"row": "no_estimate", "text": READINGS["no_estimate"]}}
     b, se = nuplan["log_odds_ratio"], nuplan["se"]
     ci90 = _exp_ci(b, se, Z90)
     n1 = {"what": "odds ratio of nuPlan against 1", **nuplan, "ci90": ci90, "p": two_sided(b / se), "bounds": list(BOUNDS),
           "inside": BOUNDS[0] < ci90[0] and ci90[1] < BOUNDS[1]}
-    n2 = {"what": "odds ratio of nuPlan over that of WOMD's confirmation part", **ratio(nuplan, womd), "womd": womd}
-    n1["p_holm"], n2["p_holm"] = holm([n1["p"], n2["p"]])
-    n1["decision"] = "difference" if n1["p_holm"] < ALPHA else ("equivalent" if n1["inside"] else "inconclusive")
-    n2["decision"] = "difference" if n2["p_holm"] < ALPHA else "no difference shown"
-    return {"N1": n1, "N2": n2, "reading": reading(n1, n2)}
+    n1["decision"] = "difference" if n1["p"] < ALPHA else ("equivalent" if n1["inside"] else "inconclusive")
+    return {"N1": n1, "over_womd": {**ratio(nuplan, womd), "womd": womd}, "over_both_womd_samples": both and {**ratio(nuplan, both), "womd": both},
+            "reading": reading(n1, womd)}
 
 
-def reading(n1: dict, n2: dict) -> dict:
-    """The row of the plan's table that the decisions on N1 and N2 select."""
-    differs = n2["decision"] == "difference"
-    if n1["decision"] == "inconclusive":
-        key = "undecided"
+def reading(n1: dict, womd: dict) -> dict:
+    """The row of the plan's first table that belongs to N1."""
+    b = n1["log_odds_ratio"]
+    if n1["decision"] == "difference":
+        key = "also_by_hand" if b > 0 else "below_one"
     elif n1["decision"] == "equivalent":
-        key = "none_unlike_womd" if differs else "none_womd_no_different"
-    elif n1["log_odds_ratio"] < 0:
-        key = "below_one"
-    elif not differs:
-        key = "not_specific_to_the_sdc"
+        key = "none_of_relevant_size"
     else:
-        key = "part_with_look_or_viewpoint" if n2["log_ratio"] < 0 else "larger_than_womd"
-    return {"row": key, "text": READINGS[key]}
+        key = "none_shown_womds_left_out" if b + Z95 * n1["se"] < womd["log_odds_ratio"] else "undecided"
+    return {"row": key, "text": READINGS[key], **({"adds": SMALL} if n1["decision"] == "difference" and n1["inside"] else {})}
+
+
+def second_question(r: dict[str, dict], noisy: dict[str, dict] | None = None) -> dict:
+    """H2 to H4 (estimate, se): two-sided, Holm over the three at ALPHA; "equivalent" if not different and the 90% interval lies strictly
+    inside -RESPONSE_BOUND to RESPONSE_BOUND; with the row of the plan's second table for each. noisy: H3 with noise added to the ego's track
+    (name -> estimate, se); if the decision on H3 or its sign is another one with any of them, NOISE is added to its reading."""
+    out = decisions(r)
+    if noisy:
+        other = {name: decisions({**r, "H3": h3})["H3"] for name, h3 in noisy.items()}
+        out["H3"]["with_noise"] = {name: {k: d[k] for k in ("estimate", "se", "ci90", "p_holm", "decision", "row")} for name, d in other.items()}
+        if any(d["row"] != out["H3"]["row"] for d in other.values()):
+            out["H3"]["adds"] = NOISE
+    return out
+
+
+def decisions(r: dict[str, dict]) -> dict:
+    """The decision and the reading of each of H2 to H4 (second_question)."""
+    p = holm([two_sided(r[h]["estimate"] / r[h]["se"]) for h in WOMD_SIGN])
+    out = {}
+    for (h, sign), adjusted in zip(WOMD_SIGN.items(), p, strict=True):
+        b, se = r[h]["estimate"], r[h]["se"]
+        ci90 = [round(b - Z90 * se, 4), round(b + Z90 * se, 4)]
+        inside = -RESPONSE_BOUND < ci90[0] and ci90[1] < RESPONSE_BOUND
+        decision = "difference" if adjusted < ALPHA else ("equivalent" if inside else "inconclusive")
+        row = {"difference": "also_by_hand" if b * sign > 0 else "other_sign", "equivalent": "none_of_relevant_size", "inconclusive": "undecided"}[decision]
+        out[h] = {"estimate": b, "se": se, "ci90": ci90, "p_holm": adjusted, "decision": decision, "row": row, "text": RESPONSE_READINGS[row]}
+    return out
+
+
+def mean_of(a: dict, b: dict) -> dict:
+    """The mean of two independent log odds ratios, each weighted by its precision."""
+    w = np.array([1 / a["se"] ** 2, 1 / b["se"] ** 2])
+    log, se = float(w @ [a["log_odds_ratio"], b["log_odds_ratio"]] / w.sum()), float(1 / math.sqrt(w.sum()))
+    return {"log_odds_ratio": log, "se": se, "odds_ratio": round(math.exp(log), 4), "ci95": _exp_ci(log, se, Z95)}
 
 
 def scramble(rows: pd.DataFrame, rng: np.random.Generator, eligible: np.ndarray | None = None) -> pd.DataFrame:
@@ -175,3 +226,33 @@ def relabelled(d: pd.DataFrame, x: pd.DataFrame, rng: np.random.Generator) -> tu
     x = x.loc[d.index]
     group = np.where(d["sdc"] == 1, 0, x["group"])
     return d, x.assign(sdc=d["sdc"], group=group, cell=group * len(rl.DISTANCES) + x["cell"] % len(rl.DISTANCES))
+
+
+# ---- noise for H3 ------------------------------------------------------------------------------------------
+
+def standing_noise(s: ScenarioArrays) -> np.ndarray | None:
+    """[T, 2]: how the box of a standing vehicle wanders about its median place in this scenario, that of the standing vehicle nearest to the ego; None
+    without one that is on record all the time, moves less than STILL and stands within CLOSE of the ego at some instant."""
+    xy, ego = s.xyz[..., :2].astype(float), s.sdc_track_index
+    best, at = None, CLOSE
+    for i in np.flatnonzero(s.valid.all(axis=1) & s.is_vehicle):
+        if i != ego and np.ptp(xy[i], axis=0).max() < STILL and (d := np.nanmin(np.hypot(*(xy[i] - xy[ego]).T))) < at:
+            best, at = i, d
+    return None if best is None else xy[best] - np.median(xy[best], axis=0)
+
+
+def noisy_ego(load: Callable[..., ScenarioArrays], times: float) -> Callable[..., ScenarioArrays]:
+    """store.load_scenario with `times` the standing_noise added to the ego's positions; where a scenario has none, that of the one loaded before (none
+    at first). The velocities are those of the smoother, which reads positions (womdcut.kinematics)."""
+    last = [np.zeros((1, 2))]
+
+    def loaded(*args, **kwargs) -> ScenarioArrays:
+        s = load(*args, **kwargs)
+        if (own := standing_noise(s)) is not None:
+            last[0] = own
+        n, xyz = last[0], s.xyz.copy()
+        t = min(len(n), xyz.shape[1])
+        xyz[s.sdc_track_index, :t, :2] += (times * n[:t]).astype(xyz.dtype)
+        return dataclasses.replace(s, xyz=xyz)
+
+    return loaded

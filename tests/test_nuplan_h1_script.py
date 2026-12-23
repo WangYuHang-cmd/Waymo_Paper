@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from womdcut import paths, sample
+from womdcut import beside, paths, sample, store
 from womdcut.scenario import make_uid
 
 REPO = Path(__file__).resolve().parents[1]
@@ -73,14 +73,21 @@ def lanes(rows: pd.DataFrame, beside: pd.DataFrame) -> np.ndarray:
     return np.ones(len(rows), dtype=int)
 
 
+def kerb_lanes(rows: pd.DataFrame) -> np.ndarray:
+    """In the place of womdcut.kerb: every vehicle is in every lane in turn."""
+    return (rows["uid"].to_numpy() + rows["follower_id"].to_numpy()) % 4
+
+
 def analysed(lost: bool) -> dict:
     d = rows(2400, 1, junction_odds=0.5)
     uid = pd.Index(range(2400))
     resp = {h: {"estimate": 0.3, "se": 0.12, "n_sdc": 5, "n_hdv": 9} for h in ("H2", "H3", "H4", "H5")}
     near = {limit: {h: {"n_sdc": 1, "n_hdv": 9} if h == "H4" else dict(r) for h, r in resp.items()} for limit in REFERENCE["near"]}
+    noisy = {name: {"estimate": 0.3 - v, "se": 0.12} for name, v in (("a little", 0.0), ("more", 0.2))}
     reference = {**REFERENCE, "H": {h: {"estimate": 0.5 if h == "H1" else 0.1, "se": 0.05} for h in ("H1", "H2", "H3", "H4", "H5")}}
-    return s62.analyse((part(d[(d["uid"] >= a) & (d["uid"] < a + 600)], lost) for a in range(0, 2400, 600)), (resp, near),
-                       pd.Series(uid // 8, index=uid), pd.Series(np.where(uid % 3 == 0, "boston", "las_vegas"), index=uid), reference, lanes)
+    met = s62.Met(pd.Series(uid // 16, index=uid), set(range(0, 2400, 7)))
+    return s62.analyse((part(d[(d["uid"] >= a) & (d["uid"] < a + 600)], lost) for a in range(0, 2400, 600)), (resp, near, noisy),
+                       pd.Series(uid // 8, index=uid), pd.Series(np.where(uid % 3 == 0, "boston", "las_vegas"), index=uid), reference, s62.Sums(lanes, kerb_lanes), met)
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -95,59 +102,115 @@ def result(few_draws) -> dict:
     return analysed(lost=False)
 
 
+@pytest.fixture(scope="module")
+def comparison() -> beside.Comparison:
+    """The rows of analysed(lost=False), one drive to eight segments."""
+    d, near = rows(2400, 1, junction_odds=0.5), {}
+    for a in range(0, 2400, 600):
+        p = part(d[(d["uid"] >= a) & (d["uid"] < a + 600)])
+        beside.collect(near, p.h1, p.alike, p.records, kerb_lanes)
+    return beside.Comparison(near, pd.Series([f"d{u // 8}" for u in range(2400)], index=range(2400)))
+
+
+def same(a: dict, b: dict) -> bool:
+    return a["log_odds_ratio"] == pytest.approx(b["log_odds_ratio"], abs=1e-9) and a["se"] == pytest.approx(b["se"], rel=1e-7)
+
+
+def test_the_first_question_holds_the_lane_and_the_place(comparison, result):
+    q = result["first_question"]
+    assert q["estimate"] == s62.nh.PRIMARY == "along_the_road, lanes by place" and same(q["N1"], comparison.odds(s62.nh.PRIMARY))
+    assert same(result["attempts_by_the_same_rule"]["N1"], comparison.odds(s62.nh.PRIMARY, "attempts")) and set(q["N1"]["lanes_to_the_kerb"]) == {"beside", "elsewhere"}
+    womd = REFERENCE["like_for_like"]["by_place"]["outside_junctions"]["completed"]["sdc"]
+    assert q["over_womd"]["womd"]["log_odds_ratio"] == womd["log_odds_ratio"] and q["over_womd"]["log_ratio"] == pytest.approx(q["N1"]["log_odds_ratio"] - womd["log_odds_ratio"])
+
+
+def test_without_the_lane_the_estimators_are_those_of_deviation_d4(result):
+    ours, d4 = result["estimators"]["completed"], result["like_for_like"]
+    main, place = d4["designs"]["outside_junctions"]["beside_sdc"]["completed"]["conditional_logit"], d4["by_place"]["outside_junctions"]["completed"]["sdc"]
+    assert same(ours["beside"], main) and same(ours["along_the_road"], place) and list(ours) == list(s62.ESTIMATORS)
+    assert ours["beside"]["over_womd"]["log_ratio"] == pytest.approx(main["over_womd"]["log_ratio"]) and ours["along_the_road"]["over_womd"]["log_ratio"] == pytest.approx(place["over_womd"]["log_ratio"])
+
+
+def test_the_versions_of_the_first_question(comparison, result):
+    whole, out, x, how = comparison.odds(s62.nh.PRIMARY), result["taken_apart"], comparison.rows, s62.nh.PRIMARY
+    assert out["units_with_a_cut_in"] == whole["units_with_one"] and same(out["followers_of_a_cars_length"], whole)                  # every box is 4.5 m long here
+    assert same(out["without_segments_where_cars_met"], comparison.odds(how, among=(x["uid"] % 7 != 0).to_numpy()))
+    one = out["drives_that_met_as_one"]
+    assert one["log_odds_ratio"] == pytest.approx(whole["log_odds_ratio"], abs=1e-9) and one["se"] != whole["se"] and one["clusters"] == 150
+    # 0.045 s at the cutter's speed more room behind it moves a few of the ego's rows to the next band
+    late = out["boxes_late"]
+    assert late["log_odds_ratio"] != whole["log_odds_ratio"] and abs(late["log_odds_ratio"] - whole["log_odds_ratio"]) < 0.3 * whole["se"]
+    assert late["events_in_those_strata"] == whole["events_in_those_strata"]
+    assert set(out["by_band"]) == {"cutter_speed", "lag_gap"} and out["without_one_drive"]["units"] == whole["units_with_one"] and set(out["lanes"]) == {"rows", "sdc", "hdv"}
+
+
+def test_noise_is_added_only_inside_the_block():
+    load, seen = store.load_scenario, []
+    with s62.recorded_with_noise(3.0):
+        seen.append(store.load_scenario)
+    assert seen[0] is not load and store.load_scenario is load
+
+
+def test_estimates_from_few_cut_ins_are_marked():
+    res = {"a": {"log_odds_ratio": 0.1, "events_in_those_strata": {"sdc": 14, "hdv": 90}}, "b": [1], "c": {"d": {"log_odds_ratio": 0.1, "events_in_those_strata": {"sdc": 15, "hdv": 15, "elsewhere": 0}}},
+           "e": {"events_in_those_strata": {"sdc": 20, "own": 20, "neighbour": 3, "other": 0}, "lane": {"log_odds_ratio": 0.2}}, "f": {"rows": 90, "events": 3, "log_odds_ratio": 0.1}}
+    s62.mark_few(res)
+    assert res["a"]["few"] and "few" not in res["c"]["d"] and res["e"]["few"] and res["f"]["few"]
+
+
+def test_only_singapore_keeps_left():
+    assert s62.keeps_left(pd.Series(["boston", "singapore", "las_vegas", "singapore"], index=[1, 2, 3, 4])) == {2, 4}
+
+
+def test_drives_of_cars_that_met_become_one_cluster():
+    drive = pd.Series(["a", "b", "c", "d", "e"], index=range(5))
+    one = s62.joined(drive, [["a", "b"], ["b", "c"], ["c", "a"], ["x", "y"]])
+    assert one[0] == one[1] == one[2] and one.nunique() == 3 and s62.joined(drive, []).equals(drive)
+
+
 def test_every_planned_block_is_there(result):
-    assert list(result) == ["family", "registered", "like_for_like", "beyond_the_lane", "lane", "by_city", "attempts", "rows", "responses", "responses_near_the_ego"]
-    assert list(result["family"]["tests"]) == ["N1", "N2", "reading"]
-    assert set(result["by_city"]) == {"boston", "las_vegas"} and set(result["responses"]) == {"H2", "H3", "H4", "H5"}
+    assert list(result) == ["first_question", "second_question", "attempts_by_the_same_rule", "estimators", "taken_apart", "by_city", "lane", "registered", "like_for_like",
+                            "attempts", "rows", "responses", "responses_near_the_ego"]
+    assert list(result["first_question"]) == ["estimate", "N1", "over_womd", "over_both_womd_samples", "reading"]
+    assert set(result["by_city"]) == {"boston", "las_vegas"} and set(result["responses"]) == {"H2", "H3", "H4", "H5"} and set(result["second_question"]) == {"H2", "H3", "H4"}
     json.dumps(result)
 
 
-def test_the_family_is_the_main_comparison_of_deviation_d4(result):
-    assert result["family"]["estimate"] == "outside_junctions / beside_sdc / completed / conditional_logit"
-    tests = result["family"]["tests"]
-    r, womd = (x["designs"]["outside_junctions"]["beside_sdc"]["completed"]["conditional_logit"] for x in (result["like_for_like"], REFERENCE["like_for_like"]))
-    assert (tests["N1"]["log_odds_ratio"], tests["N1"]["se"]) == (r["log_odds_ratio"], r["se"])
-    assert tests["N2"]["log_ratio"] == r["over_womd"]["log_ratio"] == pytest.approx(r["log_odds_ratio"] - womd["log_odds_ratio"])
-    assert tests["N2"]["womd"]["log_odds_ratio"] == womd["log_odds_ratio"]
+def test_the_registered_estimate_is_set_beside_womds(result):
     assert result["registered"]["over_womd"]["log_ratio"] == pytest.approx(result["registered"]["log_odds_ratio"] - 0.5)
+
+
+def test_the_second_question_reads_the_responses(result):
+    q = result["second_question"]
+    assert {h: r["estimate"] for h, r in q.items()} == {h: result["responses"][h]["estimate"] for h in ("H2", "H3", "H4")}
+    assert q["H3"]["with_noise"]["more"]["estimate"] == pytest.approx(0.1) and q["H3"]["row"] == "other_sign" and q["H3"]["adds"] == s62.nh.NOISE and "with_noise" not in q["H2"]
 
 
 def test_every_odds_ratio_is_set_beside_womds(result):
     ours = s62.every_odds_ratio(result["like_for_like"])
-    assert len(ours) == 2 * 2 * 3 + 2 * 8 * 5 * 3 + 2 * 5 * 3 and ours.keys() == s62.every_odds_ratio(REFERENCE["like_for_like"]).keys()
+    assert len(ours) == 2 * 2 * 3 + 2 * 8 * 5 * 3 + 2 * 5 * 3 + 2 * 2 * 8 and ours.keys() == s62.every_odds_ratio(REFERENCE["like_for_like"]).keys()
     assert all("over_womd" in r for r in ours.values()) and sum(r["over_womd"] is not None for r in ours.values()) > 100
-
-
-def test_the_main_estimate_over_the_control_of_the_lane():
-    def like(main, lane):
-        def cells(b):
-            return {"outside_junctions": {"completed": {"conditional_logit": {"log_odds_ratio": b, "se": 0.3}}}}
-        return {"designs": {"outside_junctions": {"beside_sdc": cells(main)["outside_junctions"]}}, "lane_control": cells(lane)}
-    r = s62.beyond_the_lane(like(0.9, 0.2), like(0.4, 0.5))
-    assert [r["log_ratio"], r["womd"]["log_ratio"], r["over_womd"]["log_ratio"]] == pytest.approx([0.7, -0.1, 0.8])
-    assert [r["se"], r["over_womd"]["se"]] == pytest.approx([0.3 * 2 ** 0.5, 0.6])
-    assert s62.beyond_the_lane(like(0.9, None), like(0.4, 0.5)) is None
 
 
 def test_the_lane_model_holds_the_main_estimate_and_womds_ratios(result):
     main, ours, theirs = result["lane"]["main"]["completed"], s62.lane_ratios(result["lane"]), s62.lane_ratios(REFERENCE["lane"])
-    n1 = result["family"]["tests"]["N1"]
-    assert (main["log_odds_ratio"], main["se"]) == (pytest.approx(n1["log_odds_ratio"], abs=1e-7), pytest.approx(n1["se"], rel=1e-6))
+    d4 = result["estimators"]["completed"]["beside"]
+    assert (main["log_odds_ratio"], main["se"]) == (pytest.approx(d4["log_odds_ratio"], abs=1e-7), pytest.approx(d4["se"], rel=1e-6))
     assert ours.keys() == theirs.keys() and len(ours) == 2 * 2 * 3 * 3 + 3 * 2 * 2 * 3
     assert all("over_womd" in r for r in ours.values()) and all(r["log_odds_ratio"] is None for r in ours.values())       # nobody in the ego's lane here
     assert result["lane"]["lane"]["behind_15_45_m"]["map"]["rows_at_instants_with_an_event"]["neighbour"] > 100
 
 
 def test_the_planted_odds_ratios_come_out_where_they_were_planted(result):
-    main, steps = result["family"]["tests"]["N1"], result["like_for_like"]["steps"]["registered"]
-    assert main["ci95"][0] < 2.0 < main["ci95"][1]
+    main, steps = result["first_question"]["N1"], result["like_for_like"]["steps"]["registered"]
+    assert all(r["ci95"][0] < 2.0 < r["ci95"][1] for r in result["estimators"]["completed"].values()) and main["ci95"][0] < 2.0 < main["ci95"][1]
     assert result["registered"]["odds_ratio"] < steps["outside_junctions"]["all_followers"]["odds_ratio"]
-    assert steps["outside_junctions"]["all_followers"]["events_in_those_strata"]["hdv"] > main["events_in_those_strata"]["hdv"]      # two of four followers
+    assert steps["outside_junctions"]["all_followers"]["events_in_those_strata"]["hdv"] > main["events_in_those_strata"]["human_beside_sdc"]      # two of four followers
 
 
 def test_lost_records_raise_the_registered_estimate_and_are_made_up_for(result):
     bad = analysed(lost=True)
-    _, design, _, how = s62.nh.PRIMARY
+    design, how = "beside_sdc", "conditional_logit"
     truth, seen = (r["like_for_like"]["designs"]["all_rows"][design] for r in (result, bad))
     assert truth["completed"][how]["log_odds_ratio"] == truth["completed_unweighted"][how]["log_odds_ratio"]       # nothing lost, nothing to make up for
     assert seen["completed_unweighted"][how]["log_odds_ratio"] > truth["completed"][how]["log_odds_ratio"] + 0.5
@@ -156,10 +219,18 @@ def test_lost_records_raise_the_registered_estimate_and_are_made_up_for(result):
 
 
 def test_cities_add_up_and_use_the_records_of_all(result):
-    whole, cities = result["family"]["tests"]["N1"], list(result["by_city"].values())
-    assert {k: sum(c["events_in_those_strata"][k] for c in cities) for k in ("sdc", "hdv")} == whole["events_in_those_strata"]
+    whole, cities = result["first_question"]["N1"], list(result["by_city"].values())
+    assert {k: sum(c["events_in_those_strata"][k] for c in cities) for k in ("sdc", "human_beside_sdc", "human_elsewhere")} == whole["events_in_those_strata"]
     logs = [c["log_odds_ratio"] for c in cities]
-    assert min(logs) < whole["log_odds_ratio"] < max(logs)
+    assert min(logs) < whole["log_odds_ratio"] < max(logs) and not any("few" in c for c in cities)
+    assert sum(c["units_with_one"] for c in cities) >= result["taken_apart"]["units_with_a_cut_in"]
+
+
+def test_a_city_with_few_cut_ins_is_marked(comparison):
+    r = s62.by_city(comparison, pd.Series(np.where(np.arange(2400) < 16, "small", "large"), index=range(2400)))
+    s62.mark_few(r)
+    assert min(list(r["small"]["events_in_those_strata"].values())[:2]) < s62.LEAST and r["small"]["few"] and "few" not in r["large"]
+    assert r["large"]["log_odds_ratio"] == comparison.odds(s62.nh.PRIMARY, among=(comparison.rows["uid"] >= 16).to_numpy())["log_odds_ratio"]
 
 
 def test_difference_from_womd(result):
@@ -195,6 +266,13 @@ def test_without_deviation_d5_the_lane_has_no_counterpart(tmp_path):
         if f.name != "lane_match.json":
             (tmp_path / f.name).write_text(f.read_text())
     assert s62.womd_reference(tmp_path) == {**REFERENCE, "lane": None}
+
+
+def test_the_mean_of_womds_two_samples():
+    assert REFERENCE["both"] is None
+    r = s62.womd_reference(s62.WOMD, s62.WOMD_ALSO)
+    assert s62.counterpart(r["like_for_like"], "completed")["ci95"] == pytest.approx([1.125, 1.582], abs=0.001)
+    assert r["both"]["completed"]["odds_ratio"] == pytest.approx(1.353, abs=0.001) and r["both"]["completed"]["ci95"] == pytest.approx([1.161, 1.577], abs=0.002)
 
 
 def test_logs_shared_with_mini_are_pinned_by_name():

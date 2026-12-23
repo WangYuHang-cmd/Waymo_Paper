@@ -35,6 +35,13 @@ def _git(repo: Path, *args: str) -> None:
                    capture_output=True)
 
 
+def _change(repo: Path, rel: str = "womdcut/b.py", text: str = "y = 3\n") -> None:
+    """A change of the code after the freeze, committed."""
+    (repo / rel).write_text(text)
+    _git(repo, "add", rel)
+    _git(repo, "commit", "-qm", "a change")
+
+
 def _run_as(monkeypatch, script: Path, *args: str) -> None:
     monkeypatch.setattr(sys, "argv", [str(script), *args])
     monkeypatch.setattr(sys.modules["__main__"], "__file__", str(script), raising=False)
@@ -134,14 +141,37 @@ def test_a_worktree_of_its_own_at_the_tag_is_not_stopped_by_work_in_another_chec
 def test_a_final_result_is_written_once(world, monkeypatch) -> None:
     out = external.output_file("bench.json")
     assert out == world / "results" / "external" / "bench.json"
-    out.write_text("{}")
+    text = external.write(out, {"a": 1})
+    assert out.read_text() == text and json.loads(text) == {"a": 1}
     with pytest.raises(FileExistsError, match="written once"):
         external.output_file("bench.json")
-    (world / "womdcut" / "b.py").write_text("y = 3\n")
+    with pytest.raises(FileExistsError):                                         # nor by a run that was started before it was there
+        external.write(out, {"a": 2})
+    assert json.loads(out.read_text()) == {"a": 1} and [p.name for p in out.parent.iterdir()] == ["bench.json", external.STARTS]
+    _change(world)
     monkeypatch.setenv("WOMD_ALLOW_DEVIATION", "X12")
     _clear()
     assert external.output_file("bench.json").name == "bench.X12.json"
     assert external.provenance()["deviation"] == "X12"
+
+
+def test_every_start_of_a_final_run_is_on_record(world, monkeypatch) -> None:
+    tagged = sample._git("rev-parse", "HEAD").stdout.strip()
+    external.output_file("x.json")
+    external.output_file("x.json")                                                # the first one ended without a result
+    starts = [json.loads(line) for line in (world / "results" / "external" / external.STARTS).read_text().splitlines()]
+    assert [(s["script"], s["result"], s["tag_commit"]) for s in starts] == [("a.py", "x.json", tagged)] * 2 and all(s["start"] and s["pid"] for s in starts)
+    monkeypatch.setenv("WOMD_EXTERNAL", "dev")
+    external.output_file("x.json")
+    assert not (world / "results" / "external" / "dev" / external.STARTS).exists()
+
+
+def test_a_development_result_may_be_replaced(world, monkeypatch) -> None:
+    monkeypatch.delenv("WOMD_EXTERNAL")
+    out = external.output_file("x.json")
+    external.write(out, {"a": 1})
+    external.write(out, {"a": 2})
+    assert json.loads(out.read_text()) == {"a": 2} and [p.name for p in out.parent.iterdir()] == ["x.json"]
 
 
 @pytest.mark.parametrize(("change", "match"), [
@@ -163,6 +193,8 @@ def test_a_final_result_is_written_once(world, monkeypatch) -> None:
     ("needless_deviation", "unset it"),
     ("deviation_of_womd", "not a deviation of the external"),
     ("undocumented_deviation", "no heading"),
+    ("deviation_not_committed", "commit the change of X12"),
+    ("entry_not_committed", "commit the change of X12"),
 ])
 def test_the_guard_refuses(world, monkeypatch, change, match) -> None:
     data = paths.DATA
@@ -204,8 +236,15 @@ def test_the_guard_refuses(world, monkeypatch, change, match) -> None:
         (data / "parts" / "p-1.parquet").unlink()
     elif change == "needless_deviation":
         monkeypatch.setenv("WOMD_ALLOW_DEVIATION", "X12")
-    else:
+    elif change == "deviation_not_committed":
         (world / "womdcut" / "b.py").write_text("y = 3\n")
+        monkeypatch.setenv("WOMD_ALLOW_DEVIATION", "X12")
+    elif change == "entry_not_committed":
+        _change(world)
+        (world / "prereg" / "DEVIATIONS.md").write_text("## X12\nAnother text.\n")
+        monkeypatch.setenv("WOMD_ALLOW_DEVIATION", "X12")
+    else:
+        _change(world)
         monkeypatch.setenv("WOMD_ALLOW_DEVIATION", {"deviation_of_womd": "D1", "undocumented_deviation": "X1"}[change])
     with pytest.raises(sample.NotFrozen, match=match):
         external.name()
@@ -214,7 +253,7 @@ def test_the_guard_refuses(world, monkeypatch, change, match) -> None:
 
 
 def test_a_deviation_excuses_neither_the_guard_nor_the_inputs(world, monkeypatch) -> None:
-    (world / "womdcut" / "b.py").write_text("y = 3\n")
+    _change(world)
     monkeypatch.setenv("WOMD_ALLOW_DEVIATION", "X12")
     external.check_frozen()                                                      # the documented code change alone passes
     for rel in external.GUARD:

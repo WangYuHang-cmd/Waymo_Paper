@@ -31,6 +31,7 @@ import json
 import os
 import re
 import sys
+import time
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -40,6 +41,7 @@ from womdcut.sample import NotFrozen
 TAG = "prereg-v1-external"
 MODES = ("dev", "final")
 MANIFEST_REL = "prereg/data_manifest_external.json"
+STARTS = "final_starts.jsonl"           # in results/external/: when a final run was started, and what it was to write
 GUARD = (MANIFEST_REL, "womdcut/external.py", "womdcut/sample.py", "womdcut/manifest.py")     # never excused by a deviation
 DEVIATION_ID = re.compile(r"X[1-9][0-9]*")
 
@@ -56,8 +58,10 @@ INPUTS: tuple[tuple[str, str], ...] = (
     *(("fast", f"external/nuplan_valtest/store/nuplan_seg/{t}/*.parquet") for t in ("tracks", "maps")),
     *(("fast", f"external/nuplan_valtest/derived/v1/{t}/nuplan_seg/*.parquet") for t in ("events", "opportunity", "attempts", "records")),
     ("repo", "prereg/nuplan_logs_in_mini.json"),
-    # the results on WOMD's confirmation part that both are set beside
+    ("repo", "prereg/nuplan_cars_that_met.json"),
+    # the results on WOMD's confirmation part that both are set beside, and the main comparison on its other sample
     *(("repo", f"results/confirm/{name}.json") for name in ("confirmatory", "cutin_checks.D4", "headway_recovery.D4")),
+    ("repo", "results/validation/cutin_checks.V2.json"),
 )
 
 
@@ -170,6 +174,8 @@ def check_frozen() -> None:
                         "prereg/DEVIATIONS.md and set WOMD_ALLOW_DEVIATION to its id (X...)")
     if dev_id is not None and not (changed or untracked):
         raise NotFrozen(f"WOMD_ALLOW_DEVIATION={dev_id!r} but the code equals {TAG}: unset it for the frozen run")
+    if dev_id is not None and (untracked or sample._git("diff", "--quiet", "HEAD", "--", *sample.CODE, "prereg/DEVIATIONS.md").returncode):
+        raise NotFrozen(f"commit the change of {dev_id} and its entry in prereg/DEVIATIONS.md before its run")
     found = problems()
     if found:
         raise NotFrozen(f"{len(found)} input problems against {MANIFEST_REL}: {found[:5]}")
@@ -205,6 +211,10 @@ def output_file(filename: str) -> Path:
         if out.exists():
             raise FileExistsError(f"{out} exists: a final result is written once")
     out.parent.mkdir(parents=True, exist_ok=True)
+    if mode == "final":
+        with open(folder / STARTS, "a") as fh:                        # every start that got past the guard, before anything is read
+            fh.write(json.dumps({"start": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "script": Path(sys.argv[0]).name, "result": out.name, "pid": os.getpid(),
+                                 "tag_commit": sample._git("rev-list", "-n", "1", TAG).stdout.strip()}) + "\n")
     return out
 
 
@@ -231,3 +241,21 @@ def provenance() -> dict:
 def stamp(result: dict, **more) -> dict:
     """A script's result with the provenance of its run and what the script adds to it."""
     return {**result, "provenance": {**provenance(), **more}}
+
+
+def write(out_file: Path, result: dict) -> str:
+    """Writes a result as JSON in one piece and returns the text: to a temporary file beside it, which then gets the name. A final result never
+    replaces another one (FileExistsError), not even that of a run that was started at the same time."""
+    text, tmp = json.dumps(result, indent=1) + "\n", out_file.with_name(f"{out_file.name}.{os.getpid()}.tmp")
+    try:
+        with open(tmp, "w") as fh:
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        if name() == "final":
+            os.link(tmp, out_file)
+        else:
+            os.replace(tmp, out_file)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return text
