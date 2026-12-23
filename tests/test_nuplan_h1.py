@@ -96,13 +96,13 @@ def test_second_question():
     assert [(v["decision"], v["row"]) for v in r.values()] == [("inconclusive", "undecided"), ("inconclusive", "undecided"), ("difference", "other_sign")]
 
 
-def test_noise_on_the_egos_track_is_told_only_if_it_changes_the_decision():
+def test_h3_is_decided_with_the_ego_detected_like_the_others():
     r = resp(H2=(-0.12, 0.03), H3=(0.09, 0.03), H4=(0.01, 0.03))
-    alike = nh.second_question(r, {"a": {"estimate": 0.08, "se": 0.03}})["H3"]
-    assert "adds" not in alike and alike["with_noise"]["a"]["decision"] == "difference"
-    other = nh.second_question(r, {"a": {"estimate": 0.08, "se": 0.03}, "b": {"estimate": 0.02, "se": 0.03}})["H3"]
-    assert other["adds"] == nh.NOISE and other["row"] == "other_sign" and other["with_noise"]["b"]["row"] == "none_of_relevant_size"
-    assert nh.second_question(r)["H3"] == {k: v for k, v in alike.items() if k != "with_noise"}
+    same = nh.second_question(r, {"estimate": 0.08, "se": 0.03})["H3"]
+    assert same["estimate"] == 0.08 and same["decision"] == "difference" and "adds" not in same and same["by_its_own_track"]["estimate"] == 0.09
+    other = nh.second_question(r, {"estimate": 0.02, "se": 0.03})["H3"]
+    assert other["row"] == "none_of_relevant_size" and other["by_its_own_track"]["row"] == "other_sign" and other["adds"] == nh.OWN_TRACK
+    assert "by_its_own_track" not in nh.second_question(r)["H3"] and nh.second_question(r)["H3"]["estimate"] == 0.09
 
 
 def scenario(xyz: np.ndarray, valid: np.ndarray | None = None, vehicle: np.ndarray | None = None) -> ScenarioArrays:
@@ -115,27 +115,6 @@ def scenario(xyz: np.ndarray, valid: np.ndarray | None = None, vehicle: np.ndarr
     for name, value in {"xyz": xyz.astype(np.float32), "valid": np.ones((n, t), bool) if valid is None else valid, "sdc_track_index": 0, "object_type": kind}.items():
         object.__setattr__(s, name, value)
     return s
-
-
-def test_the_noise_is_that_of_the_nearest_standing_vehicle():
-    t, rng = np.arange(50) / 10, np.random.default_rng(3)
-    wander = {k: rng.normal(0, 0.03, (50, 2)) for k in ("near", "far", "gone")}
-    ego = np.column_stack([10 * t, 0 * t, 0 * t])
-    at = lambda x, y, w: np.column_stack([x + w[:, 0], y + w[:, 1], 0 * t])          # noqa: E731
-    xyz = np.stack([ego, at(20, 8, wander["near"]), at(20, 25, wander["far"]), at(20, 4, wander["gone"]), ego + [5, 3, 0]])
-    valid = np.ones((5, 50), bool)
-    valid[3, :10] = False                                                              # not on record all the time
-    s = scenario(xyz, valid)
-    noise = nh.standing_noise(s)
-    assert np.allclose(noise, wander["near"] - np.median(wander["near"], axis=0), atol=1e-5)
-    got = nh.noisy_ego(lambda: s, 2.0)()
-    assert np.allclose(got.xyz[0, :, :2] - xyz[0, :, :2], 2 * noise, atol=1e-4) and (got.xyz[1:] == s.xyz[1:]).all() and np.allclose(s.xyz[0], xyz[0])
-    # nobody stands here: the noise of the scenario before, and none before the first
-    alone, two = scenario(xyz[[0, 4]]), iter([scenario(xyz[[0, 4]]), s, scenario(xyz[[0, 4]])])
-    load = nh.noisy_ego(lambda: next(two), 1.0)
-    first, second, third = load(), load(), load()
-    assert nh.standing_noise(alone) is None and (first.xyz == alone.xyz).all() and (third.xyz[0] == second.xyz[0]).all()
-    assert nh.standing_noise(scenario(xyz[[0, 2]])) is not None and nh.standing_noise(scenario(xyz[[0, 1]], vehicle=np.array([True, False]))) is None
 
 
 def test_the_stretch_of_road_is_where_the_ego_is_in_the_middle(monkeypatch):
@@ -177,7 +156,7 @@ def test_two_ways_is_that_of_statsmodels():
 def test_the_texts_are_those_of_the_plan():
     """Every reading is a cell of the plan's tables, word for word."""
     plan = " ".join((Path(__file__).resolve().parents[1] / "prereg" / "EXTERNAL_PLAN.md").read_text().split())
-    for text in (*nh.READINGS.values(), *nh.RESPONSE_READINGS.values(), nh.SMALL, nh.NOISE):
+    for text in (*nh.READINGS.values(), *nh.RESPONSE_READINGS.values(), nh.SMALL, nh.OWN_TRACK):
         assert text in plan, text
 
 

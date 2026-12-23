@@ -150,7 +150,7 @@ def test_the_results_on_nuplan_are_read_once_they_exist(numbers: pn.Numbers, tmp
     main = raw["first_question"]["N1"]
     assert e["nu.N1.or"] == pytest.approx(math.exp(main["log_odds_ratio"])) and e["nu.N1.decision"] in ("difference", "equivalent", "inconclusive")
     assert e["nu.reading"] == raw["first_question"]["reading"]["row"] and e["nu.N1.nsdc"] == main["events_in_those_strata"]["sdc"]
-    assert {f"nu.{h}.{k}" for h in ("H2", "H3", "H4") for k in ("b", "ci", "pholm", "decision", "reading", "minus.ci")} <= set(e) and "nu.H3.roughnoise.reading" in e
+    assert {f"nu.{h}.{k}" for h in ("H2", "H3", "H4") for k in ("b", "ci", "pholm", "decision", "reading", "minus.ci")} <= set(e) and ("nu.H3.own.reading" in e) == (dry_run == "nuplan_h1_blind.json")
     few = {k[:-len(".nsdc")] for k in e if re.match(r"(nu|kerb\.nu|like\.nu|step\.nu)\..*\.nsdc$", k) and e[k] < 15 and "nu.N1" not in k and not re.match(r"nu\.H[2-5]$", k[:-len(".nsdc")])}
     assert not any(f"{k}.or" in e or f"{k}.over.or" in e for k in few)                 # the plan: fewer than 15 cut-ins of a kind, their numbers only
     if dry_run == "nuplan_h1_womd_dev.json":                                       # the script run on the development subset: its estimates again

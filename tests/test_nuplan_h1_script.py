@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from womdcut import beside, paths, sample, store
+from womdcut import beside, paths, sample
 from womdcut.scenario import make_uid
 
 REPO = Path(__file__).resolve().parents[1]
@@ -85,10 +85,10 @@ def analysed(lost: bool) -> dict:
     uid = pd.Index(range(2400))
     resp = {h: {"estimate": 0.3, "se": 0.12, "n_sdc": 5, "n_hdv": 9} for h in ("H2", "H3", "H4", "H5")}
     near = {limit: {h: {"n_sdc": 1, "n_hdv": 9} if h == "H4" else dict(r) for h, r in resp.items()} for limit in REFERENCE["near"]}
-    noisy = {name: {"estimate": 0.3 - v, "se": 0.12} for name, v in (("a little", 0.0), ("more", 0.2))}
+    alike = {"estimate": 0.1, "se": 0.12, "detection": {"ego": 5}}
     reference = {**REFERENCE, "H": {h: {"estimate": 0.5 if h == "H1" else 0.1, "se": 0.05} for h in ("H1", "H2", "H3", "H4", "H5")}}
     met = s62.Met(pd.Series(uid // 16, index=uid), set(range(0, 2400, 7)))
-    return s62.analyse((part(d[(d["uid"] >= a) & (d["uid"] < a + 600)], lost) for a in range(0, 2400, 600)), (resp, near, noisy),
+    return s62.analyse((part(d[(d["uid"] >= a) & (d["uid"] < a + 600)], lost) for a in range(0, 2400, 600)), (resp, near, alike),
                        pd.Series(uid // 8, index=uid), pd.Series(np.where(uid % 3 == 0, "boston", "las_vegas"), index=uid), reference, s62.Sums(lanes, kerb_lanes), met, ROAD)
 
 
@@ -182,11 +182,19 @@ def test_segments_of_the_logs_of_mini_are_told_apart(tmp_path):
     assert use["uid"].tolist() == [0, 3] and left_out["uid"].tolist() == [1, 2]
 
 
-def test_noise_is_added_only_inside_the_block():
-    load, seen = store.load_scenario, []
-    with s62.recorded_with_noise(3.0):
-        seen.append(store.load_scenario)
-    assert seen[0] is not load and store.load_scenario is load
+def test_only_the_egos_values_after_human_cut_ins_change_as_if_detected(monkeypatch):
+    rng = np.random.default_rng(4)
+    table = pd.DataFrame([(d, w, v, o, o - 0.1 * (1 + (d > 30)) - 0.05 * (not w) + 0.01 * v) for d in (10, 20, 40, 50, 70) for w in (True, False) for v in (0.0, 3.0, 9.0)
+                          for o in rng.normal(-0.5, 0.3, 60)], columns=["distance", "same_way", "speed", "own", "seen"])
+    ev = pd.DataFrame({"uid": 5, "lag_track": [0, 0, 1, 2, 3, 4], "t_x": 5.0, "is_sdc": [False, False, False, False, False, True], "lag_is_sdc": [True, True, False, False, False, False],
+                       "f_min_after": [-0.5, np.nan, -0.6, -0.7, np.nan, -0.8], "sdc_dist_lag_x": [0.0, 0.0, 10.0, 40.0, 40.0, 40.0], "lag_v_rear_x": [9.0, 9.0, 3.0, 3.0, 3.0, 3.0]})
+    asked = []
+    monkeypatch.setattr(s62.store, "read_index", lambda split: split)
+    monkeypatch.setattr(s62.seen_twice, "drives_same_way", lambda x, load: asked.append(x["lag_track"].tolist()) or np.array([True, False]))
+    out, counts = s62.detected_like_the_others(ev, s62.seen_twice.Detection(table))
+    assert asked == [[1, 2]] and counts == {"ego": 1, "others": 2, "mean_change": pytest.approx(-0.085, abs=1e-6), "others_drive_the_same_way": 0.5}
+    assert out[0] == pytest.approx(-0.5 + np.mean([-0.1, -0.25]) + 0.09) and np.isnan(out[1]) and out[2:].equals(ev["f_min_after"][2:])
+    assert s62.detected_like_the_others(ev[ev["lag_is_sdc"]], s62.seen_twice.Detection(table))[1] == {"ego": 1, "others": 0}
 
 
 def test_estimates_from_few_cut_ins_are_marked():
@@ -220,8 +228,10 @@ def test_the_registered_estimate_is_set_beside_womds(result):
 
 def test_the_second_question_reads_the_responses(result):
     q = result["second_question"]
-    assert {h: r["estimate"] for h, r in q.items()} == {h: result["responses"][h]["estimate"] for h in ("H2", "H3", "H4")}
-    assert q["H3"]["with_noise"]["more"]["estimate"] == pytest.approx(0.1) and q["H3"]["row"] == "other_sign" and q["H3"]["adds"] == s62.nh.NOISE and "with_noise" not in q["H2"]
+    assert {h: q[h]["estimate"] for h in ("H2", "H4")} == {h: result["responses"][h]["estimate"] for h in ("H2", "H4")} and q["H3"]["estimate"] == 0.1
+    assert q["H3"]["by_its_own_track"]["estimate"] == result["responses"]["H3"]["estimate"] and q["H3"]["by_its_own_track"]["row"] == "other_sign"
+    assert q["H3"]["row"] == "undecided" and q["H3"]["adds"] == s62.nh.OWN_TRACK and q["H3"]["detection"] == {"ego": 5} and "by_its_own_track" not in q["H2"]
+    assert q["H3"]["minus_womd"]["estimate"] == pytest.approx(0.0) and q["H2"]["minus_womd"]["estimate"] == pytest.approx(0.2)
 
 
 def test_every_odds_ratio_is_set_beside_womds(result):

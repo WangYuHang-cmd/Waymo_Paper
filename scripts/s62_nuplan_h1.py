@@ -13,7 +13,8 @@ the first question in all its versions and for H2 to H5; over drives for `lane`,
   first_question   the ego against the human followers beside it, at the same instant and outside junctions, with the lane of each held constant
                  (womdcut.beside, the estimator womdcut.nuplan_h1.PRIMARY): N1, the odds ratio is 1, by the rule of deviation D4; its ratio to WOMD's
                  as an estimate; the reading that the plan attaches to it
-  second_question  H2 to H4, Holm over the three, each with its reading; H3 also with noise added to the ego's track (NOISE)
+  second_question  H2 to H4, Holm over the three, each with its reading and its difference from WOMD's; H3 with the ego's values as they would have come
+                 out, had it been detected where the human followers are (womdcut.seen_twice), and beside it by the ego's own track
 Secondary, without a correction for multiple tests:
   attempts_by_the_same_rule   attempts in place of completed cut-ins in the first question
   estimators     the first question by every estimator of womdcut.beside, among them D4's main comparison, which does not hold the lane constant
@@ -30,7 +31,7 @@ Secondary, without a correction for multiple tests:
   responses      H2-H5 with the models of s50, their difference from WOMD's, and the same against the pairs of human-driven
                  vehicles near the ego (s48.near_sdc)
 An odds ratio from fewer than LEAST cut-ins ahead of either kind of follower is marked `few`; the paper gives its numbers of cut-ins only.
-Reads the tables of s20, s22 and s25. Writes results/external/nuplan_h1.json once (dry runs: results/external/dev/), aggregates only.
+Reads the tables of s20, s22, s25 and s58. Writes results/external/nuplan_h1.json once (dry runs: results/external/dev/), aggregates only.
 """
 from __future__ import annotations
 
@@ -39,7 +40,7 @@ import contextlib
 import importlib.util
 import json
 import math
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import NamedTuple
 
@@ -47,7 +48,7 @@ import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
 
-from womdcut import beside, drives, external, kerb, lane_match, paths, store
+from womdcut import beside, drives, external, kerb, lane_match, paths, seen_twice, store
 from womdcut import like_for_like as lfl
 from womdcut import nuplan_h1 as nh
 from womdcut.beside import ESTIMATORS
@@ -60,12 +61,11 @@ s43, s44, s46, s48 = s50.s43, s50.s44, s50.s46, s50.s48
 ROOT = paths.FAST / "external" / "nuplan_valtest"         # store/, links/ (s60 --root) and derived/ (s20, s22 with WOMD_FAST_ROOT)
 IN_MINI = paths.CODE / "prereg" / "nuplan_logs_in_mini.json"
 MET = paths.CODE / "prereg" / "nuplan_cars_that_met.json"               # qc/nuplan_cars_that_met.py
+SEEN_TWICE = ROOT / "derived" / "v1" / "cars_seen_twice.parquet"        # s58
 WOMD, WOMD_DEV = paths.RESULTS / "confirm", paths.RESULTS / "dev"       # results the final run and the dry runs are set beside
 WOMD_ALSO = paths.RESULTS / "validation" / "cutin_checks.V2.json"       # WOMD's other sample (deviation V2), for the mean of both
 LEAST = 15                                                             # cut-ins ahead of either kind of follower for an estimate that is shown
 LATE_S = 0.045                                                         # s, how late nuPlan's boxes are (review of the conversion, mini)
-NOISE = {"of_a_standing_vehicle": 1.0, "as_rough_as_moving_ones": 3.5}  # added to the ego's track for H3, times that of a standing vehicle: with the last its
-#                                                                        acceleration changes over 0.5 s as much as that of moving tracked vehicles (mini)
 WOMD_FILES = {"hypotheses": ("confirmatory.json",), "checks": ("cutin_checks.D4.json", "cutin_checks.json"),
               "headway": ("headway_recovery.D4.json", "headway_recovery.json"),
               "lane": ("lane_match.D5.json", "lane_match.json")}     # the first that exists is read; `lane` only if there is one
@@ -92,34 +92,36 @@ class Sums:
         s46.attempt_sums(self.tries, d, p.raw, p.attempts)
 
 
-@contextlib.contextmanager
-def recorded_with_noise(times: float) -> Iterator[None]:
-    """Inside the block the ego of every scenario that is loaded is recorded with womdcut.nuplan_h1.noisy_ego."""
-    load = store.load_scenario
-    store.load_scenario = nh.noisy_ego(load, times)
-    try:
-        yield
-    finally:
-        store.load_scenario = load
+def detected_like_the_others(ev: pd.DataFrame, detection: seen_twice.Detection) -> tuple[pd.Series, dict]:
+    """f_min_after of the events, with the ego's values as they would have come out, had it been detected at the distances and in the directions in which the
+    human followers of human cutters are; and how many events of each kind that rests on."""
+    value, human = ev["f_min_after"].astype(float), ~ev["is_sdc"] & ev["f_min_after"].notna()
+    ego, others = (human & ev["lag_is_sdc"]).to_numpy(), (human & ~ev["lag_is_sdc"]).to_numpy()
+    if not ego.any() or not others.any():
+        return value, {"ego": int(ego.sum()), "others": int(others.sum())}
+    index = store.read_index("nuplan_seg")
+    where = seen_twice.places(ev.loc[others, "sdc_dist_lag_x"], seen_twice.drives_same_way(ev[others], lambda uid: store.load_scenario(uid, index=index, with_map=False)))
+    share = np.bincount(where, minlength=seen_twice.PLACES) / others.sum()
+    change = detection.change(value[ego], ev.loc[ego, "lag_v_rear_x"], share)
+    out = value.copy()
+    out[ego] += change
+    return out, {"ego": int(ego.sum()), "others": int(others.sum()), "mean_change": round(float(change.mean()), 4), "others_drive_the_same_way": round(float(share[1::2].sum()), 3)}
 
 
-def responses(cluster: pd.Series, drop: set[int], scramble: np.random.Generator | None = None, road: pd.Series | None = None) -> tuple[dict, dict, dict]:
-    """The estimates of H2-H5 with the models of s50, s48.near_sdc, and H3 with each NOISE; standard errors clustered by `cluster` (uid -> drive), but for
-    near_sdc also by `road` (uid -> stretch) where that is given. `scramble`: a dry run without the reference vehicle's events; one event in ten gets
-    its label at random."""
+def responses(cluster: pd.Series, drop: set[int], scramble: np.random.Generator | None = None, road: pd.Series | None = None,
+              detection: seen_twice.Detection | None = None) -> tuple[dict, dict, dict | None]:
+    """The estimates of H2-H5 with the models of s50, s48.near_sdc, and H3 with the ego detected_like_the_others (None without `detection`); standard errors
+    clustered by `cluster` (uid -> drive), but for near_sdc also by `road` (uid -> stretch) where that is given. `scramble`: a dry run without the
+    reference vehicle's events; one event in ten gets its label at random."""
     ev = s43.load()
     ev = ev[~ev["uid"].isin(drop)]
     if scramble is not None:
         ev = ev[~ev["is_sdc"] & ~ev["lag_is_sdc"]]
-    bare = ev.reset_index(drop=True)
-    ev = s44.measure(bare)
+    ev = s44.measure(ev.reset_index(drop=True))
     if scramble is not None:
         label = scramble.choice(3, len(ev), p=[0.8, 0.1, 0.1])
         ev = ev.assign(is_sdc=label == 1, lag_is_sdc=label == 2)
-    by_ego, rough = (ev["lag_is_sdc"] & ~ev["is_sdc"]).to_numpy(), {}
-    for name, times in NOISE.items():
-        with recorded_with_noise(times):
-            rough[name] = ev["f_min_after"].where(~by_ego, s44.measure(bare[by_ego])["f_min_after"].reindex(ev.index) if by_ego.any() else np.nan)
+    alike, counts = detected_like_the_others(ev, detection) if detection else (None, None)
     hc, hf = ev[~ev["is_sdc"]], ev[~ev["lag_is_sdc"]]
     hw = s48.measure(hc[[c for c in hc.columns if c not in ("a_before", "a_during", "response")]])
 
@@ -128,13 +130,13 @@ def responses(cluster: pd.Series, drop: set[int], scramble: np.random.Generator 
 
     def fits(unit: pd.Series) -> dict:
         own = {h: s50.ols(on(d, unit), *RESPONSES[h], thw0="thw_0" if h == "H4" else None) for h, d in {"H2": hc, "H3": hc, "H4": hw, "H5": hf}.items()}
-        return own | {name: s50.ols(on(hc.assign(f_min_after=v.reindex(hc.index)), unit), *RESPONSES["H3"]) for name, v in rough.items()}
+        return own if alike is None else own | {"H3 alike": s50.ols(on(hc.assign(f_min_after=alike), unit), *RESPONSES["H3"])}
 
     r = fits(cluster) if road is None else nh.two_ways(fits, cluster, road)
     out = {h: {"what": s50.SPEC[h][0], **r[h], "ci95": [round(r[h]["estimate"] + z * r[h]["se"], 4) for z in (-1.96, 1.96)],
                "p_uncorrected": nh.two_sided(r[h]["estimate"] / r[h]["se"])} for h in RESPONSES}
     near = s48.near_sdc(on(ev[ev["mining"] == "neither"], cluster), on(hw, cluster))
-    return out, near, {name: {k: r[name][k] for k in ("estimate", "se")} for name in rough}
+    return out, near, None if alike is None else {**{k: r["H3 alike"][k] for k in ("estimate", "se")}, "detection": counts}
 
 
 def womd_files(folder: Path) -> dict[str, Path]:
@@ -252,7 +254,7 @@ def difference(r: dict, womd: dict) -> dict:
     return {"estimate": d, "se": se, "ci95": [round(d - 1.96 * se, 4), round(d + 1.96 * se, 4)], "p_uncorrected": nh.two_sided(d / se)}
 
 
-def analyse(parts: Iterable[nh.Part], resp: tuple[dict, dict, dict], cluster: pd.Series, city: pd.Series | None, womd: dict, sums: Sums, met: Met | None = None,
+def analyse(parts: Iterable[nh.Part], resp: tuple[dict, dict, dict | None], cluster: pd.Series, city: pd.Series | None, womd: dict, sums: Sums, met: Met | None = None,
             road: pd.Series | None = None) -> dict:
     """The planned output from the parts of the tables and responses(). cluster: uid -> drive of every segment; sums: an empty one; road: uid -> stretch of
     road (None: standard errors over drives alone)."""
@@ -266,10 +268,13 @@ def analyse(parts: Iterable[nh.Part], resp: tuple[dict, dict, dict], cluster: pd
     lane, theirs = lane_match.estimates(sums.lane, cluster), lane_ratios(womd["lane"]) if womd["lane"] else {}
     for path, r in lane_ratios(lane).items():
         r["over_womd"] = beside_womd(r, theirs.get(path, {}))["over_womd"]
-    hyp, near, noisy = resp
+    hyp, near, alike = resp
+    second = {h: {**r, "minus_womd": difference(r, womd["H"][h])} for h, r in nh.second_question(hyp, alike).items()}
+    if alike:
+        second["H3"]["detection"] = alike["detection"]
     registered = same["steps"]["registered"]["all_rows"]["all_followers"]
     ends = s46.attempts_from(sums.tries)
-    res = {"first_question": {"estimate": nh.PRIMARY, **first}, "second_question": nh.second_question(hyp, noisy), "attempts_by_the_same_rule": tries,
+    res = {"first_question": {"estimate": nh.PRIMARY, **first}, "second_question": second, "attempts_by_the_same_rule": tries,
            "estimators": estimators(c, womd), "taken_apart": taken_apart(c, sums.near, met, road), "by_city": None if city is None else by_city(c, city), "lane": lane,
            "registered": beside_womd(registered, {"log_odds_ratio": womd["H"]["H1"]["estimate"], "se": womd["H"]["H1"]["se"]}), "like_for_like": same,
            "attempts": {k: ends[k] for k in ("rows", "outcomes", "share_completed_of_resolved")}, "rows": s46.balance_from(sums.balance),
@@ -334,7 +339,8 @@ def nuplan(root: Path, blind: bool) -> dict:
     met = None if blind else Met(joined(cluster, known["pairs_of_drives"]), set(known["uids"]))
     rng, road = np.random.default_rng(20261222), nh.stretches("nuplan_seg", root / "store")
     with in_place_of_womd(root):
-        resp, index = responses(cluster, drop, rng if blind else None, road), store.read_index("nuplan_seg")
+        detection, index = seen_twice.Detection(pq.read_table(SEEN_TWICE).to_pandas()), store.read_index("nuplan_seg")
+        resp = responses(cluster, drop, rng if blind else None, road, detection)
         res = analyse(nh.read_parts(s46, drop, rng if blind else None), resp, cluster, city, womd_reference(WOMD_DEV) if blind else womd_reference(WOMD, WOMD_ALSO),
                       Sums(lane_match.from_store(index), kerb.from_store(index, keeps_left(city))), met, road)
     data = {"segments": len(use), "logs": int(use["log"].nunique()), "drives": int(use["drive"].nunique()), "stretches_of_road": int(road.reindex(use["uid"]).nunique()),
@@ -378,7 +384,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     name = "nuplan_h1.json" if final else ("nuplan_h1_blind.json" if a.blind else "nuplan_h1_womd_dev.json")
     out_file = external.output_file(name)                    # refuses before any work if the result exists
-    external.require([*inputs(ROOT), IN_MINI, MET, *womd_files(WOMD).values(), WOMD_ALSO])      # in dry runs too: what the final run will read is pinned
+    external.require([*inputs(ROOT), IN_MINI, MET, SEEN_TWICE, *womd_files(WOMD).values(), WOMD_ALSO])      # in dry runs too: what the final run will read is pinned
     res = nuplan(ROOT, blind=False) if final else (nuplan(a.blind, blind=True) if a.blind else womd_dev())
     note = {True: "nuPlan val + test, frozen external plan", False: "dry run: " + ("nuPlan with scrambled labels" if a.blind else
                                                                                    "WOMD development subset")}[final]

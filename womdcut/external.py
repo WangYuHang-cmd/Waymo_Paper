@@ -52,11 +52,12 @@ INPUTS: tuple[tuple[str, str], ...] = (
     ("repo", "results/external/womd_repeatability.json"),
     ("repo", "results/external/dev/vantage_calibration.json"),
     ("repo", "results/dev/cutin_checks.json"),
-    # nuPlan val and test: store and links (scripts/s60_nuplan_ingest.py), tables (s20, s22, s25), the logs that mini holds too
+    # nuPlan val and test: store and links (scripts/s60_nuplan_ingest.py), tables (s20, s22, s25, s58), the logs that mini holds too
     ("fast", "external/nuplan_valtest/store/index/nuplan_seg.parquet"),
     ("fast", "external/nuplan_valtest/links/nuplan_seg.parquet"),
     *(("fast", f"external/nuplan_valtest/store/nuplan_seg/{t}/*.parquet") for t in ("tracks", "maps")),
     *(("fast", f"external/nuplan_valtest/derived/v1/{t}/nuplan_seg/*.parquet") for t in ("events", "opportunity", "attempts", "records")),
+    ("fast", "external/nuplan_valtest/derived/v1/cars_seen_twice.parquet"),
     ("repo", "prereg/nuplan_logs_in_mini.json"),
     ("repo", "prereg/nuplan_cars_that_met.json"),
     # the results on WOMD's confirmation part that both are set beside, and the main comparison on its other sample

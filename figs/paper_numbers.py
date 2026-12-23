@@ -79,7 +79,8 @@ Keys are dotted, <subject>.<sample>.<detail>, sample = conf (confirmation part),
                                counterpart (.womd), .both to the mean of WOMD's two samples; nu.reading the row of the plan's table;
                                nu.N1.try, nu.reading.try the same for attempts
   nu.H1 ... nu.H5              H1 to H5 as registered for WOMD, on nuPlan: or | b, ci, nsdc, nhdv; .over or .minus: beside WOMD's; H2 to H4, the
-                               second question: also ci90, pholm, decision, reading; nu.H3.noise, .roughnoise with noise on the ego's track
+                               second question: also ci90, pholm, decision, reading; H3 with the ego detected like the others, nu.H3.own by its own
+                               track; twice.<distance or direction>.b what detection does to H3's measure (s58)
   nu.apart.<part>              the first question with followers of a car's length (carsize), the boxes put right in time (late), without the
                                segments where recording cars met (nevermet), their drives as one (metasone), without one drive
                                (onedrive.smallest, .largest); nu.speed.<band>, nu.gap.<band>, nu.city.<city>: or, ci, nsdc, nbeside, nelse
@@ -175,7 +176,8 @@ LANE_WAYS = {"map": "", "place": ".place"}
 LANE_RATIOS = {"lane": "own", "beyond_the_lane": "beyond", "sdc_vs_beside": "total"}
 LANE_VARIANTS = {"covariates": "adj", "own_lane_within_15_m": "own15", "lane_by_distance": "bydist", "never_behind_the_sdc": "fresh",
                  "neighbours_without_possible_cutters": "calm"}
-NOISE_ADDED = {"of_a_standing_vehicle": "noise", "as_rough_as_moving_ones": "roughnoise"}                  # scripts/s62_nuplan_h1.py, NOISE
+SEEN_TWICE = "external/nuplan_cars_seen_twice.json"                                                         # s58
+FAR = {"all": "all", "0_15_m": "near", "15_30_m": "m15", "30_45_m": "m30", "45_60_m": "m45", "beyond_60_m": "m60", "same_way": "same", "other_way": "other"}
 APART = {"followers_of_a_cars_length": "carsize", "boxes_late": "late", "drives_that_met_as_one": "metasone", "without_segments_where_cars_met": "nevermet"}
 LANE_CHECKS = {"by_drive": "drive", "independent_segments": "apart", "jackknife": "jack", "one_by_one": "one"}
 KERB = {"beside": "beside", "beside, lanes": "beside.lanes", "along_the_road": "along", "along_the_road, lanes": "along.lanes",
@@ -1021,6 +1023,15 @@ def both_samples(n: Numbers) -> None:
     n.derive("like.both.out.beside.ci", [math.exp(mean - Z95 * sd), math.exp(mean + Z95 * sd)], interval(2), f"95% interval of the {how}")
 
 
+def seen_twice(n: Numbers) -> None:
+    """What detection does to H3's measure on nuPlan (scripts/s58_nuplan_errors.py)."""
+    x = n.file(SEEN_TWICE)
+    for name, k in FAR.items():
+        n.put(f"twice.{k}.b", x["seen_minus_own_of_moving_cars"][name]["mean"], fix(2))
+    n.put("twice.vehicles", x["vehicles"], count)
+    n.put("twice.pairs", x["pairs_of_segments"], count)
+
+
 def nuplan(n: Numbers) -> None:
     """The nuPlan part of the external plan (scripts/s62_nuplan_h1.py): the ego, driven by hand, in the place of the SDC."""
     if not (n.results / NUPLAN).exists():
@@ -1035,19 +1046,19 @@ def nuplan(n: Numbers) -> None:
         q = x["second_question"][h]
         for k, name, fmt in (("ci90", "ci90", interval(3)), ("pholm", "p_holm", pval), ("decision", "decision", str), ("reading", "row", str)):
             n.put(f"nu.{h}.{k}", q[name], fmt)
-        for name, k in NOISE_ADDED.items() if "with_noise" in q else ():
-            r = q["with_noise"][name]
-            n.put(f"nu.{h}.{k}.b", r["estimate"], fix(3))
-            n.derive(f"nu.{h}.{k}.ci", [r["estimate"].value - Z95 * r["se"].value, r["estimate"].value + Z95 * r["se"].value], interval(3), f"95% interval of {r.source}")
-            n.put(f"nu.{h}.{k}.reading", r["row"], str)
+        plain_interval(n, f"nu.{h}", q)
+        for g in GROUPS:
+            n.put(f"nu.{h}.n{g}", x["responses"][h][f"n_{g}"], count)
+        if "by_its_own_track" in q:
+            plain_interval(n, f"nu.{h}.own", q["by_its_own_track"])
+            n.put(f"nu.{h}.own.reading", q["by_its_own_track"]["row"], str)
+    difference(n, "nu.H5", x["responses"]["H5"])
     for h in HYPOTHESES[1:]:
-        difference(n, f"nu.{h}", x["responses"][h])
         for limit, k in LIMITS.items():
             difference(n, f"near.nu.{k}.{h}", x["responses_near_the_ego"][limit][h])
-        if "minus_womd" in x["responses"][h]:
-            q = x["responses"][h]["minus_womd"]
-            n.put(f"nu.{h}.minus.b", q["estimate"], fix(3))
-            n.put(f"nu.{h}.minus.ci", q["ci95"], interval(3))
+        q = x["responses" if h == "H5" else "second_question"][h]["minus_womd"]
+        n.put(f"nu.{h}.minus.b", q["estimate"], fix(3))
+        n.put(f"nu.{h}.minus.ci", q["ci95"], interval(3))
     events_or_none(n, "nu.H1", x["registered"])
     beside_womd(n, "nu.H1.over", x["registered"])
     for outcome in ("completed", "attempts"):
@@ -1191,6 +1202,13 @@ def near_sdc(n: Numbers, s: str) -> None:
             difference(n, f"near.{s}.{k}.{h}", x[limit][h])
 
 
+def plain_interval(n: Numbers, key: str, r: Node) -> None:
+    """A difference from its estimate and standard error."""
+    b, se = r["estimate"], r["se"].value
+    n.put(f"{key}.b", b, fix(3))
+    n.derive(f"{key}.ci", [b.value - Z95 * se, b.value + Z95 * se], interval(3), f"95% interval of {b.source}")
+
+
 def difference(n: Numbers, key: str, r: Node) -> None:
     """An adjusted difference with its interval and the events of both groups; in words where a group has too few for a fit."""
     for g in GROUPS:
@@ -1275,6 +1293,7 @@ def build(results: Path = RESULTS) -> Numbers:
                     n.pending.append(str(e))
     both_samples(n)
     nuplan(n)
+    seen_twice(n)
     tgsim(n)
     excess(n)
     criterion(n)

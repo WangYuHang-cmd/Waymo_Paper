@@ -7,8 +7,8 @@ womdcut.like_for_like, called here unchanged; the ego takes the place of the SDC
                   of another dataset while a `with` block runs;
   - first_question()    the planned test N1 of the odds ratio PRIMARY (womdcut.beside) against 1, by the rule of deviation D4, its ratio to
                   WOMD's as an estimate, and the row of the plan's table of readings (READINGS) that belongs to it;
-  - second_question()   H2 to H4, Holm over the three, each with its reading (RESPONSE_READINGS);
-  - noisy_ego()   a scenario whose ego is recorded as roughly as the vehicles around it, for H3;
+  - second_question()   H2 to H4, Holm over the three, each with its reading (RESPONSE_READINGS); H3 with the ego recorded like the others
+                  (womdcut.seen_twice);
   - scramble()    the labels of a dry run that shows nothing about the ego.
 A nuPlan drive holds many consecutive 20 s segments, and drives of different days pass the same streets: the standard errors of both questions allow
 for events that go together within a drive and at one stretch of road (stretches(), two_ways()), those of the other results over drives alone.
@@ -17,7 +17,6 @@ Run by scripts/s62_nuplan_h1.py.
 from __future__ import annotations
 
 import contextlib
-import dataclasses
 import math
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -40,7 +39,6 @@ WOMD_SIGN = {"H2": -1, "H3": -1, "H4": 1}
 NEAR = 60.0                    # m, the cutter's distance from the reference vehicle, as H1
 PRIMARY = "along_the_road, lanes by place"                                           # of womdcut.beside.ESTIMATORS; WOMD's counterpart is like_for_like.by_place
 CELL_M = 250.0                 # m, the side of a cell of stretch()
-STILL, CLOSE = 0.5, 30.0       # m: a standing vehicle moves less than this in a segment; the noise is that of one this close to the ego
 Z95, Z90 = 1.96, 1.645
 
 # The texts are those of the tables in prereg/EXTERNAL_PLAN.md, section 3 (tests/test_nuplan_h1.py compares them).
@@ -68,7 +66,7 @@ RESPONSE_READINGS = {
     "none_of_relevant_size": "no difference of a relevant size. Measuring one's own motion and professional driving do not produce the difference found on "
                              "WOMD here",
     "undecided": "undecided; no statement"}
-NOISE = "With the ego recorded as roughly as the vehicles around it the decision is another one, so the noise of tracked vehicles can produce this result"
+OWN_TRACK = "By the ego's own exact track the outcome is another one, so here the noise of detected tracks is as large as the effect in question"
 
 
 @contextlib.contextmanager
@@ -147,16 +145,17 @@ def reading(n1: dict, womd: dict) -> dict:
     return {"row": key, "text": READINGS[key], **({"adds": SMALL} if n1["decision"] == "difference" and n1["inside"] else {})}
 
 
-def second_question(r: dict[str, dict], noisy: dict[str, dict] | None = None) -> dict:
+def second_question(r: dict[str, dict], alike: dict | None = None) -> dict:
     """H2 to H4 (estimate, se): two-sided, Holm over the three at ALPHA; "equivalent" if not different and the 90% interval lies strictly
-    inside -RESPONSE_BOUND to RESPONSE_BOUND; with the row of the plan's second table for each. noisy: H3 with noise added to the ego's track
-    (name -> estimate, se); if the decision on H3 or its sign is another one with any of them, NOISE is added to its reading."""
-    out = decisions(r)
-    if noisy:
-        other = {name: decisions({**r, "H3": h3})["H3"] for name, h3 in noisy.items()}
-        out["H3"]["with_noise"] = {name: {k: d[k] for k in ("estimate", "se", "ci90", "p_holm", "decision", "row")} for name, d in other.items()}
-        if any(d["row"] != out["H3"]["row"] for d in other.values()):
-            out["H3"]["adds"] = NOISE
+    inside -RESPONSE_BOUND to RESPONSE_BOUND; with the row of the plan's second table for each. alike: H3 with the ego's values as they would have
+    come out, had it been detected like the other followers (womdcut.seen_twice). It then decides on H3; H3 of r, by the ego's own track, is put
+    beside it, and OWN_TRACK is added to the reading if that leads to another row."""
+    out = decisions({**r, "H3": alike} if alike else r)
+    if alike:
+        own = decisions(r)["H3"]
+        out["H3"]["by_its_own_track"] = {k: own[k] for k in ("estimate", "se", "ci90", "p_holm", "decision", "row")}
+        if own["row"] != out["H3"]["row"]:
+            out["H3"]["adds"] = OWN_TRACK
     return out
 
 
@@ -253,33 +252,3 @@ def two_ways(estimates: Callable[[pd.Series], dict], drive: pd.Series, road: pd.
     pair = pd.Series(pd.factorize(pd.MultiIndex.from_arrays([drive.to_numpy(), road.to_numpy()]))[0], index=drive.index)
     one, two, both = (estimates(c) for c in (drive, road, pair))
     return {k: {**r, "se": math.sqrt(max(r["se"] ** 2 + two[k]["se"] ** 2 - both[k]["se"] ** 2, r["se"] ** 2)), "se_over_drives": r["se"]} for k, r in one.items()}
-
-
-# ---- noise for H3 ------------------------------------------------------------------------------------------
-
-def standing_noise(s: ScenarioArrays) -> np.ndarray | None:
-    """[T, 2]: how the box of a standing vehicle wanders about its median place in this scenario, that of the standing vehicle nearest to the ego; None
-    without one that is on record all the time, moves less than STILL and stands within CLOSE of the ego at some instant."""
-    xy, ego = s.xyz[..., :2].astype(float), s.sdc_track_index
-    best, at = None, CLOSE
-    for i in np.flatnonzero(s.valid.all(axis=1) & s.is_vehicle):
-        if i != ego and np.ptp(xy[i], axis=0).max() < STILL and (d := np.nanmin(np.hypot(*(xy[i] - xy[ego]).T))) < at:
-            best, at = i, d
-    return None if best is None else xy[best] - np.median(xy[best], axis=0)
-
-
-def noisy_ego(load: Callable[..., ScenarioArrays], times: float) -> Callable[..., ScenarioArrays]:
-    """store.load_scenario with `times` the standing_noise added to the ego's positions; where a scenario has none, that of the one loaded before (none
-    at first). The velocities are those of the smoother, which reads positions (womdcut.kinematics)."""
-    last = [np.zeros((1, 2))]
-
-    def loaded(*args, **kwargs) -> ScenarioArrays:
-        s = load(*args, **kwargs)
-        if (own := standing_noise(s)) is not None:
-            last[0] = own
-        n, xyz = last[0], s.xyz.copy()
-        t = min(len(n), xyz.shape[1])
-        xyz[s.sdc_track_index, :t, :2] += (times * n[:t]).astype(xyz.dtype)
-        return dataclasses.replace(s, xyz=xyz)
-
-    return loaded
