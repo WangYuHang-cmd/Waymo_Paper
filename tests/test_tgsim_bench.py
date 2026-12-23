@@ -374,7 +374,8 @@ def test_the_run_stops_in_time_resumes_and_writes_its_result(world, monkeypatch,
     assert [(r["site"], r["used"]) for r in first["runs"]] == [("mini", True)] and set(main["odds_ratios"]) == set(S)
     assert set(main["records"]) == set(main["by_place"]) == {"womd_development", *S}
     assert main["records"]["womd_development"]["rows"]["sdc"]["near"] > 0 and main["counts"]["complete"]["rows"]["sdc"] > 0
-    assert all(sum(q["rows"].values()) > 0 == q["rows"]["human_other_direction"] for q in main["counts"].values())
+    n = {name: sum(q["rows"].values()) for name, q in main["counts"].items()}
+    assert n["complete"] >= n["range"] > n["womd"] > 0 and not any(q["rows"]["human_other_direction"] for q in main["counts"].values())
     n = -(-main["windows"] // 2)
     assert first["provenance"]["external"] == "dev"
     assert len(first["provenance"]["sha256_of_the_tables_by_chunk"]) == n

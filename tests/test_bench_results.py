@@ -37,6 +37,13 @@ def stored(x: pd.DataFrame, setting: str, draw: int = 0) -> pd.DataFrame:
     return x.assign(**flags, step=np.rint(x["t"] * 10).astype(int), cut_in_ahead=ahead, attempt_ahead=ahead, setting=setting, draw=draw)
 
 
+def losing(seed: int, n: int, n_seg: int = 12) -> pd.DataFrame:
+    """d4.some() with records that end at any time, those of an event not before it needs them."""
+    x = d4.some(seed, n=n, n_seg=n_seg)
+    event = (x["y"] == 1) | x["touch"].notna()
+    return x.assign(left=np.where(event, x["left"], np.random.default_rng(seed + 1000).uniform(0.0, 12.0, n)))
+
+
 def scenes_of(rows: pd.DataFrame, apart: float = 10.0, per_run: int = 60) -> pd.DataFrame:
     """One window for each uid, `apart` seconds after the one before, `per_run` in a run."""
     uid = np.unique(rows["uid"])
@@ -163,7 +170,7 @@ def slow_mh(q: pd.DataFrame, keys: list[str], event: str, each: str) -> float:
 
 def test_draws_and_scene_weights_against_the_likelihood_and_the_sums_written_out() -> None:
     rng = np.random.default_rng(5)
-    rows = pd.concat([stored(d4.some(s, n=4000, n_seg=12), "womd", draw=k) for k, s in enumerate((3, 4, 5))], ignore_index=True)
+    rows = pd.concat([stored(losing(s, n=4000), "womd", draw=k) for k, s in enumerate((3, 4, 5))], ignore_index=True)
     rows["cut_in_ahead"] ^= rng.random(len(rows)) < 0.3                     # some have another follower in `complete`
     scenes = scenes_of(rows)
     weight = np.where(np.arange(len(scenes)) == 4, 0.0, rng.uniform(0.1, 2.0, len(scenes)))
@@ -190,9 +197,37 @@ def test_draws_and_scene_weights_against_the_likelihood_and_the_sums_written_out
     every = x.assign(done=x["y"], one=1.0, planted=np.where(x["cut_in_ahead"], 1.0, 1.0 / br.PLANTED))
     for planted, each in ((False, "one"), (True, "planted")):
         assert e[(*br.REGISTERED, planted)][0][0] == pytest.approx(slow_mh(every, bands, "done", each), abs=1e-9)
+    assert near.loc[near["done"], "cut_in"].quantile(0.1) > 1.05 and near.loc[near["done"], "cut_in"].max() > 1.4 and near.loc[near["tried"], "attempt"].min() > 1.05
     strata = beside.groupby(now)
     used = beside[(strata["sdc"].transform("nunique") == 2) & beside["done"]]
     assert e[("beside_sdc", "completed", False)][1] == [int(used["sdc"].sum()), int((~used["sdc"]).sum())]
+
+
+def test_a_scene_of_weight_two_counts_like_two_scenes() -> None:
+    """Everywhere: likelihoods, sums, curves, places, responses and standard errors."""
+    rng = np.random.default_rng(6)
+    rows = pd.concat([*(stored(losing(s, n=1500), "womd", draw=k) for k, s in enumerate((6, 7))), stored(losing(8, n=1500), "complete")], ignore_index=True)
+    rows["cut_in_ahead"] ^= rng.random(len(rows)) < 0.3
+    scenes, n = scenes_of(rows, apart=100.0), 300
+    e = pd.DataFrame({"uid": rng.choice(scenes["uid"], n), "distance": rng.uniform(0, 75, n), "sdc": rng.random(n) < 0.2, "found": rng.random(n) < 0.8,
+                      **{f"{q}_{m}": rng.normal(size=n) for q in ("clean", "seen", "own") for m in br.HYPOTHESES}})
+    times = rng.integers(1, 4, len(scenes))
+    more = pd.Series(times, index=scenes["uid"])
+    copies = [pd.concat([d[d["uid"].map(more) > k].assign(uid=lambda q, k=k: q["uid"] + 3000 * k) for k in range(3)], ignore_index=True) for d in (rows, scenes, e)]
+    draws = {**ONE, "womd": 2}
+    one = br.read_out(of(rows), scenes.assign(weight=times.astype(float)), e, HYP, SHARE, WOMD, draws, "a")["main"]
+    many = br.read_out(of(copies[0]), copies[1], copies[2], HYP, SHARE, WOMD, draws, "a")["main"]
+    assert many["windows"] == times.sum() == one["sum_of_weights"] and one["windows"] == 12
+
+    def numbers(q, path: tuple = ()) -> dict:
+        if isinstance(q, dict):
+            return {p: v for k, d in q.items() if k not in ("events", "rows", "attempts", "n_reference", "n_human_by_distance", "sd_human") for p, v in numbers(d, (*path, k)).items()}
+        return {(*path, i): v for i, v in enumerate(q if isinstance(q, list) else [q]) if isinstance(v, float)}
+
+    for what in ("odds_ratios", "by_place", "records", "responses"):
+        a, b = numbers(one[what]), numbers(many[what])
+        assert a.keys() == b.keys() and len(a) > (20 if what == "responses" else 100)
+        assert all(a[k] == pytest.approx(b[k], abs=2e-4, rel=2e-4) for k in a), [(k, a[k], b[k]) for k in a if a[k] != pytest.approx(b[k], abs=2e-4, rel=2e-4)][:5]
 
 
 # ---- a planted loss and a planted effect of the place ----------------------------------------------------
@@ -319,6 +354,7 @@ def test_blocks_lie_in_each_other_and_the_length_with_the_largest_error_is_taken
     assert br.quantity(np.zeros(13), longer) == {"value": 1.0, "log": 0.0, "se_log": 0.0, "ci95": [1.0, 1.0], "block_s": 60}
     assert br.quantity(np.full(13, np.nan), longer) == {"value": None}
     assert br.quantity(np.append(0.0, np.arange(12) == 3), longer) == {"value": 1.0}                    # one block tells nothing
+    assert br.ratio(np.array([2.0, 0.1, 0.0]), np.array([4.0, 0.0, 0.2])).tolist() == pytest.approx([0.5, 0.1 / 4, -2 * 0.2 / 4 ** 2])
 
 
 # ---- statements, random windows, coverage, responses ------------------------------------------------------
@@ -350,7 +386,7 @@ def test_the_statements_by_hand() -> None:
 def test_random_windows_beside_the_weighted_design_and_the_covered_ones() -> None:
     rows = paired(1500, seed=4)
     alone = np.arange(1500) % 3 == 0
-    scenes = scenes_of(rows).assign(random=alone, weight=np.where(alone, 0.6, 0.2), cover_ahead=np.linspace(60, 160, 1500), cover_behind=200.0)
+    scenes = scenes_of(rows).assign(random=alone, weight=np.where(alone, np.linspace(0.3, 0.9, 1500), 0.2), cover_ahead=np.linspace(60, 160, 1500), cover_behind=200.0)
     r = br.read_out(of(rows), scenes, pd.DataFrame(), HYP, SHARE, WOMD, ONE, "a")["main"]
     by_hand = br.read_out(of(rows[rows["uid"] % 3 == 0]), scenes[alone].assign(weight=1.0), pd.DataFrame(), HYP, SHARE, WOMD, ONE, "a")["main"]
     assert "registered/completed_unweighted" not in r["random_windows"]["complete"]
@@ -359,7 +395,7 @@ def test_random_windows_beside_the_weighted_design_and_the_covered_ones() -> Non
     assert q["B"] == [v["value"] for v in b] and q["se_ln_B"] == pytest.approx([v["se_log"] for v in b], abs=2e-5)
     assert q["se_ln_B_falls_by_factor"] == pytest.approx(b[0]["se_log"] / b[1]["se_log"], abs=0.01) and 1.0 < q["se_ln_B_falls_by_factor"] < 2.0
     assert r["coverage"]["limit_m"] == 100.0 and r["well_covered_windows"]["windows"] == (scenes["cover_ahead"] >= 100).sum()
-    assert r["windows"] == 1500 and r["sum_of_weights"] == pytest.approx(500 * 0.6 + 1000 * 0.2, abs=0.1) and "responses" not in r
+    assert r["windows"] == 1500 and r["sum_of_weights"] == pytest.approx(500 * 0.6 + 1000 * 0.2, abs=0.3) and "responses" not in r
     limit, well = br.coverage(scenes.assign(cover_behind=80.0), np.ones(1500, dtype=bool))     # most reach less than 100 m: half of them
     assert limit["limit_m"] == 80.0 and well.mean() >= 0.5 and limit["share_covered_to_100_m"] == 0.0
 
