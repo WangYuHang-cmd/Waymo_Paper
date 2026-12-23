@@ -154,3 +154,19 @@ def test_the_results_on_nuplan_are_read_once_they_exist(numbers: pn.Numbers, tmp
     else:
         assert e["nu.n.segments"] == 1272 and "nu.city.lasvegas.or" in e and "nu.city.boston.or" not in e
     assert e["nu.N1.decision"] in ("difference", "equivalent", "inconclusive")
+
+
+def test_the_results_of_the_bench_are_read_once_they_exist(numbers: pn.Numbers, tmp_path: Path) -> None:
+    if not (pn.RESULTS / pn.BENCH).exists():
+        assert not any(k.startswith("tg.") for k in numbers.entries) and any(pn.BENCH in p for p in numbers.pending)
+    results = tmp_path / "results"
+    shutil.copytree(pn.RESULTS, results)
+    shutil.copy(pn.RESULTS / "external" / "dev" / "tgsim_bench.json", results / pn.BENCH)
+    n = pn.build(results)
+    e = {k: v["value"] for k, v in n.entries.items() if k.startswith("tg.")}
+    main = json.loads((results / pn.BENCH).read_text())["main"]
+    assert not any(pn.BENCH in p for p in n.pending) and e["tg.womd.registered.B.or"] == main["odds_ratios"]["womd"]["registered"]["completed_unweighted"]["B"]["value"]
+    for setting in ("womd", "published"):
+        assert e[f"tg.{setting}.beside.left.ci"] == main["statements"][setting]["main"]["womd_over_B"]["ci95"]
+        assert e[f"tg.{setting}.registered.left.or"] == pytest.approx(n.entries["step.conf.out.registered.along.or"]["value"] / e[f"tg.{setting}.registered.B.or"], abs=2e-3)
+    assert e["tg.made.H3.b"] == main["statements"]["H3"]["made_by_measurement"] and set(e) >= {"tg.made.H2.ci", "tg.n.windows", "tg.womd.lane.try.B.or"}

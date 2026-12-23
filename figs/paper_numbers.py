@@ -921,6 +921,15 @@ def tgsim(n: Numbers) -> None:
                     n.put(f"{key}.kept.ci", q["planted_kept"]["ci95"], lambda v: f"{dec(v[0], 0, 100)} to {dec(v[1], 0, 100)}" + r"\%")
     for name in ("windows", "cars"):
         n.put(f"tg.n.{name}", main[name], count)
+    said = main["statements"]
+    for setting in ("womd", "published"):                               # T1, T2: WOMD's odds ratio over B
+        for name, key in (("registered", "registered"), ("main", "beside")):
+            if said[setting][name].value is not None:
+                odds(n, f"tg.{setting}.{key}.left", said[setting][name]["womd_over_B"], "ci95", "value")
+    for h in ("H2", "H3"):                                              # T3, T4: the difference that measurement creates
+        if h in said and said[h].value is not None:
+            n.put(f"tg.made.{h}.b", said[h]["made_by_measurement"], fix(3))
+            n.put(f"tg.made.{h}.ci", said[h]["ci95"], interval(3))
 
 
 def over(n: Numbers, key: str, r: Node) -> None:

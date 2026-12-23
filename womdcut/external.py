@@ -50,8 +50,14 @@ INPUTS: tuple[tuple[str, str], ...] = (
     ("repo", "results/external/womd_repeatability.json"),
     ("repo", "results/external/dev/vantage_calibration.json"),
     ("repo", "results/dev/cutin_checks.json"),
-    ("repo", "results/confirm/confirmatory.json"),
-    ("repo", "results/confirm/cutin_checks.D4.json"),
+    # nuPlan val and test: store and links (scripts/s60_nuplan_ingest.py), tables (s20, s22, s25), the logs that mini holds too
+    ("fast", "external/nuplan_valtest/store/index/nuplan_seg.parquet"),
+    ("fast", "external/nuplan_valtest/links/nuplan_seg.parquet"),
+    *(("fast", f"external/nuplan_valtest/store/nuplan_seg/{t}/*.parquet") for t in ("tracks", "maps")),
+    *(("fast", f"external/nuplan_valtest/derived/v1/{t}/nuplan_seg/*.parquet") for t in ("events", "opportunity", "attempts", "records")),
+    ("repo", "prereg/nuplan_logs_in_mini.json"),
+    # the results on WOMD's confirmation part that both are set beside
+    *(("repo", f"results/confirm/{name}.json") for name in ("confirmatory", "cutin_checks.D4", "headway_recovery.D4")),
 )
 
 
