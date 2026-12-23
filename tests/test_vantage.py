@@ -22,7 +22,7 @@ from womdcut.scenario import TYPE_VEHICLE, ScenarioArrays, make_uid  # noqa: E40
 
 T = tgsim.STEPS
 INPUTS = vantage.read_inputs()
-MODELS = INPUTS.models
+MODEL = INPUTS.model
 BANDS = list(json.loads(vantage.MODEL.read_text())["error_model"]["bands"].values())
 S = vantage.SETTINGS
 QUIET = vantage.Losses(np.array([30.0]), np.array([15.0, 45.0]), {k: np.zeros(2) for k in ("gap", "back", "gone", "late")},
@@ -83,20 +83,22 @@ def only(**what) -> vantage.Setting:
     return vantage.Setting("only", **what)
 
 
+ERRORS = only(errors=True)
+
+
 def with_losses(**what) -> vantage.Inputs:
     return replace(INPUTS, losses=replace(QUIET, **what))
 
 
 # ---- errors -------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize(("setting", "level"), [(S["errors"], "published"), (vantage.STRESS_ERRORS, "stress")])
 @pytest.mark.parametrize("band", [0, 2, 4])
-def test_errors_have_the_size_and_the_course_in_time_of_the_error_model(setting, level, band) -> None:
+def test_errors_have_the_size_and_the_course_in_time_of_the_error_model(band) -> None:
     """Total SD and autocorrelation after 1 s as qc/womd_repeatability.py wrote them, along and across the vehicle's own axis."""
-    want, n = BANDS[band][level], 2500
+    want, n = BANDS[band]["published"], 2500
     away, heading = ring(n, BANDS[band]["mean_distance_m"])
     s = scene_of(away, heading)
-    d = vantage.degrade(s, setting, INPUTS)
+    d = vantage.degrade(s, ERRORS, INPUTS)
     for axis, e in zip(("along", "across"), in_vehicle_axes(s, d), strict=True):
         sd = want[f"sd_{axis}_m"]
         assert e.std() == pytest.approx(sd, rel=0.04)
@@ -138,7 +140,7 @@ def test_smoothed_speeds_and_accelerations_get_the_errors_of_the_table() -> None
     band = BANDS[1]
     away, _ = ring(500, band["mean_distance_m"], seed=2)
     s = scene_of(away)
-    clean, seen = km.smooth(s), km.smooth(vantage.degrade(s, S["errors"], INPUTS))
+    clean, seen = km.smooth(s), km.smooth(vantage.degrade(s, ERRORS, INPUTS))
     inner = slice(20, T - 20)
     want = band["published"]["smoothed_error_sd"]
     for axis, name, a, b in ((0, "speed_mps", clean.vel, seen.vel), (1, "v_across_mps", clean.vel_wide, seen.vel_wide),
@@ -147,10 +149,10 @@ def test_smoothed_speeds_and_accelerations_get_the_errors_of_the_table() -> None
 
 
 def test_sizes_follow_the_distance_of_the_step() -> None:
-    m, n = MODELS["published"], 3000
+    m, n = MODEL, 3000
     away = np.stack([np.linspace(m.distance[0], m.distance[-1], T), np.zeros(T)], axis=1)
     s = scene_of(np.repeat(away[None], n, axis=0))
-    along, _ = in_vehicle_axes(s, vantage.degrade(s, S["errors"], INPUTS))
+    along, _ = in_vehicle_axes(s, vantage.degrade(s, ERRORS, INPUTS))
     assert along[:, 0].std() == pytest.approx(BANDS[0]["published"]["sd_along_m"], rel=0.08)
     assert along[:, -1].std() == pytest.approx(BANDS[-1]["published"]["sd_along_m"], rel=0.08)
     between, d0, d1 = m.sd["along"]["drift"], *m.distance[1:3]
@@ -161,9 +163,9 @@ def test_sizes_follow_the_distance_of_the_step() -> None:
 
 def test_a_wrong_length_is_one_error_per_vehicle_and_does_not_move_the_centre() -> None:
     n = 4000
-    exact = replace(MODELS["published"], sd={ax: {p: np.zeros(5) for p in vantage.PARTS} for ax in vantage.AXES})
+    exact = replace(MODEL, sd={ax: {p: np.zeros(5) for p in vantage.PARTS} for ax in vantage.AXES})
     s = scene_of(np.repeat([[37.48, 0.0]], n, axis=0))
-    d = vantage.degrade(s, S["errors"], replace(INPUTS, models={"published": exact}))
+    d = vantage.degrade(s, ERRORS, replace(INPUTS, model=exact))
     longer = d.size[:-1, :, 0].astype(float) - 5.0
     assert longer.std() == pytest.approx(BANDS[2]["published"]["sd_length_m"], rel=0.05) and np.ptp(longer, axis=1).max() < 1e-5
     assert np.array_equal(d.xyz, s.xyz) and np.array_equal(d.size[..., 1:], s.size[..., 1:])
@@ -181,7 +183,7 @@ def test_states_beyond_the_range_are_missing_and_complete_has_no_range() -> None
     assert d.extra["vantage"]["in_range"].sum() == d.valid[0].sum()
     store.validate_scenario(d)
     # an error does not carry a vehicle over the edge: the true distance decides
-    assert np.array_equal(vantage.degrade(s, S["errors"], INPUTS).valid[0], d.valid[0])
+    assert np.array_equal(vantage.degrade(s, ERRORS, INPUTS).valid[0], d.valid[0])
     whole = vantage.degrade(s, S["complete"], INPUTS)
     assert whole.xyz is s.xyz and whole.valid is s.valid and whole.object_id is s.object_id
 
@@ -228,23 +230,22 @@ def test_a_vehicle_that_is_gone_stays_away_and_a_late_one_was_not_there_before()
 def test_a_break_is_longer_than_a_gap_and_gives_a_new_number() -> None:
     q = with_losses(per_second={**QUIET.per_second, "back": np.array([0.02, 0.02])}, back_steps=np.full((2, 4), 1))
     s = scene_of(np.repeat([[40.0, 0.0]], 400, axis=0))
-    d = vantage.degrade(s, only(womd_losses=True), q)
+    d = vantage.degrade(s, only(losses=True), q)
     away = d.extra["vantage"]["absent"][:-1]
     runs = np.diff(np.flatnonzero(np.diff(np.pad(away.ravel(), 1).astype(int)))[:2])[0]
     assert runs == vantage.GAP_STEPS + 1 and (d.object_id >= vantage.ID_STEP).sum() > 50
     short = with_losses(per_second={**QUIET.per_second, "gap": np.array([0.1, 0.1])})
-    d = vantage.degrade(s, only(womd_losses=True), short)
+    d = vantage.degrade(s, only(losses=True), short)
     assert (~d.valid[:-1]).sum() > 500 and (d.object_id >= vantage.ID_STEP).sum() < 25     # only where two gaps meet
 
 
 # ---- missed boxes ---------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("factor", [1.0, 2.0])
-def test_absences_have_the_share_of_the_distance_and_the_mean_length(factor) -> None:
-    m, n, mean = MODELS["published"], 30_000, vantage.ABSENT_MEAN_S
+def test_absences_have_the_share_of_the_distance_and_the_mean_length() -> None:
+    m, n, mean = MODEL, 30_000, vantage.ABSENT_MEAN_S
     distance = np.repeat(np.array([[10.0], [45.0], [78.0]]), n // 3, axis=0) * np.ones((1, T))
-    a = vantage.absences(distance, m, factor, np.random.default_rng(5))
-    for k, p in enumerate(factor * vantage._between(np.array([10.0, 45.0, 78.0]), m.distance, m.p_absent)):
+    a = vantage.absences(distance, m, np.random.default_rng(5))
+    for k, p in enumerate(vantage._between(np.array([10.0, 45.0, 78.0]), m.distance, m.p_absent)):
         block = a[k * n // 3:(k + 1) * n // 3]
         assert block.mean() == pytest.approx(p, rel=0.05)
         assert block[:, 0].mean() == pytest.approx(p, rel=0.15) and block[:, -1].mean() == pytest.approx(p, rel=0.15)
@@ -253,35 +254,6 @@ def test_absences_have_the_share_of_the_distance_and_the_mean_length(factor) -> 
     length = np.argmin(np.pad(np.stack([a[i, t + 1 + k] for k in range(60)], axis=1), ((0, 0), (0, 1))), axis=1) * 0.1
     assert length.mean() == pytest.approx(mean, rel=0.05)
     assert (length <= 0.1001).mean() == pytest.approx(0.1 / mean, rel=0.1)                 # geometric, not a fixed length
-
-
-def test_absences_begin_three_times_as_often_while_a_vehicle_moves_sideways() -> None:
-    d, often = np.full((40_000, 60), 60.0), np.zeros((40_000, 60), bool)
-    often[:, 30:] = True
-    m = MODELS["published"]
-    a, b = (vantage.absences(d, m, 1.0, np.random.default_rng(1), often, more) for more in (1.0, 3.0))
-    assert np.array_equal(a, vantage.absences(d, m, 1.0, np.random.default_rng(1))) and np.array_equal(a[:, :30], b[:, :30])
-    rate = [(x[:, 31:] & ~x[:, 30:-1]).sum() / (~x[:, 30:-1]).sum() for x in (a, b)]
-    assert rate[1] / rate[0] == pytest.approx(3.0, rel=0.05)
-    # in a scene: the vehicle that changes lane with 0.5 m/s, in `lateral` only
-    x = np.zeros((600, T, 2)) + [50.0, 0.0]
-    x[::2, 80:120, 1], x[::2, 120:, 1] = np.linspace(0, 2.0, 40), 2.0
-    s = scene_of(x)
-    quiet = replace(INPUTS, heights=FLAT)
-    # without hiding: the vehicles stand at one place, each in front of every other
-    same, more = (np.mean([vantage.degrade(s, replace(S[name], hidden=None), quiet, k).extra["vantage"]["absent"][:-1]
-                           for k in range(3)], axis=0) for name in ("published", "lateral"))
-    assert np.array_equal(same[1::2], more[1::2]) and np.array_equal(same[:, :75], more[:, :75])
-    assert more[::2, 85:120].mean() > 2 * same[::2, 85:120].mean()
-
-
-def test_who_moves_sideways() -> None:
-    t = tgsim.STEP_S * np.arange(60)
-    for turn in (0.0, 2.0):
-        c, s = np.cos(turn), np.sin(turn)
-        xy = np.stack([np.stack([25 * t, v * t], axis=1) @ np.array([[c, s], [-s, c]]) for v in (0.25, 0.35, -0.35)])
-        got = vantage.moves_sideways(xy, np.full((3, 60), turn))
-        assert got.tolist() == [[False] * 60, [True] * 60, [True] * 60]
 
 
 # ---- occlusion ----------------------------------------------------------------------------------
@@ -304,10 +276,10 @@ def crossings(away, heading, length, width, angles) -> tuple[np.ndarray, np.ndar
     return near, far
 
 
-def ray_share(away, heading, length, width, height=None, blocks=None, rays: int = 20_000) -> np.ndarray:
+def ray_share(away, heading, length, width, height=None, rays: int = 20_000) -> np.ndarray:
     """[N] visible share of every box: over the rays of a fan that meet it and, on each, 50 heights of its nearer side. Such a point is
     hidden if at one of 30 places along the ray inside a nearer box the line from the sensor to it is not above the top of
-    that box (height None: if there is a nearer box). blocks [N]: the boxes that can hide others."""
+    that box (height None: if there is a nearer box)."""
     near, far = crossings(away, heading, length, width, np.linspace(-np.pi, np.pi, rays, endpoint=False) + 1e-5)
     out = []
     for i in range(len(away)):
@@ -315,7 +287,7 @@ def ray_share(away, heading, length, width, height=None, blocks=None, rays: int 
         at = near[i, k]
         hidden = np.zeros((k.size, 50), bool)
         for j in range(len(away)):
-            if j == i or not (blocks is None or blocks[j]):
+            if j == i:
                 continue
             q = np.flatnonzero(near[j, k] < at)
             if height is None:
@@ -329,8 +301,9 @@ def ray_share(away, heading, length, width, height=None, blocks=None, rays: int 
     return np.array(out)
 
 
-def layout(rng: np.random.Generator, lanes: bool) -> tuple[np.ndarray, ...]:
-    """Boxes that neither overlap nor contain the origin: free positions and headings, or lanes beside the sensor's lane."""
+def layout(rng: np.random.Generator, lanes: bool, room: float = 0.0) -> tuple[np.ndarray, ...]:
+    """Boxes that neither overlap nor contain the origin, also if each moves by up to `room` (m, free positions only): free positions
+    and headings, or lanes beside the sensor's lane."""
     keep: list[tuple] = []
     for _ in range(300):
         le = rng.choice([4.5, 5.0, 12.0, 20.0])
@@ -341,22 +314,21 @@ def layout(rng: np.random.Generator, lanes: bool) -> tuple[np.ndarray, ...]:
             free = all(abs(y - q[1]) > 3 or abs(x - q[0]) > 0.5 * (le + q[3]) + 1 for q in keep) and (k or abs(x) > le / 2 + 3)
         else:
             x, y, h = *rng.uniform(-60, 60, 2), rng.uniform(-np.pi, np.pi)
-            free = np.hypot(x, y) > 0.5 * le + 2 and all(np.hypot(x - q[0], y - q[1]) > 0.5 * (le + q[3]) + 2.7 for q in keep)
+            free = np.hypot(x, y) > 0.5 * le + 2 + room and all(np.hypot(x - q[0], y - q[1]) > 0.5 * (le + q[3]) + 2.7 + 2 * room for q in keep)
         if free:
             keep.append((x, y, h, le, w))
     a = np.array(keep[:30])
     return a[:, :2], a[:, 2], a[:, 3], a[:, 4]
 
 
-def share_of(away, heading, length, width, height=None, blocks=None) -> np.ndarray:
-    n = len(away)
-    boxes = np.ones(n, bool) if blocks is None else np.asarray(blocks, dtype=bool)
-    sight = vantage.Sight(*(np.asarray(v, dtype=float)[:, None] for v in (away, heading, length, width)), boxes[:, None], np.ones((n, 1), bool))
-    return sight.visible(None if height is None else np.asarray(height, dtype=float))[:, 0]
+def share_of(away, heading, length, width, height=None) -> np.ndarray:
+    """Visible shares by vantage.Sight; height None: all boxes are 10 m high, so that each hides everything behind it."""
+    every = np.ones((len(away), 1), bool)
+    sight = vantage.Sight(*(np.asarray(v, dtype=float)[:, None] for v in (away, heading, length, width)), every, every)
+    return sight.visible(np.full(len(away), 10.0) if height is None else np.asarray(height, dtype=float))[:, 0]
 
 
-@pytest.mark.parametrize("lanes", [False, True])
-@pytest.mark.parametrize("by_height", [False, True])
+@pytest.mark.parametrize(("lanes", "by_height"), [(False, True), (True, True), (True, False)])
 def test_visible_share_equals_brute_force_rays(lanes, by_height) -> None:
     rng = np.random.default_rng(11 + 2 * lanes + by_height)
     seen = []
@@ -415,30 +387,28 @@ def test_a_box_around_the_sensor_neither_hides_nor_is_hidden() -> None:
     assert share_of(away, [0, 0], [5, 5], [2, 2]).tolist() == [1.0, 1.0]
 
 
-@pytest.mark.parametrize("hidden", ["by_height", "fully"])
-def test_a_scene_loses_the_states_that_rays_do_not_reach(hidden) -> None:
-    """Through view(), at several steps of moving vehicles with their own headings and sizes, some of them missing for another reason:
-    they hide what is behind them all the same."""
+def test_a_scene_loses_the_states_that_rays_do_not_reach() -> None:
+    """Through view(), at several steps of moving vehicles with their own headings and sizes, some of them missing for another reason and
+    some beyond the range: these hide what is behind them all the same. A state beyond the range is missing, not hidden."""
     rng = np.random.default_rng(5)
-    away, heading, length, width = layout(rng, lanes=False)
-    n = len(away)
-    path = away[:, None] + np.linspace(-1.0, 1.0, T)[None, :, None] * rng.uniform(-6, 6, (n, 1, 2))
+    away, heading, length, width = layout(rng, lanes=False, room=4.0)
+    n, turn = len(away), rng.uniform(-np.pi, np.pi, len(away))
+    path = away[:, None] + np.linspace(-4.0, 4.0, T)[None, :, None] * np.stack([np.cos(turn), np.sin(turn)], axis=1)[:, None]
     s = scene_of(path, heading, length, width)
     inputs = replace(with_losses(per_second={**QUIET.per_second, "gap": np.full(2, 1.0)}), heights=vantage.Heights(np.array([10.0]), np.array([[1.5], [3.5]])))
-    d = vantage.degrade(s, only(womd_losses=True, hidden=hidden), inputs)
-    seen = d.extra["vantage"]
-    assert seen["absent"][:-1].mean() > 0.1
-    height = np.where(length > 10, 3.5, 1.5) if hidden == "by_height" else None
-    part = 0
+    d = vantage.degrade(s, only(losses=True, hidden=True), inputs)
+    seen, near = d.extra["vantage"], np.hypot(path[..., 0], path[..., 1]) <= tgsim.RECORD_M
+    part = beyond = 0
     for k in range(5, T, 32):
-        want = ray_share(path[:, k], heading, length, width, height)
+        want, inside = ray_share(path[:, k], heading, length, width, np.where(length > 10, 3.5, 1.5)), near[:, k]
         clear = np.abs(want - vantage.VISIBLE_MIN) > 0.06                                  # not on the edge
-        assert np.array_equal(seen["occluded"][:-1, k][clear], (want < vantage.VISIBLE_MIN)[clear])
-        part += ((want > 0.05) & (want < 0.95) & clear).sum()
-    assert part > 5 and seen["occluded"].sum() > 100
+        assert np.array_equal(seen["occluded"][:-1, k][clear & inside], (want < vantage.VISIBLE_MIN)[clear & inside])
+        part += ((want > 0.05) & (want < 0.95) & clear & inside).sum()
+        beyond += ((want < vantage.VISIBLE_MIN) & ~inside).sum()
+    assert n > 15 and part > 5 and beyond > 3 and seen["absent"][:-1].mean() > 0.1 and seen["occluded"].sum() > 100
     v = vantage.source_id(d.object_id)
     back = np.array([d.valid[v == q].any(axis=0) for q in s.object_id[:-1]])
-    assert np.array_equal(back, ~seen["absent"][:-1] & ~seen["occluded"][:-1])
+    assert np.array_equal(back, near & ~seen["absent"][:-1] & ~seen["occluded"][:-1])
 
 
 def test_heights_come_from_the_class_of_the_length_and_are_the_same_in_all_settings() -> None:
@@ -493,7 +463,7 @@ def same(a: dict[str, np.ndarray], b: dict[str, np.ndarray]) -> bool:
     return a.keys() == b.keys() and all(np.array_equal(a[k], b[k], equal_nan=a[k].dtype.kind == "f") for k in a)
 
 
-@pytest.mark.parametrize("setting", [*S.values(), vantage.STRESS_ERRORS], ids=lambda q: q.name)
+@pytest.mark.parametrize("setting", [*S.values()], ids=lambda q: q.name)
 def test_the_reference_is_untouched_and_so_is_the_input(filmed, setting) -> None:
     _, s = filmed
     before = {k: v.copy() for k, v in arrays(s).items()}
@@ -508,7 +478,7 @@ def test_the_reference_is_untouched_and_so_is_the_input(filmed, setting) -> None
     store.validate_scenario(d)
     others = np.flatnonzero(d.object_id != 77)
     moved = np.abs(np.nan_to_num(d.xyz[others] - s.xyz[np.searchsorted(s.object_id, vantage.source_id(d.object_id[others]))]))
-    assert (moved.max() > 0.05) == (setting.errors is not None)
+    assert (moved.max() > 0.05) == setting.errors
 
 
 def test_without_a_limit_on_gaps_range_is_the_scene_clipped_to_the_range(filmed, monkeypatch) -> None:
@@ -523,7 +493,7 @@ def test_draws_depend_on_scene_and_number_and_on_nothing_else(filmed) -> None:
     _, s = filmed
     p = vantage.Viewpoint(s, INPUTS)
     a = arrays(p.view(S["published"], 1))
-    p.view(S["stress"], 3), np.random.default_rng(0).random(5)
+    p.view(S["womd"], 3), np.random.default_rng(0).random(5)
     assert same(a, arrays(p.view(S["published"], 1))) and same(a, arrays(vantage.degrade(s, S["published"], INPUTS, 1)))
     for other in (p.view(S["published"], 2), vantage.degrade(replace(s, scenario_id="mini/1/77/21"), S["published"], INPUTS, 1)):
         assert not np.array_equal(a["valid"], other.valid) and not np.array_equal(a["xyz"], other.xyz, equal_nan=True)
@@ -532,7 +502,7 @@ def test_draws_depend_on_scene_and_number_and_on_nothing_else(filmed) -> None:
 def test_settings_share_the_random_parts_they_have_in_common(filmed) -> None:
     _, s = filmed
     p = vantage.Viewpoint(s, INPUTS)
-    views = {name: p.view(S[name], 2) for name in ("range", "errors", "womd", "published", "lateral")}
+    views = {"errors": p.view(ERRORS, 2), "hidden": p.view(only(hidden=True), 2), **{name: p.view(S[name], 2) for name in ("range", "womd", "published")}}
 
     def at(v: ScenarioArrays) -> dict[tuple[int, int], tuple]:
         who = vantage.source_id(v.object_id)
@@ -541,23 +511,16 @@ def test_settings_share_the_random_parts_they_have_in_common(filmed) -> None:
 
     places = {name: at(v) for name, v in views.items()}
     assert places["range"].keys() == places["errors"].keys()
-    for name in ("womd", "published", "lateral"):                                          # the same errors wherever both have a state
+    for name in ("womd", "published"):                                                     # the same errors wherever both have a state
         assert len(places[name]) < len(places["errors"]) and all(places["errors"][q] == x for q, x in places[name].items())
-    a, b = (views[name].extra["vantage"] for name in ("published", "lateral"))
-    assert np.array_equal(a["occluded"], b["occluded"]) and a["occluded"].any()            # the same heights
-    still = ~p.sideways.any(axis=1)
-    assert np.array_equal(a["absent"][still], b["absent"][still]) and a["absent"][still].any()
+    a, b = (views[name].extra["vantage"]["occluded"] for name in ("published", "hidden"))
+    assert np.array_equal(a, b) and a.any()                                                # the same heights
 
 
 def test_the_settings_of_the_plan() -> None:
-    def parts(q: vantage.Setting) -> tuple:
-        return q.limited, q.errors, q.womd_losses, q.absent, q.sideways, q.hidden, q.random
-
-    assert {name: parts(q) for name, q in S.items()} == {
-        "complete": (False, None, False, 0.0, 1.0, None, False), "range": (True, None, False, 0.0, 1.0, None, False),
-        "errors": (True, "published", False, 0.0, 1.0, None, True), "womd": (True, "published", True, 0.0, 1.0, None, True),
-        "published": (True, "published", False, 1.0, 1.0, "by_height", True),
-        "lateral": (True, "published", False, 1.0, 3.0, "by_height", True), "stress": (True, "stress", False, 2.0, 1.0, "fully", True)}
+    parts = {name: tuple(f.name for f in fields(q) if f.name != "name" and getattr(q, f.name)) for name, q in S.items()}
+    assert parts == {"complete": (), "range": ("limited",), "womd": ("limited", "errors", "losses"), "published": ("limited", "errors", "missed", "hidden")}
+    assert [q.random for q in S.values()] == [False, False, True, True]
 
 
 def test_refuses_a_reference_with_missing_states() -> None:
