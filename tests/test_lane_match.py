@@ -116,12 +116,13 @@ def known(rows: pd.DataFrame, beside: pd.DataFrame) -> np.ndarray:
     return rows["follower_id"].map({200: 0, 201: 1, 202: 2}).to_numpy()
 
 
-def run(parts: list[tuple[pd.DataFrame, pd.DataFrame]], drive=None, **kw) -> dict:
+def run(parts: list[tuple[pd.DataFrame, pd.DataFrame]], drive=None) -> dict:
     acc: dict = {}
     for x, records in parts:
         lm.collect(acc, x, records, known)
     uids = np.concatenate(acc["uids"])
-    return lm.result(acc, pd.DataFrame({"uid": uids, "drive": uids if drive is None else drive(uids), "independent": True}), **kw)
+    drives = pd.DataFrame({"uid": uids, "drive": uids if drive is None else drive(uids), "independent": True})
+    return {**lm.estimates(acc, None if drive is None else drives.set_index("uid")["drive"]), "main_checks": lm.main_checks(acc, drives)}
 
 
 @pytest.mark.parametrize(("lane", "sdc"), [(1.0, 1.5), (1.5, 1.0)])
@@ -153,7 +154,7 @@ def test_the_main_comparison_is_that_of_d4() -> None:
     for outcome in lm.OUTCOMES:
         w = want[outcome]["conditional_logit"]
         assert r["main"][outcome]["log_odds_ratio"] == pytest.approx(w["log_odds_ratio"], abs=1e-7)
-        assert r["main"][outcome]["se"] == pytest.approx(w["se"], rel=1e-3)                          # n / (n - 1) counts the segments of both comparisons
+        assert r["main"][outcome]["se"] == pytest.approx(w["se"], rel=1e-7)
         assert r["main"][outcome]["events_in_those_strata"] == {"sdc": w["events_in_those_strata"]["sdc"], "human_beside_sdc": w["events_in_those_strata"]["hdv"]}
 
 
@@ -161,7 +162,13 @@ def test_units_and_jackknife() -> None:
     """Segments drawn twice are no new evidence: over drives the standard error is that of the single sample."""
     x, records = world(1.0, 1.4, 1500, seed=8)
     twice = [(x, records), (x.assign(uid=x["uid"] + 10_000), records.assign(uid=records["uid"] + 10_000))]
-    one, two = run([twice[0]])["main_checks"], run(twice, drive=lambda u: u % 10_000)["main_checks"]
+    first, second = run([twice[0]]), run(twice, drive=lambda u: u % 10_000)
+    one, two = first["main_checks"], second["main_checks"]
+    for name in ("lane", "beyond_the_lane", "sdc_vs_beside"):
+        a, b = (r["together"]["ahead"]["map"]["completed"][name] for r in (first, second))
+        assert b["log_odds_ratio"] == pytest.approx(a["log_odds_ratio"], abs=1e-6) and b["se"] == pytest.approx(a["se"], rel=1e-5)
+    a, b = (r["lane"]["ahead_15_40_m"]["map"]["sdc_vs_neighbour"]["completed"]["beyond_the_lane"] for r in (first, second))
+    assert b["se"] == pytest.approx(a["se"], rel=1e-5)
     assert two["by_drive"]["completed"]["se"] == pytest.approx(one["by_drive"]["completed"]["se"], rel=1e-6)
     j = one["jackknife"]
     assert j["parts"] == lm.PARTS and 0.7 < j["completed"]["se"] / one["by_drive"]["completed"]["se"] < 1.4
@@ -172,5 +179,7 @@ def test_a_segment_without_a_drive_is_an_error() -> None:
     x, records = world(1.0, 1.0, 300, seed=9)
     acc: dict = {}
     lm.collect(acc, x, records, known)
-    with pytest.raises(ValueError, match="drive"):
-        lm.result(acc, pd.DataFrame({"uid": [1], "drive": [1], "independent": [True]}))
+    with pytest.raises(ValueError, match="no unit"):
+        lm.main_checks(acc, pd.DataFrame({"uid": [1], "drive": [1], "independent": [True]}))
+    with pytest.raises(ValueError, match="no unit"):
+        lm.estimates(acc, pd.Series([1], index=[1]))

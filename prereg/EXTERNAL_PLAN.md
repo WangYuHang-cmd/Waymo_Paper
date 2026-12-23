@@ -10,8 +10,9 @@ script is then run once. Later changes need an entry `X<n>` in `prereg/DEVIATION
 The pattern confirmed on the Waymo Open Motion Dataset (WOMD) has three groups of explanations that WOMD cannot separate:
 (a) **viewpoint**: the data-collection vehicle (SDC) measures itself exactly and everyone else through its sensors, so events
 around it may be seen or measured differently from events between other vehicles. Deviation D4 found two ways in which this raises
-the odds ratio of H1 (records that end early, and the places of the human followers) and defines a comparison that should be free of
-them: the SDC against the human followers beside it, at the same instant and outside junctions;
+the odds ratio of H1 (records that end early, and the places of the human followers) and defines a comparison that holds both as
+equal as these data allow: the SDC against the human followers beside it, at the same instant and outside junctions, with weights for
+the records that end;
 (b) **appearance**: the SDC is visibly a sensor vehicle, whoever drives it;
 (c) **behaviour**: the way the SDC drives, automated or not, invites cut-ins and yields to them.
 
@@ -86,13 +87,17 @@ to H5 of `scripts/s50_confirmatory.py` and the blocks of deviation D4 exactly.
 | N1 inconclusive | undecided; the estimate, its interval and its ratio to WOMD are reported |
 
 **The lane.** On WOMD the control without the SDC came out above 1: among human followers 15 to 40 m ahead of the SDC, those in its
-lane had more cut-ins ahead of them than those in other lanes. The same control on nuPlan is a secondary analysis, reported beside
-N1 whatever it gives, with this reading: if its 95% interval lies above 1, the lane that a recording vehicle drives in is entered more
-often whoever drives there, and N1 "different and above 1" is read as an excess of that lane as well as of the vehicle; if not, nuPlan
-does not show such an effect of the lane, which leaves WOMD's control as it is. The main estimate divided by the control is given
-for both datasets, the two taken as independent. It may correct too much: any vehicle is more likely to be found in a lane that many
-drivers enter, so the control can lie above 1 around ordinary vehicles, while of two neighbours neither is more likely to be in the
-busier lane. What the control gives around ordinary cars with complete records is part of the bench (section 4).
+lane had more cut-ins ahead of them than those in all other lanes. This control may correct too much: any vehicle is more likely to be
+found in a lane that many drivers enter, so it can lie above 1 around ordinary vehicles, while of two neighbours neither is more likely
+to be in the busier lane. Deviation D5 therefore sets the lane of the SDC against the lanes of the vehicles beside it, in one model of the
+SDC, the lane and the place along the road (`womdcut/lane_match.py`, `together.ahead.map.completed`). The same model on nuPlan is a
+secondary analysis, reported beside N1 whatever it gives. It has two ratios: `lane`, a human follower 15 to 60 m ahead of the ego in
+the ego's lane against one in the lane of a vehicle beside the ego; and `beyond_the_lane`, the ego against a human follower in its lane.
+Reading, by the 95% intervals: `lane` above 1: the lane that a recording vehicle drives in is entered more often whoever drives there.
+Then N1 "different and above 1" is read as an excess of the vehicle only if `beyond_the_lane` lies above 1 too, and as one that may belong
+to the lane if not. `lane` not above 1: nuPlan does not show such an effect of the lane, which leaves WOMD's result as it is. D4's control
+and the main estimate divided by it, the two taken as independent, are given as well. What the control gives around ordinary cars with
+complete records is part of the bench (section 4).
 
 nuPlan's operators were told to drive "safely, confidently and assertively" (nuPlan web page). An assertive driver may be cut in
 on less than the average human follower, which would hide an effect of look or viewpoint. The cities, roads and label pipelines
@@ -110,9 +115,12 @@ therefore a likely outcome unless the difference is large, and it is not evidenc
 2. All of `womdcut/like_for_like.py`: with junctions, other limits, all followers, the same cutter, attempts, more covariates, H1's own
    estimator, the odds by the follower's place along the road, and among human followers those in the ego's lane against those in
    other lanes; each with its ratio to WOMD's.
-3. The main comparison within each city.
-4. How attempts end, by kind of follower; exposure, crude rates and the balance of the rows.
-5. The responses: H2 to H4 (the ego against human followers) and H5 (human followers when the ego changes lanes), with the models of
+3. All of `womdcut/lane_match.py`: the model of the lane above, also with the followers 15 to 45 m behind the ego, with attempts, without
+   weights, and with lanes told by the distance across the ego's heading; the same question by pairs of lanes; each with its ratio to
+   WOMD's (deviation D5).
+4. The main comparison within each city.
+5. How attempts end, by kind of follower; exposure, crude rates and the balance of the rows.
+6. The responses: H2 to H4 (the ego against human followers) and H5 (human followers when the ego changes lanes), with the models of
    `scripts/s50_confirmatory.py`, clustered by drive, and their differences from WOMD's estimates; the same against the pairs of
    human-driven vehicles whose follower is within 15, 30 and 45 m of the ego. A difference between the ego and human followers here
    would show what measurement and professional driving contribute to H2 to H5.

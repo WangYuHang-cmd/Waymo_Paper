@@ -32,9 +32,9 @@ OUTCOMES  completed, completed_unweighted, attempts, as in like_for_like. Weight
 Checks of the main comparison itself: standard errors over drives (womdcut.drives) in place of segments, the segments that share no
 instant with another one alone, and a jackknife over PARTS of the segments that estimates the curves behind the weights anew each time.
 
-    acc = {}
+    acc, tell = {}, from_store(store.read_index(split))
     for each part of whole scenarios:   collect(acc, record_loss.columns(...) with COVARIATES and follower_id, records, tell)
-    result(acc, drives)
+    estimates(acc)     and, for the main comparison,     main_checks(acc, drives)
 """
 from __future__ import annotations
 
@@ -42,8 +42,9 @@ from collections.abc import Callable
 
 import numpy as np
 import pandas as pd
+import pyarrow as pa
 
-from womdcut import clogit
+from womdcut import clogit, store
 from womdcut import kinematics as km
 from womdcut import laneassoc as la
 from womdcut import lanegraph as lg
@@ -103,6 +104,18 @@ def tell_by_map(s: ScenarioArrays, rows: pd.DataFrame, beside: pd.DataFrame) -> 
         out[i] = lane_code(g, int(lane[s.sdc_track_index, u]), [int(lane[track[int(o)], u]) for o in near.get(step[i], ())],
                            int(lane[track[int(who[i])], u]), lon[i] > 0)
     return out
+
+
+def from_store(index: pa.Table) -> Callable[[pd.DataFrame, pd.DataFrame], np.ndarray]:
+    """tell_by_map for rows (uid, step, follower_id, lon) of several scenarios of the store with the index `index` (store.read_index)."""
+
+    def tell(rows: pd.DataFrame, beside: pd.DataFrame) -> np.ndarray:
+        out, near = np.full(len(rows), UNTOLD), dict(iter(beside.groupby("uid")))
+        for uid, at in rows.groupby("uid").indices.items():
+            out[at] = tell_by_map(store.load_scenario(int(uid), index=index), rows.iloc[at], near.get(uid, beside.iloc[:0]))
+        return out
+
+    return tell
 
 
 def tell_by_place(rows: pd.DataFrame, beside: pd.DataFrame) -> np.ndarray:
@@ -232,11 +245,19 @@ def events(t: dict, names: tuple[str, str]) -> dict:
     return {"events_in_those_strata": {names[0]: int(t["k"][own].sum()), names[1]: int(t["k"][~own].sum())}, "segments_with_one": int(len(np.unique(t["unit"][t["k"] > 0])))}
 
 
-def compare(main: pd.DataFrame, lane: pd.DataFrame, way: str, against: tuple[int, ...], weigh: dict, outcome: str) -> tuple[dict | None, list[dict]]:
-    """The main comparison and the followers of `lane` in the SDC's lane against those in the lanes `against`, fitted together."""
+def alone(main: pd.DataFrame, weigh: tuple[np.ndarray, np.ndarray], outcome: str) -> dict:
+    """The main comparison by itself."""
+    t = block(main, (main["sdc"] == 1).to_numpy(), weigh, outcome)
+    r = fit([t])
+    return {**(odds(r["log"][0], r["cov"][0, 0], r["converged"]) if r else {"log_odds_ratio": None}), **events(t, ("sdc", "human_beside_sdc"))}
+
+
+def compare(main: pd.DataFrame, lane: pd.DataFrame, way: str, against: tuple[int, ...], weigh: dict, outcome: str) -> tuple[dict | None, dict]:
+    """The main comparison and the followers of `lane` in the SDC's lane against those in the lanes `against`, fitted together; the counted
+    rows of the second."""
     q = lane[np.isin(lane[way].to_numpy(), (0, *against))]
     blocks = [block(main, (main["sdc"] == 1).to_numpy(), weigh["main"], outcome), block(q, (q[way] == 0).to_numpy(), weigh["lane"], outcome)]
-    return fit(blocks), blocks
+    return fit(blocks), blocks[1]
 
 
 def together(d: pd.DataFrame, weigh: dict, along: tuple[str, ...], way: str, outcome: str) -> dict:
@@ -267,18 +288,25 @@ def together(d: pd.DataFrame, weigh: dict, along: tuple[str, ...], way: str, out
             "sdc_vs_beside": odds(b[0] + b[1], v[0, 0] + v[1, 1] + 2 * v[0, 1], good)}
 
 
-def result(acc: dict, drives: pd.DataFrame) -> dict:
-    """drives: womdcut.drives.components of the split (uid, drive, independent) for every segment of the sample."""
+def frames(acc: dict, cluster: pd.Series | None = None) -> dict[str, pd.DataFrame]:
+    """The rows of collect() with the code of their segment and of the unit of the standard errors: the segment, or what `cluster` gives
+    for its uid."""
     uids = np.concatenate(acc["uids"])
-    frames = {k: pd.concat(acc[k], ignore_index=True) for k in ("main", *RANGES, "together")}
-    code = {int(u): i for i, u in enumerate(uids)}
-    frames = {k: d.assign(segment=d["uid"].map(code).astype(np.int64), unit=d["uid"].map(code).astype(np.int64)) for k, d in frames.items()}
-    whole = {k: curves(acc["records"], k) for k in ("main", *RANGES)}
-    out: dict = {"segments": len(uids), "main": {}, "lane": {}, "main_checks": {}}
-    out["together"] = {a: {way: {o: together(frames["together"], whole, along, way, o) for o in OUTCOMES} for way in WAYS} for a, along in ALONG.items()}
-    main = frames["main"]
+    segment = pd.Series(np.arange(len(uids), dtype=np.int64), index=uids)
+    unit = segment if cluster is None else pd.Series(pd.factorize(cluster.reindex(uids))[0].astype(np.int64), index=uids)
+    if (unit < 0).any():
+        raise ValueError("a segment of the rows has no unit")
+    return {k: (d := pd.concat(acc[k], ignore_index=True)).assign(segment=d["uid"].map(segment).astype(np.int64), unit=d["uid"].map(unit).astype(np.int64))
+            for k in ("main", *RANGES, "together")}
+
+
+def estimates(acc: dict, cluster: pd.Series | None = None) -> dict:
+    """`main`, `lane` (the pairs) and `together` of the rows collected. cluster: uid -> the unit of the standard errors (default: the segment)."""
+    rows, whole = frames(acc, cluster), {k: curves(acc["records"], k) for k in ("main", *RANGES)}
+    out: dict = {"segments": sum(len(u) for u in acc["uids"]), "main": {o: alone(rows["main"], whole["main"], o) for o in OUTCOMES}, "lane": {}}
+    out["together"] = {a: {way: {o: together(rows["together"], whole, along, way, o) for o in OUTCOMES} for way in WAYS} for a, along in ALONG.items()}
     for name in RANGES:
-        lane = frames[name]
+        lane = rows[name]
         out["lane"][name] = {}
         for way in WAYS:
             told = {n: int((lane[way] == i).sum()) for i, n in enumerate(LANES)}
@@ -286,42 +314,27 @@ def result(acc: dict, drives: pd.DataFrame) -> dict:
             for pair, against in PAIRS.items():
                 here[pair] = {}
                 for outcome in OUTCOMES:
-                    r, (a, b) = compare(main, lane, way, against, {"main": whole["main"], "lane": whole[name]}, outcome)
-                    e = here[pair][outcome] = events(b, ("sdcs_lane", "other_lanes" if len(against) > 1 else "neighbours_lane"))
+                    r, counted = compare(rows["main"], lane, way, against, {"main": whole["main"], "lane": whole[name]}, outcome)
+                    e = here[pair][outcome] = events(counted, ("sdcs_lane", "other_lanes" if len(against) > 1 else "neighbours_lane"))
                     if r is None:
                         e["log_odds_ratio"] = None
                         continue
                     e.update(odds(r["log"][1], r["cov"][1, 1], r["converged"]))
                     e["beyond_the_lane"] = odds(r["log"][0] - r["log"][1], r["cov"][0, 0] + r["cov"][1, 1] - 2 * r["cov"][0, 1], r["converged"])
-                    out["main"][outcome] = {**odds(r["log"][0], r["cov"][0, 0], r["converged"]), **events(a, ("sdc", "human_beside_sdc"))}
-    out["main_checks"] = main_checks(acc, main, whole["main"], drives.set_index("uid"))
     return out
 
 
-def main_checks(acc: dict, main: pd.DataFrame, weigh: tuple[np.ndarray, np.ndarray], drives: pd.DataFrame) -> dict:
-    """The main comparison with other units and with the weights estimated anew."""
-    def one(d: pd.DataFrame, w: tuple[np.ndarray, np.ndarray], outcome: str) -> tuple[dict | None, dict]:
-        t = block(d, (d["sdc"] == 1).to_numpy(), w, outcome)
-        return fit([t]), t
-
-    known = drives.reindex(main["uid"].to_numpy())
-    if known["drive"].isna().any():
-        raise ValueError("a segment of the rows has no drive")
-    by_drive = main.assign(unit=pd.factorize(known["drive"].to_numpy())[0])
-    part = parts_of(main["uid"].to_numpy())
+def main_checks(acc: dict, drives: pd.DataFrame) -> dict:
+    """The main comparison with other units and with the weights estimated anew. drives: womdcut.drives.components of the split (uid, drive,
+    independent) for every segment of the sample."""
+    main, weigh, known = frames(acc)["main"], curves(acc["records"], "main"), drives.set_index("uid")
+    by_drive = frames(acc, known["drive"])["main"]
+    apart, part = known["independent"].reindex(main["uid"].to_numpy()).to_numpy(bool), parts_of(main["uid"].to_numpy())
     out: dict = {"by_drive": {}, "independent_segments": {}, "jackknife": {"parts": PARTS}}
     for outcome in ("completed", "attempts"):
-        r, t = one(by_drive, weigh, outcome)
-        out["by_drive"][outcome] = {**odds(r["log"][0], r["cov"][0, 0], r["converged"]), **events(t, ("sdc", "human_beside_sdc"))}
-        d = main[known["independent"].to_numpy(bool)]
-        r, t = one(d, weigh, outcome)
-        out["independent_segments"][outcome] = {**odds(r["log"][0], r["cov"][0, 0], r["converged"]), **events(t, ("sdc", "human_beside_sdc"))}
-        logs = []
-        for p in range(PARTS):
-            r, _ = one(main[part != p], curves(acc["records"], "main", without=p), outcome)
-            logs.append(float(r["log"][0]) if r is not None and r["converged"] else np.nan)
-        logs = np.asarray(logs)
-        full = one(main, weigh, outcome)[0]
-        good = bool(np.isfinite(logs).all())
-        out["jackknife"][outcome] = odds(full["log"][0], (PARTS - 1) / PARTS * float(((logs - logs.mean()) ** 2).sum()) if good else np.nan, good)
+        out["by_drive"][outcome], out["independent_segments"][outcome] = alone(by_drive, weigh, outcome), alone(main[apart], weigh, outcome)
+        logs = [alone(main[part != p], curves(acc["records"], "main", without=p), outcome)["log_odds_ratio"] for p in range(PARTS)]
+        full, logs = alone(main, weigh, outcome)["log_odds_ratio"], np.array(logs, dtype=float)
+        good = full is not None and bool(np.isfinite(logs).all())
+        out["jackknife"][outcome] = odds(full, (PARTS - 1) / PARTS * float(((logs - logs.mean()) ** 2).sum()), good) if good else {"log_odds_ratio": None}
     return out

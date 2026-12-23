@@ -155,6 +155,7 @@ class Part(NamedTuple):
     alike: pd.DataFrame       # the same rows as womdcut.like_for_like takes them (s46.alike)
     raw: pd.DataFrame         # the rows as stored: every follower and target lane (s46.companions)
     attempts: pd.DataFrame    # scripts/s25_attempts.py
+    records: pd.DataFrame     # scripts/s25_attempts.py
 
 
 def read_parts(s46: ModuleType, drop: set[int], blind: np.random.Generator | None = None) -> Iterator[Part]:
@@ -164,7 +165,7 @@ def read_parts(s46: ModuleType, drop: set[int], blind: np.random.Generator | Non
         raw, att, rec = s46.companions(path, filters)
         d = h1_rows(d, drop).reset_index(drop=True)
         x = s46.alike(d, raw, att, rec, s46.lane_changes(path))
-        yield Part(*((d, x) if blind is None else relabelled(d, x, blind)), raw, att)
+        yield Part(*((d, x) if blind is None else relabelled(d, x, blind)), raw, att, rec)
 
 
 def relabelled(d: pd.DataFrame, x: pd.DataFrame, rng: np.random.Generator) -> tuple[pd.DataFrame, pd.DataFrame]:

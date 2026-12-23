@@ -58,13 +58,19 @@ def part(d: pd.DataFrame, lost: bool = False) -> s62.nh.Part:
                          end=19.9, place=lambda z: PLACE[z["object_id"]], side=lambda z: SIDE[z["object_id"]],
                          along=lambda z: (z["object_id"] < 4).astype(int))], ignore_index=True).fillna({"side": 0.0})
     n = len(ids)
-    rec = pd.DataFrame({"uid": ids["uid"], "object_id": ids["object_id"], "length": 4.5, "t_last": 19.9, "run_start": [[0.0]] * n,
+    rec = pd.DataFrame({"uid": ids["uid"], "object_id": ids["object_id"], "is_sdc": ids["object_id"] == 0, "length": 4.5, "t_last": 19.9, "run_start": [[0.0]] * n,
                         "run_end": [[v] for v in ids["end"]], "grid_t": [GRID] * n, "with_sdc": [np.full(40, v) for v in ids["along"]],
                         "place_lon": [np.full(40, v) for v in ids["place"]], "place_lat": [np.full(40, v) for v in ids["side"]],
                         "expected_dist": [np.full(40, 20.0 if i % 10 else 70.0) for i in range(n)]})
     ev = pd.DataFrame({"uid": tries["uid"], "object_id": tries["cutter_id"], "t_on": 2.1, "t_touch": 3.0, "t_x": 4.0, "valid": done})
     b = s62.s46.bands(d)
-    return s62.nh.Part(d, s62.s46.alike(b, d, att, rec, ev), d, att)
+    return s62.nh.Part(d, s62.s46.alike(b, d, att, rec, ev), d, att, rec)
+
+
+def lanes(rows: pd.DataFrame, beside: pd.DataFrame) -> np.ndarray:
+    """In the place of womdcut.lane_match.tell_by_map: follower 3, 25 m behind the ego, is in the lane of follower 1 beside it."""
+    assert set(rows["follower_id"]) == {3} and set(beside["object_id"]) == {1, 2}
+    return np.ones(len(rows), dtype=int)
 
 
 def analysed(lost: bool) -> dict:
@@ -74,7 +80,7 @@ def analysed(lost: bool) -> dict:
     near = {limit: {h: {"n_sdc": 1, "n_hdv": 9} if h == "H4" else dict(r) for h, r in resp.items()} for limit in REFERENCE["near"]}
     reference = {**REFERENCE, "H": {h: {"estimate": 0.5 if h == "H1" else 0.1, "se": 0.05} for h in ("H1", "H2", "H3", "H4", "H5")}}
     return s62.analyse((part(d[(d["uid"] >= a) & (d["uid"] < a + 600)], lost) for a in range(0, 2400, 600)), (resp, near),
-                       pd.Series(uid // 8, index=uid), pd.Series(np.where(uid % 3 == 0, "boston", "las_vegas"), index=uid), reference)
+                       pd.Series(uid // 8, index=uid), pd.Series(np.where(uid % 3 == 0, "boston", "las_vegas"), index=uid), reference, lanes)
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -90,7 +96,7 @@ def result(few_draws) -> dict:
 
 
 def test_every_planned_block_is_there(result):
-    assert list(result) == ["family", "registered", "like_for_like", "beyond_the_lane", "by_city", "attempts", "rows", "responses", "responses_near_the_ego"]
+    assert list(result) == ["family", "registered", "like_for_like", "beyond_the_lane", "lane", "by_city", "attempts", "rows", "responses", "responses_near_the_ego"]
     assert list(result["family"]["tests"]) == ["N1", "N2", "reading"]
     assert set(result["by_city"]) == {"boston", "las_vegas"} and set(result["responses"]) == {"H2", "H3", "H4", "H5"}
     json.dumps(result)
@@ -121,6 +127,15 @@ def test_the_main_estimate_over_the_control_of_the_lane():
     assert [r["log_ratio"], r["womd"]["log_ratio"], r["over_womd"]["log_ratio"]] == pytest.approx([0.7, -0.1, 0.8])
     assert [r["se"], r["over_womd"]["se"]] == pytest.approx([0.3 * 2 ** 0.5, 0.6])
     assert s62.beyond_the_lane(like(0.9, None), like(0.4, 0.5)) is None
+
+
+def test_the_lane_model_holds_the_main_estimate_and_womds_ratios(result):
+    main, ours, theirs = result["lane"]["main"]["completed"], s62.lane_ratios(result["lane"]), s62.lane_ratios(REFERENCE["lane"])
+    n1 = result["family"]["tests"]["N1"]
+    assert (main["log_odds_ratio"], main["se"]) == (pytest.approx(n1["log_odds_ratio"], abs=1e-7), pytest.approx(n1["se"], rel=1e-6))
+    assert ours.keys() == theirs.keys() and len(ours) == 2 * 2 * 3 * 3 + 3 * 2 * 2 * 3
+    assert all("over_womd" in r for r in ours.values()) and all(r["log_odds_ratio"] is None for r in ours.values())       # nobody in the ego's lane here
+    assert result["lane"]["lane"]["behind_15_45_m"]["map"]["rows_at_instants_with_an_event"]["neighbour"] > 100
 
 
 def test_the_planted_odds_ratios_come_out_where_they_were_planted(result):
@@ -165,12 +180,21 @@ def test_womd_reference_reads_the_results_as_they_are_stored():
 
 
 def test_womd_results_under_a_deviation_come_first(tmp_path):
-    for name in ("confirmatory.json", "cutin_checks.D3.json", "headway_recovery.json", "headway_recovery.D4.json"):
+    for name in ("confirmatory.json", "cutin_checks.D3.json", "headway_recovery.json", "headway_recovery.D4.json", "lane_match.D5.json"):
         (tmp_path / name).touch()
     with pytest.raises(FileNotFoundError, match="cutin_checks.D4.json"):
         s62.womd_files(tmp_path)
     (tmp_path / "cutin_checks.D4.json").touch()
-    assert [p.name for p in s62.womd_files(tmp_path).values()] == ["confirmatory.json", "cutin_checks.D4.json", "headway_recovery.D4.json"]
+    assert "lane" in s62.womd_files(tmp_path)
+    assert [p.name for p in s62.womd_files(tmp_path).values()] == ["confirmatory.json", "cutin_checks.D4.json", "headway_recovery.D4.json",
+                                                                 "lane_match.D5.json"]
+
+
+def test_without_deviation_d5_the_lane_has_no_counterpart(tmp_path):
+    for f in s62.womd_files(REPO / "results" / "dev").values():
+        if f.name != "lane_match.json":
+            (tmp_path / f.name).write_text(f.read_text())
+    assert s62.womd_reference(tmp_path) == {**REFERENCE, "lane": None}
 
 
 def test_logs_shared_with_mini_are_pinned_by_name():
