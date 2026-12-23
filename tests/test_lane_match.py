@@ -186,6 +186,39 @@ def test_without_the_cutters_that_were_behind_the_sdc() -> None:
         assert without["events_in_those_strata"]["sdc"] == every["events_in_those_strata"]["sdc"]
 
 
+def test_a_neighbours_lane_that_only_a_possible_cutter_tells() -> None:
+    """Without the vehicles that may cut in themselves nobody is beside the SDC here: no neighbour's lane is left farther ahead."""
+    x, records = world(1.5, 1.0, 900, seed=17)
+    told: list[int] = []
+
+    def tell(rows: pd.DataFrame, beside: pd.DataFrame) -> np.ndarray:
+        told.append(len(beside))
+        lane = rows["follower_id"].map({200: 0, 201: 1, 202: 2}).to_numpy()
+        return lane if len(beside) else np.where(lane == 1, 2, lane)
+
+    acc: dict = {}
+    lm.collect(acc, x.assign(cutter_id=np.where(x["follower_id"] == SDC, BESIDE, x["cutter_id"])), records, tell)       # the vehicle beside it is the SDC's possible cutter
+    r = lm.estimates(acc)
+    every, without = r["together"]["ahead"]["map"]["completed"], r["variants"]["neighbours_without_possible_cutters"]["completed"]
+    assert told[0] > 0 and told[1] == 0 and every["events_in_those_strata"]["other"] < without["events_in_those_strata"]["other"]
+    assert every["events_in_those_strata"]["own"] == without["events_in_those_strata"]["own"]
+    acc = {}
+    lm.collect(acc, x, records, tell)                                                       # here it is no possible cutter: nothing changes
+    r = lm.estimates(acc)
+    assert r["variants"]["neighbours_without_possible_cutters"]["completed"] == r["together"]["ahead"]["map"]["completed"]
+
+
+def test_the_control_alone_has_the_standard_error_of_d4() -> None:
+    x, records = world(1.3, 1.1, 1500, seed=18)
+    acc: dict = {}
+    lfl.collect(acc, x)
+    want = lfl.result(acc, 20)["lane_control"]["outside_junctions"]
+    got = run([(x, records)])["lane"]["ahead_15_40_m"]["place"]["sdc_vs_others"]
+    for outcome in lm.OUTCOMES:
+        assert got[outcome]["log_odds_ratio"] == pytest.approx(want[outcome]["conditional_logit"]["log_odds_ratio"], abs=1e-7)
+        assert got[outcome]["se"] == pytest.approx(want[outcome]["conditional_logit"]["se"], rel=1e-6)
+
+
 def test_covariates_that_do_nothing_change_little() -> None:
     r = run([world(1.4, 1.2, 4000, seed=16)])
     with_, one = r["variants"]["covariates"]["completed"], r["together"]["ahead"]["map"]["completed"]
@@ -232,6 +265,7 @@ def test_units_and_jackknife() -> None:
     j = one["jackknife"]
     assert j["parts"] == lm.PARTS and 0.7 < j["completed"]["se"] / one["by_drive"]["completed"]["se"] < 1.4
     assert j["completed"]["log_odds_ratio"] == pytest.approx(one["by_drive"]["completed"]["log_odds_ratio"])
+    assert one["one_by_one"]["completed"]["se"] == pytest.approx(one["by_drive"]["completed"]["se"], rel=0.03)
 
 
 def test_a_segment_without_a_drive_is_an_error() -> None:

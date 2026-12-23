@@ -35,10 +35,13 @@ ESTIMATES conditional logit within the instant with H1's bands (womdcut.clogit),
             own_lane_within_15_m    also the human followers in the SDC's lane up to 15 m ahead of it, at the place of the SDC itself
             lane_by_distance        the factor of the lane apart for the followers 15 to 30 m and 30 to 60 m ahead; `beyond_the_lane` goes with the first
             never_behind_the_sdc    the followers ahead only with cutters that have not been behind the SDC before in the segment
+            neighbours_without_possible_cutters    a neighbour's lane is not told by a vehicle that is a possible cutter itself at the instant: such a
+                                    vehicle may be about to leave that lane
 OUTCOMES  completed, completed_unweighted, attempts, as in like_for_like. Weights: D4's; for the followers of RANGES the curves of D4's
           control, by lane (told by place) and expected distance, from the rows of the same range.
 Checks of the main comparison itself: standard errors over drives (womdcut.drives) in place of segments, the segments that share no
-instant with another one alone, and a jackknife over PARTS of the segments that estimates the curves behind the weights anew each time.
+instant with another one alone, a jackknife over PARTS of the segments that estimates the curves behind the weights anew each time, and one
+that leaves out one segment at a time and keeps the weights.
 
     acc, tell = {}, from_store(store.read_index(split))
     for each part of whole scenarios:   collect(acc, record_loss.columns(...) with COVARIATES and follower_id, records, tell)
@@ -68,7 +71,8 @@ PAIRS = {"sdc_vs_neighbour": (1,), "sdc_vs_others": (1, 2)}               # the 
 ALONG = {"ahead": ("ahead_15_60_m",), "ahead_and_behind": ("ahead_15_60_m", "behind_15_45_m")}      # RANGES of the followers of `together`
 OWN_NEAR = "own_0_15_m"                                                  # the human followers in the SDC's lane up to BESIDE m ahead of it
 SOURCES = ("main", "ahead_15_60_m", "behind_15_45_m", OWN_NEAR)         # whose curves their weights come from
-VARIANTS = ("covariates", "own_lane_within_15_m", "lane_by_distance", "never_behind_the_sdc")
+VARIANTS = ("covariates", "own_lane_within_15_m", "lane_by_distance", "never_behind_the_sdc", "neighbours_without_possible_cutters")
+NO_CUTTERS = "map_no_cutters"                                           # the lanes told by the map for the last of them
 PLACE_BINS = (-30.0, -15.0, 15.0, 30.0)                                 # m along the SDC's heading
 HERE, FARTHEST = 2, 4                                                   # the bin at the SDC itself and the one 30 to 60 m ahead
 LINKS, REACH = 4, 100.0                                                 # how far a lane is followed: links, m beyond its end
@@ -214,13 +218,15 @@ def collect(acc: dict, x: pd.DataFrame, records: pd.DataFrame, tell: Callable[[p
     every = pd.concat([*rows.values(), both[far].drop(columns="source")])
     every = every[~every.index.duplicated()]
     beside = beside_the_sdc(records, every[["uid", "step"]])
-    codes = pd.DataFrame({"map": tell(every, beside), "place": tell_by_place(every, beside)}, index=every.index)
+    could = pd.MultiIndex.from_frame(d.loc[near & (d["group"] <= 2).to_numpy(), ["uid", "step", "cutter_id"]])
+    others = beside[~pd.MultiIndex.from_frame(beside[["uid", "step", "object_id"]]).isin(could)]
+    codes = pd.DataFrame({"map": tell(every, beside), "place": tell_by_place(every, beside), NO_CUTTERS: tell(every, others)}, index=every.index)
     for name, q in rows.items():
         acc.setdefault(name, []).append(q.join(codes))
     at_hand = ((both["sdc"] != 1) & (both["source"] == 0)).astype(int)         # the SDC is in its lane, those beside it in a neighbour's
     since = first_behind(records, both["uid"].unique()).reindex(pd.MultiIndex.from_frame(both[["uid", "cutter_id"]])).to_numpy(float)
     acc.setdefault("together", []).append(both.assign(was_behind=since < both["step"].to_numpy(),
-                                                      **{way: np.where(far, codes[way].reindex(both.index).fillna(0), at_hand).astype(int) for way in WAYS}))
+                                                      **{way: np.where(far, codes[way].reindex(both.index).fillna(0), at_hand).astype(int) for way in codes}))
 
 
 def parts_of(uid: np.ndarray) -> np.ndarray:
@@ -291,6 +297,7 @@ def compare(main: pd.DataFrame, lane: pd.DataFrame, way: str, against: tuple[int
 def together(d: pd.DataFrame, weigh: dict, along: tuple[str, ...], way: str, outcome: str, variant: str | None = None) -> dict:
     """The three ratios of the followers of the main comparison and those of the ranges `along` in one model: an effect of the SDC, of the
     lane and of the place along the road, and H1's bands, within the instant. variant: one of VARIANTS."""
+    way = NO_CUTTERS if variant == "neighbours_without_possible_cutters" else way
     use = [0, *(SOURCES.index(a) for a in along), *([SOURCES.index(OWN_NEAR)] if variant == "own_lane_within_15_m" else [])]
     keep = np.isin(d["source"], use) & (d[way] != UNTOLD).to_numpy()
     if variant == "never_behind_the_sdc":
@@ -361,7 +368,8 @@ def estimates(acc: dict, cluster: pd.Series | None = None) -> dict:
                     if r is None:
                         e["log_odds_ratio"] = None
                         continue
-                    e.update(odds(r["log"][1], r["cov"][1, 1], r["converged"]))
+                    own = fit([counted])                                     # by itself, as D4's control; together only for the ratio
+                    e.update(odds(own["log"][0], own["cov"][0, 0], own["converged"]))
                     e["beyond_the_lane"] = odds(r["log"][0] - r["log"][1], r["cov"][0, 0] + r["cov"][1, 1] - 2 * r["cov"][0, 1], r["converged"])
     return out
 
@@ -372,11 +380,17 @@ def main_checks(acc: dict, drives: pd.DataFrame) -> dict:
     main, weigh, known = frames(acc)["main"], curves(acc["records"], "main"), drives.set_index("uid")
     by_drive = frames(acc, known["drive"])["main"]
     apart, part = known["independent"].reindex(main["uid"].to_numpy()).to_numpy(bool), parts_of(main["uid"].to_numpy())
-    out: dict = {"by_drive": {}, "independent_segments": {}, "jackknife": {"parts": PARTS}}
+    out: dict = {"by_drive": {}, "independent_segments": {}, "jackknife": {"parts": PARTS}, "one_by_one": {}}
     for outcome in ("completed", "attempts"):
         out["by_drive"][outcome], out["independent_segments"][outcome] = alone(by_drive, weigh, outcome), alone(main[apart], weigh, outcome)
         logs = [alone(main[part != p], curves(acc["records"], "main", without=p), outcome)["log_odds_ratio"] for p in range(PARTS)]
         full, logs = alone(main, weigh, outcome)["log_odds_ratio"], np.array(logs, dtype=float)
         good = full is not None and bool(np.isfinite(logs).all())
         out["jackknife"][outcome] = odds(full, (PARTS - 1) / PARTS * float(((logs - logs.mean()) ** 2).sum()), good) if good else {"log_odds_ratio": None}
+        t = block(main, (main["sdc"] == 1).to_numpy(), weigh, outcome)
+        units = np.unique(t["unit"][t["k"] > 0])
+        each = [fit([{k: v[t["unit"] != u] for k, v in t.items()}]) for u in units] if len(units) > 1 else [None]
+        good = full is not None and all(r is not None and r["converged"] for r in each)
+        logs = np.array([r["log"][0] for r in each]) if good else np.zeros(0)
+        out["one_by_one"][outcome] = odds(full, (len(units) - 1) / len(units) * float(((logs - logs.mean()) ** 2).sum()), True) if good else {"log_odds_ratio": None}
     return out
