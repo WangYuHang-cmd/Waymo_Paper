@@ -65,7 +65,7 @@ def starts_around(starts: np.ndarray, step: int) -> np.ndarray:
 def weights(starts: np.ndarray, around: list[np.ndarray], drawn: np.ndarray) -> np.ndarray:
     """D3 for the starts `drawn`; around: the S_j of the car."""
     one = 1.0 / starts.size
-    return one / (one + sum(np.isin(drawn, q) / q.size for q in around))
+    return one / (one + sum((np.isin(drawn, q) / q.size for q in around), np.zeros(drawn.size)))
 
 
 def draw_car(starts: np.ndarray, steps: np.ndarray, rng: np.random.Generator) -> pd.DataFrame:
