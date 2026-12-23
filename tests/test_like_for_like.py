@@ -318,3 +318,108 @@ def test_no_event_gives_no_number() -> None:
         assert d["completed"][how]["log_odds_ratio"] is None and d["completed"][how]["events_in_those_strata"]["sdc"] == 0
         assert d["attempts"][how] == {"log_odds_ratio": None, "events_in_those_strata": {"sdc": 0, "hdv": 0}}
     json.dumps(r, allow_nan=False)
+
+
+# ---- gaps found by single changes of the code (for tests/test_like_for_like.py of commit 4580b4f) ----------------------------
+
+def shorter(x: pd.DataFrame) -> pd.DataFrame:
+    """Rows of some() whose records end from 0.3 s on where nothing happens: weights that are not 1 (in some() no record ends before 7 s)."""
+    quiet = ((x["y"] == 0) & x["touch"].isna()).to_numpy()
+    return x.assign(left=np.where(quiet, np.random.default_rng(1).uniform(0.3, 12.0, len(x)), x["left"]))
+
+
+def test_weights_and_records_of_each_kind_of_road() -> None:
+    x = shorter(some(5, n=4000))
+    x["need"] = np.where(x["y"] == 1, np.random.default_rng(1).uniform(2.5, 6.9, len(x)), np.nan)
+    r = run(x, n_boot=5)
+    for road in lfl.ROADS:
+        q = weighted(x if road == "all_rows" else x[x["junction"] == 0])
+        assert q["cut_in"].max() > 1.2
+        for i, g in enumerate(rl.GROUPS):
+            k = q[q["group"] == i]
+            assert r["records"][road]["rows"][g] == {"all": len(k), "near": int(k["near"].sum())}
+            k = k[k["near"]]
+            for what, event, w in (("completed", "done", "cut_in"), ("attempts", "tried", "attempt")):
+                v = k.loc[k[event], w]
+                assert r["weight"][road][what][g] == {"mean": round(float(v.mean()), 4), "max": round(float(v.max()), 4), "n": len(v)}
+    for i, g in enumerate(rl.GROUPS):
+        v = x.loc[(x["group"] == i) & x["near"] & (x["y"] == 1), "need"]
+        assert list(r["need_s"][g].values()) == np.round(np.percentile(v, [5, 50, 95]), 2).tolist()
+
+
+def test_the_main_comparison_with_weights_of_its_own_road() -> None:
+    x = shorter(some(0, n=4000))
+    got = run(x, n_boot=5)["designs"]["outside_junctions"]["beside_sdc"]
+    near = weighted(x[x["junction"] == 0])
+    near = near[near["near"]]
+    for what, (event, w) in OUTCOMES.items():
+        check(got[what], slow_design("beside_sdc", near if event == "done" else near[~near["inside"]]), event, w, False)
+
+
+def test_the_intervals_of_the_bootstrap() -> None:
+    rng = np.random.default_rng(9)
+    p = {"unit": np.arange(400), "num": rng.exponential(1.0, 400), "den": rng.exponential(1.3, 400), "events": {"sdc": 1, "hdv": 1}}
+    r = lfl.bootstrap(p, 1000, 4000, seed=3)
+    log, se = r["log_odds_ratio"], r["se"]
+    assert r["odds_ratio"] == round(math.exp(log), 4) and r["ci95"] == [round(math.exp(log + z * se), 4) for z in (-1.96, 1.96)]
+    assert np.allclose(np.log(r["percentile_ci"]), [log - 1.96 * se, log + 1.96 * se], atol=0.2 * se)
+
+
+def test_units_whose_weighted_events_exceed_their_rows_still_count() -> None:
+    """A recorded cut-in that stands for more than one can exceed the rows of its stratum: n0 - e0 < 0 and both sums <= 0."""
+    p = {"unit": np.arange(4), "num": np.array([2.0, 1.0, -0.2, 0.5]), "den": np.array([1.0, 1.5, 0.0, 0.7]), "events": {"sdc": 1, "hdv": 1}}
+    assert lfl.bootstrap(p, 10, 50, seed=0)["log_odds_ratio"] == pytest.approx(math.log(3.3 / 3.2), abs=1e-12)
+
+
+def test_the_steps_outside_junctions() -> None:
+    x = some(3, n=6000)
+    r = run(x, n_boot=5)["steps"]
+    for rows, m in (("registered", np.ones(len(x), dtype=bool)), ("near", x["near"].to_numpy())):
+        for name in lfl.STEPS:
+            q = slow_design(name, x[m & (x["junction"] == 0).to_numpy()])
+            want, n = slow_mh(q, ["uid", "gb", "vb"], (q["y"] == 1).to_numpy(), np.ones(len(q)))
+            got = r[rows]["outside_junctions"][name]
+            assert got["log_odds_ratio"] == pytest.approx(want, abs=1e-12) and got["events_in_those_strata"] == n
+
+
+@pytest.mark.parametrize("what", ["completed", "attempts"])
+def test_places_on_all_rows_with_the_junction_as_covariate(what: str) -> None:
+    x = shorter(some(4, n=5000, n_seg=40))
+    x = x[(x["sdc"] == 0) | (x["uid"] % 2 == 0)]                                    # half of the segments without a cutter in front of the SDC
+    got = run(x, n_boot=5)["by_place"]["all_rows"][what]
+    q, (event, w) = weighted(x), OUTCOMES[what]
+    q = q[q["near"] & (q["group"] != 3) & ((what == "completed") | ~q["inside"])]
+    lon, own_lane = q["lon"], (q["group"] == 2) & q["lon"].between(-15, 15)
+    place = np.select([q["group"] == 0, q["group"] == 1, own_lane], [0, 1, 2], 3 + np.digitize(lon, [-45, -30, 0, 30, 45]))
+    now = q.assign(place=place).groupby(["uid", "t"])
+    keep = (now[event].transform("any") & (now["place"].transform("nunique") > 1)).to_numpy(bool)
+    q, place = q[keep], place[keep]
+    b = np.column_stack([*(place == i for i in (0, *range(2, 9))), q["junction"] == 1, *(q["gb"] == i for i in range(1, 5)), *(q["vb"] == i for i in range(1, 3))])
+    ref = clogit.fit(b.astype(float), np.ones(len(q)), np.where(q[event], q[w], 0.0), q.groupby(["uid", "t"]).ngroup().to_numpy(), q["uid"].to_numpy())
+    for j, k in enumerate(("sdc", "in_the_sdcs_lane_within_15_m", *lfl.PLACES)):
+        assert got[k]["log_odds_ratio"] == pytest.approx(ref["beta"][j], abs=1e-5) and got[k]["se"] == pytest.approx(math.sqrt(ref["cov"][j, j]), rel=1e-4)
+
+
+def test_the_next_lane_ends_at_five_and_a_half_metres() -> None:
+    x = pd.DataFrame({"sdc": 0, "group": 1, "lon": 0.0, "lat": [1.5, 5.49, 5.5, -5.49, -5.5, 5.49], "to_left": [1, 1, 1, 0, 0, 0]})
+    assert lfl.followers(x, "beside_not_from_the_sdcs_lane").tolist() == [False, False, True, False, True, True]
+
+
+def test_every_interval_has_all_draws_over_all_segments(monkeypatch: pytest.MonkeyPatch) -> None:
+    acc: dict = {}
+    lfl.collect(acc, some(2))
+    real, drawn = np.random.default_rng, []
+
+    class Counting:
+        def __init__(self, seed: int) -> None:
+            self.rng = real(seed)
+            drawn.append([0, set()])
+
+        def multinomial(self, n: int, p: np.ndarray, size: int) -> np.ndarray:
+            drawn[-1][0] += size
+            drawn[-1][1].add(n)
+            return self.rng.multinomial(n, p, size=size)
+
+    monkeypatch.setattr(lfl.np.random, "default_rng", Counting)
+    lfl.result(acc, 450)
+    assert len(drawn) > 50 and all(k == 450 and n == {60} for k, n in drawn)

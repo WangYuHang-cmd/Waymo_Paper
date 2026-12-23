@@ -188,3 +188,51 @@ def test_columns_from_the_tables() -> None:
     for bad in ({"with_sdc": [zeros] * 5}, {"place_lon": [np.full(40, 1.0)] * 5}, {"place_lat": [np.full(40, 1.0)] * 5}):
         with pytest.raises(ValueError, match="not in its own place"):
             rl.columns(rows, rec.assign(**bad), ev, none)
+
+
+# ---- gaps found by single changes of the code (to be appended to tests/test_record_loss.py) ---------------------------------
+
+def _all_ahead_of_the_sdc(expected: list[float], run_end: float = 7.2) -> pd.DataFrame:
+    """columns() of one row per cutter in front of the SDC (object 1), whose expected distances from it are given."""
+    n, grid = len(expected), np.arange(0.0, 20.0, 0.5)
+    rec = pd.DataFrame({"uid": 1, "object_id": [1, *range(10, 10 + n)], "length": 4.5, "t_last": 19.9, "run_start": [[0.0]] * (n + 1),
+                        "run_end": [[19.9]] + [[run_end]] * n, "grid_t": [grid] * (n + 1), "with_sdc": [np.ones(40, int)] * (n + 1),
+                        "expected_dist": [np.zeros(40)] + [np.full(40, e) for e in expected], "place_lon": [np.zeros(40)] + [np.full(40, 20.0)] * n, "place_lat": [np.zeros(40)] * (n + 1)})
+    rows = pd.DataFrame({"uid": 1, "t": 2.0, "cutter_id": np.arange(10, 10 + n), "side": "left", "follower_id": 1, "sdc": 1, "y": 0, "gb": 0,
+                         "vb": 1, "junction": 0})
+    ev = pd.DataFrame({"uid": [1], "object_id": [10], "t_on": [9.0], "t_touch": [9.5], "t_x": [10.0], "valid": [True]})
+    return rl.columns(rows, rec, ev, pd.DataFrame({"touch": np.full(n, np.nan), "reach": np.nan, "inside": False}))
+
+
+def test_the_bands_of_the_expected_distance() -> None:
+    x = _all_ahead_of_the_sdc([0.0, 14.9, 15.1, 29.9, 30.1, 44.9, 45.1, 60.0, 60.1])
+    assert x["cell"].tolist() == [0, 0, 1, 1, 2, 2, 3, 3, 4] and x["near"].tolist() == [True] * 8 + [False]
+
+
+def test_a_record_that_ends_one_second_before_the_segment_is_lost() -> None:
+    assert _all_ahead_of_the_sdc([10.0], run_end=18.9)["lost"].all() and not _all_ahead_of_the_sdc([10.0], run_end=19.0)["lost"].any()
+
+
+def test_the_near_curve_leaves_the_far_rows_out() -> None:
+    x = pd.DataFrame({"cell": [6, 9, 9], "group": 1, "near": [True, False, False], "left": [8.0, 1.0, 1.0], "lost": True, "touch": np.nan})
+    acc: dict = {}
+    rl.collect(acc, x)
+    got = rl.summary(acc)["still_on_record"]["human_beside_sdc"]
+    assert got["near"] == [1.0] * 6 and got["all"][1] < 0.5
+
+
+def test_tries_among_several_attempts() -> None:
+    raw = pd.DataFrame({"uid": 1, "t": [1.0, 1.0, 1.5], "cutter_id": 7, "side": "left", "follower_id": [3, 4, 3], "lane_b": 20, "lag_dist": [12.0, 30.0, 12.0]})
+    att = pd.DataFrame({"uid": 1, "cutter_id": [8, 7, 7], "side": "left", "t_on": [1.2, 1.0, 1.3], "corridor_b": [[20]] * 3, "t_reach": [9.0, 2.7, 3.3],
+                        "t_end": [2.0, 1.2, 1.5], "reach_max": [0.9, 0.6, 0.2]})                       # the first has no row of its cutter
+    got = ar.tries(raw, raw, att)
+    assert len(got) == 3 and got["touch"][0] == pytest.approx(1.7) and got["reach"][0] == 0.6 and got["touch"][1:].isna().all()
+    assert got["inside"].tolist() == [False, False, True]                              # not at its onset, but at its last instant
+    assert ar.tries(raw[1:], raw, att)["touch"].isna().all()                             # the nearest follower is not among the rows
+
+
+def test_the_first_of_two_lane_changes_in_the_same_half_second() -> None:
+    rows = pd.DataFrame({"uid": 7, "cutter_id": [3], "t": [2.5], "side": "left", "y": [1]})
+    ev = pd.DataFrame({"uid": 7, "object_id": 3, "side": "left", "t_on": [2.9, 2.6], "t_touch": [5.0, 3.9], "t_x": [6.0, 4.7], "valid": True})
+    need, line = rl.needed(rows, ev)
+    assert need[0] == pytest.approx(4.7 + 1.0 - 2.5) and line[0] == pytest.approx(3.9 - 2.5)
