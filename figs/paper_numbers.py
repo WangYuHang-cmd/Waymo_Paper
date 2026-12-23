@@ -49,8 +49,18 @@ Keys are dotted, <subject>.<sample>.<detail>, sample = conf (confirmation part),
                                cut-ins behind them; lane.S.both... the same with the followers 15 to 45 m behind the SDC as well
   lane.S.pair.<range>.next|others   by pairs: the SDC's lane against a neighbour's or all others; range = near (15-40 m ahead), ahead (15-60 m),
                                behind (15-45 m): or, ci; .rest, the main comparison over it
-  lane.S.check.drive|apart|jack     the main comparison of D4 with standard errors over drives, on the segments that share no time with
-                               another one, and by a jackknife that estimates the weights anew: or, ci
+  lane.S.adj|own15|bydist|fresh|calm.<ratio>   variants of it: more covariates; followers in the SDC's lane within 15 m of it as well; the factor of
+                               the lane apart for 15-30 m and 30-60 m (.far); without cutters that have been behind the SDC; the neighbours'
+                               lanes told without the vehicles that may be about to leave them: or, ci; .try attempts
+  lane.S.check.drive|apart|jack|one     the main comparison of D4 with standard errors over drives, on the segments that share no time with
+                               another one, by a jackknife that estimates the weights anew, and with one segment left out at a time: or, ci
+  kerb.S.beside|along          D4's main comparison, and the same with the human followers at all places along the road, with (.lanes; along:
+                               .byplace) and without the number of lanes to the kerb held constant (womdcut/beside.py): or, ci, nsdc,
+                               nbeside, nelse; .try attempts; kerb.S.rows.sdc|hdv.none|one|two|more  share of the rows by lanes to the kerb
+  yard.sdc|human|beside|cutter   D4's control with others in the place of the SDC (s55, development subset): the SDC itself, every human
+                               driver, those beside the SDC, those with a possible cutter of their own: or, ci, nin, nout; .try attempts
+  lsim.<traffic>.<estimate>    simulated traffic in which nobody knows the SDC (s56): main, control, own, beyond, total, and behind.own, ... with
+                               the followers behind it; speed the SDC's against everybody's
   kept.S.<follower>.t1 ... t6  share of the cutters of H1's rows still on record; .near those expected to stay within 60 m; .line after
                                they touched the line, and n; follower = sdc, beside, along, other
   weight.S.<follower>          mean, max of a cut-in's weight outside junctions (.try: an attempt's); need, median length of record it takes
@@ -145,6 +155,17 @@ PLACES = {"behind_more_than_45_m": "back45", "behind_30_45_m": "back30", "behind
 LANE_ALONG = {"ahead": "", "ahead_and_behind": "both."}              # deviation D5 (womdcut/lane_match.py)
 LANE_WAYS = {"map": "", "place": ".place"}
 LANE_RATIOS = {"lane": "own", "beyond_the_lane": "beyond", "sdc_vs_beside": "total"}
+LANE_VARIANTS = {"covariates": "adj", "own_lane_within_15_m": "own15", "lane_by_distance": "bydist", "never_behind_the_sdc": "fresh",
+                 "neighbours_without_possible_cutters": "calm"}
+LANE_CHECKS = {"by_drive": "drive", "independent_segments": "apart", "jackknife": "jack", "one_by_one": "one"}
+KERB = {"beside": "beside", "beside, lanes": "beside.lanes", "along_the_road": "along", "along_the_road, lanes": "along.lanes",
+        "along_the_road, lanes by place": "along.byplace"}                       # womdcut/beside.py, ESTIMATORS
+KERB_LANES = {"none": "none", "one": "one", "two": "two", "three_or_more": "more"}
+KERB_EVENTS = {"sdc": "nsdc", "human_beside_sdc": "nbeside", "human_elsewhere": "nelse"}
+YARDSTICK, LANE_SIMULATION = "dev/lane_yardstick.json", "dev/lane_simulation.json"          # s55, s56
+YARD = {"the_sdc": "sdc", "every_human_driver": "human", "beside_the_sdc": "beside", "with_a_cutter": "cutter"}
+TRAFFIC = {"ordinary": "ordinary", "sought_after": "sought", "10_percent_slower": "slower10", "20_percent_slower": "slower20", "longer_headway": "headway",
+           "never_changes_lanes": "stays", "slower_longer_headway_never_changes_lanes": "allthree", "in_the_lane_most_entered": "busiest"}
 LANE_RANGES = {"ahead_15_40_m": "near", "ahead_15_60_m": "ahead", "behind_15_45_m": "behind"}
 MAIN = "outside_junctions"       # the rows of the main comparison of D4, with the followers beside the SDC
 LIMITS = {"all": "all", "within_15_m": "within15", "within_30_m": "within30", "within_45_m": "within45"}
@@ -154,7 +175,7 @@ ATTEMPTS = {"attempts": "try", "attempts_reach_0.3_m": "reach", "completed": "do
 COMPLETE = {"complete": "full", "other": "other"}
 MEASURES = {"H2": ("follower_is_sdc", "H2_response"), "H3": ("follower_is_sdc", "H3_f_min_after"), "H5": ("cutter_is_sdc", "H5_response")}
 # keys that come from the post hoc blocks: extra strata, exposure and balance of H1's rows, event-time curves, D4
-POST_HOC = re.compile(rf"H1\.\w+\.({'|'.join(EXTRA_STRATA.values())}|rate|hours|rows)\.|bal\.|curve\.|(like|step|place|kept|weight|near|more|lane)\.")
+POST_HOC = re.compile(rf"H1\.\w+\.({'|'.join(EXTRA_STRATA.values())}|rate|hours|rows)\.|bal\.|curve\.|(like|step|place|kept|weight|near|more|lane|kerb)\.")
 Z95, Z90 = 1.96, 1.645      # as s50 and s51
 MIN_EVENTS = 15             # as the contrasts of s43, s44 and s48
 
@@ -862,15 +883,27 @@ def like_for_like(n: Numbers, s: str) -> None:
 
 def lane(n: Numbers, s: str) -> None:
     """s54, deviations D5 and V3: the lane of the SDC told from the SDC."""
-    x = n.block(s, "lane", "together")
-    if x is None:
-        return
-    f = n.file(FILES[s]["lane"])
+    if n.block(s, "lane", "together") is not None:
+        lane_ratios(n, s, n.file(FILES[s]["lane"]))
+
+
+def shown(r: Node) -> bool:
+    """There is an odds ratio, and it does not rest on too few cut-ins (`few`: the external plan gives their numbers only)."""
+    return r["log_odds_ratio"].value is not None and not enough_missing(r)
+
+
+def enough_missing(r: Node) -> bool:
+    return "few" in r and bool(r["few"].value)
+
+
+def lane_ratios(n: Numbers, s: str, f: Node) -> None:
+    """womdcut/lane_match.py: estimates(), and main_checks() and the lanes to the kerb where they are."""
+    x = f["together"]
     for along, a in LANE_ALONG.items():
         for way, w in LANE_WAYS.items():
             for outcome in ("completed", "completed_unweighted", "attempts"):
                 q = x[along][way][outcome]
-                for name, k in LANE_RATIOS.items():
+                for name, k in LANE_RATIOS.items() if not enough_missing(q) else ():
                     key = f"lane.{s}.{a}{k}{w}{OUTCOMES[outcome]}"
                     if q[name]["log_odds_ratio"].value is None:
                         continue
@@ -880,16 +913,61 @@ def lane(n: Numbers, s: str) -> None:
                     n.derive(f"{key}.p", math.erfc(abs(b / se) / math.sqrt(2)), pval, f"two-sided p of log_odds_ratio / se of {q[name].source}")
                 for who, k in {"sdc": "sdc", "own": "own", "neighbour": "next", "other": "third"}.items():
                     n.put(f"lane.{s}.{a}n{w}{OUTCOMES[outcome]}.{k}", q["events_in_those_strata"][who], count)
+    for name, v in LANE_VARIANTS.items():
+        for outcome in ("completed", "attempts"):
+            q = f["variants"][name][outcome]
+            for ratio, k in {**LANE_RATIOS, "lane_30_60_m": "own.far"}.items():
+                if ratio in q and not enough_missing(q) and q[ratio]["log_odds_ratio"].value is not None:
+                    odds(n, f"lane.{s}.{v}.{k}{OUTCOMES[outcome]}", q[ratio], "ci95")
     for limits, a in LANE_RANGES.items():
         for pair, k in {"sdc_vs_neighbour": "next", "sdc_vs_others": "others"}.items():
             q = f["lane"][limits]["map"][pair]["completed"]
-            if q["log_odds_ratio"].value is not None:
+            if shown(q):
                 odds(n, f"lane.{s}.pair.{a}.{k}", q, "ci95")
                 odds(n, f"lane.{s}.pair.{a}.{k}.rest", q["beyond_the_lane"], "ci95")
-    for name, k in {"by_drive": "drive", "independent_segments": "apart", "jackknife": "jack"}.items():
+    for name, k in LANE_CHECKS.items() if "main_checks" in f else ():
         q = f["main_checks"][name]["completed"]
-        if q["log_odds_ratio"].value is not None:
+        if shown(q):
             odds(n, f"lane.{s}.check.{k}", q, "ci95")
+    if "lanes_to_the_kerb" in f:
+        kerb_lanes(n, f"kerb.{s}", f["lanes_to_the_kerb"], f["lanes_to_the_kerb"]["lanes"])
+
+
+def kerb_lanes(n: Numbers, key: str, by_outcome: Node, rows: Node) -> None:
+    """womdcut/beside.py: the five estimators for completed cut-ins and for attempts, and how the rows lie over the lanes to the kerb."""
+    for outcome in ("completed", "attempts"):
+        for name, k in KERB.items():
+            events_by_place(n, f"{key}.{k}{OUTCOMES[outcome]}", by_outcome[outcome][name])
+    for g in GROUPS:
+        for name, k in KERB_LANES.items():
+            n.put(f"{key}.rows.{g}.{k}", rows[g][name], percent())
+
+
+def events_by_place(n: Numbers, key: str, r: Node) -> None:
+    """An odds ratio of womdcut/beside.py with its interval and the cut-ins of the three kinds of follower; only these where they are too few."""
+    if shown(r):
+        odds(n, key, r, "ci95")
+    for name, k in KERB_EVENTS.items():
+        n.put(f"{key}.{k}", r["events_in_those_strata"][name], count)
+
+
+def lane_background(n: Numbers) -> None:
+    """What the control of the lane gives around ordinary vehicles (s55) and in simulated traffic in which nobody knows the SDC (s56)."""
+    x = n.file(YARDSTICK)["control"]
+    for outcome in ("completed", "attempts"):
+        for name, k in YARD.items():
+            q, key = x[outcome][name], f"yard.{k}{OUTCOMES[outcome]}"
+            odds(n, key, q, "ci95")
+            for side, e in (("in_its_lane", "nin"), ("in_other_lanes", "nout")):
+                n.put(f"{key}.{e}", q["events_in_those_strata"][side], count)
+    for name, k in TRAFFIC.items():
+        q = n.file(LANE_SIMULATION)["cases"][name]
+        n.derive(f"lsim.{k}.speed", q["speed_m_s"]["sdc"].value / q["speed_m_s"]["all"].value - 1, percent(), f"{q['speed_m_s'].source}: sdc / all - 1")
+        for e in ("main", "control"):
+            n.put(f"lsim.{k}.{e}", q[e]["odds_ratio"], fix(2))
+        for along, a in (("ahead", ""), ("ahead_and_behind", "behind.")):
+            for ratio, r in LANE_RATIOS.items():
+                n.put(f"lsim.{k}.{a}{r}", q[f"{along}.{ratio}"]["odds_ratio"], fix(2))
 
 
 def main_comparison(x: Node) -> Node:
@@ -1039,6 +1117,7 @@ def build(results: Path = RESULTS) -> Numbers:
     development_only(n)
     junctions(n)
     simulation(n)
+    lane_background(n)
     conference(n)
     return n
 

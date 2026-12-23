@@ -35,8 +35,11 @@ a follower there. By the rule of D4 part of the main estimate may therefore belo
 open:
 - The main estimate divided by the control is 0.76 [0.51, 1.13] (the two taken as independent; added after the control was known):
   if the lane adds as much in front of the SDC, nothing is left for the SDC itself.
-- That may go too far. Any vehicle is more likely to be found in a lane that many drivers enter, so the control can lie above 1 around
-  ordinary vehicles too; of two neighbours, neither is more likely to be in the busier lane, so the main comparison is free of this.
+- That may go too far, but not for the reason first given here. Any vehicle is more likely to be found in a lane that many drivers
+  enter, so the control could lie above 1 around ordinary vehicles too. Measured on the development subset, with every human-driven
+  vehicle in the place of the SDC, it is 1.10 [0.89, 1.36], for attempts 1.00 [0.85, 1.18] (`results/dev/lane_yardstick.json`, without
+  weights). This is too little to explain 1.74. What remains open is whether the lane adds as much at the SDC as 15 to 40 m ahead of it,
+  and whether the SDC itself brings the difference about farther ahead.
 - Within the SDC's lane the comparisons point both ways. Human followers within 15 m of the SDC had nearly its odds, 1.28 [0.85, 1.94]
   against 1.33 [1.13, 1.58], both relative to the humans beside it (`by_place`). H1 as registered is still 1.56 [1.29, 1.89] within the
   same target lane, but with followers at any distance along the lane and without weights for lost records.
