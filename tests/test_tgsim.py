@@ -474,6 +474,30 @@ def test_windows_need_20_s_of_a_human_car(tmp_path: Path) -> None:
     assert 14 in set(everyone["vehicle"]) and 11 not in set(everyone["vehicle"])
 
 
+def test_windows_leave_out_stretches_typed_as_large(tmp_path: Path) -> None:
+    """A vehicle that the release types as a lorry in a few rows only is a car, but may not be the reference there."""
+    table, road, _ = scripted(tmp_path)
+    t = table.assign(typed_large=(table["vehicle"] == 88) & table["step"].between(30, 34))
+    c = tgsim.candidate_windows(tgsim.Run.from_frame(t, road)).set_index("vehicle")
+    before = tgsim.candidate_windows(tgsim.Run.from_frame(table, road)).set_index("vehicle")
+    assert before.loc[88, "first_step"] == 0 and c.loc[88, "first_step"] == 35
+    assert c.drop(index=88).equals(before.drop(index=88))
+
+
+def test_cover_against_a_loop_over_the_steps(tmp_path: Path) -> None:
+    _, _, r = scripted(tmp_path)
+    s = {(v, k): x for v, k, x in zip(r.rows["vehicle"].tolist(), r.rows["step"].tolist(), r.rows["s"].tolist(), strict=True)}
+    for vehicle, t0 in ((77, 0.0), (88, 3.0), (int(r.rows["vehicle"].max()), 9.5)):
+        far = [[], []]
+        for k in range(round(10 * t0), round(10 * t0) + tgsim.STEPS):
+            here = s.get((vehicle, k))
+            apart = [] if here is None else [x - here for (v, q), x in s.items() if q == k and v != vehicle]
+            far[0].append(max([0.0, *apart]))
+            far[1].append(max([0.0, *(-x for x in apart)]))
+        assert tgsim.cover(r, vehicle, t0) == pytest.approx((min(far[0]), min(far[1])))
+    assert tgsim.cover(r, 77, 0.0)[0] > 100
+
+
 def test_windows_do_not_look_at_lanes_or_other_vehicles(tmp_path: Path) -> None:
     table, road, r = scripted(tmp_path)
     c = tgsim.candidate_windows(r)
@@ -565,6 +589,32 @@ def test_compare_centreline_reads_released_coordinates(tmp_path: Path) -> None:
     assert got[3]["median"] - got[2]["median"] == pytest.approx(0.4, abs=0.1) and abs(got[2]["median"]) < 0.15
     # and one lane too far to the left is noticed
     assert got[3]["q95"] > 0.3
+
+
+def test_a_run_with_unsteady_positions_or_a_wrong_scale_is_not_used(tmp_path: Path) -> None:
+    _, road, _ = scripted(tmp_path)
+    assert road.spacing_m() == pytest.approx(mini.WIDTH, abs=0.05) and tgsim.usable(road)
+    assert not tgsim.usable(replace(road, spread_m=tgsim.SPREAD_MAX + 0.01))
+    for scale, good in ((0.92, True), (0.85, False), (1.15, False)):              # 3.7 m x scale against 3.66 m +- 10%
+        lanes = tuple(replace(q, d=q.d * scale) for q in road.lanes)
+        assert tgsim.usable(replace(road, lanes=lanes)) == good
+
+
+def test_the_other_sites_are_closed_until_the_final_run(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.delenv("WOMD_EXTERNAL", raising=False)
+    others = [site for site in tgsim.SITES if site != tgsim.DEV_SITE]
+    assert len(others) == 4
+    for site in others:
+        with pytest.raises(PermissionError, match="final run only"):
+            tgsim.load_run(site, 1, tmp_path)
+    monkeypatch.setenv("WOMD_EXTERNAL", "dev")
+    with pytest.raises(PermissionError, match="final run only"):
+        tgsim.load_run(others[0], 1, tmp_path)
+    with pytest.raises(FileNotFoundError):                                          # past the guard: no table here
+        tgsim.load_run(others[0], 1, tmp_path, structure=True)
+    monkeypatch.setenv("WOMD_EXTERNAL", "final")
+    with pytest.raises(FileNotFoundError):
+        tgsim.load_run(others[0], 1, tmp_path)
 
 
 def test_documented_sites() -> None:

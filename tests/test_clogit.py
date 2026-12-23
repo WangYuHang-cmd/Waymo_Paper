@@ -72,6 +72,20 @@ def test_the_covariance_is_that_of_the_estimate_over_clusters() -> None:
     assert np.mean(se) == pytest.approx(np.std(beta), rel=0.12)
 
 
+def test_the_influence_of_a_cluster_is_what_beta_loses_without_it() -> None:
+    x, y, st = rows(9, strata=400, one_event=False)
+    d, cluster = y * np.random.default_rng(10).uniform(0.2, 2.0, len(y)), 900 - st // 4         # codes that fall as the strata rise
+    r = clogit.fit(x, np.ones(len(x)), d, st, cluster)
+    m, infl = 100, r["influence"]
+    assert infl.shape == (m, 3) and np.allclose(infl.sum(axis=0), 0, atol=1e-9) and np.allclose(infl.T @ infl * m / (m - 1), r["cov"])
+    without = []
+    for c in np.unique(cluster):
+        i = cluster != c
+        without.append(r["beta"] - clogit.fit(x[i], np.ones(i.sum()), d[i], st[i], cluster[i])["beta"])
+    assert np.abs(without - infl).max() < 0.1 * np.abs(infl).max()
+    assert np.allclose(np.linalg.norm(without, axis=0), np.linalg.norm(infl, axis=0), rtol=0.03)
+
+
 def test_a_covariate_without_variation_and_a_fit_without_events_on_one_side() -> None:
     x, y, st = rows(7)
     flat = np.column_stack([x, np.ones(len(x)), st % 2])

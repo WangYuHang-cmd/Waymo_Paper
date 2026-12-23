@@ -4,7 +4,9 @@ Rows of a stratum with the same covariates x are counted together: n rows and d 
 recorded event stands for more than one; n counts every row once). With S = sum of n exp(x b) and D = sum of d over a
 stratum, the log likelihood is sum of d (x b) - sum of D log S (Breslow's form; with one event per stratum it is the exact
 conditional likelihood). Whatever is the same for all rows of a stratum drops out, and strata without an event add nothing.
-The covariance is the sandwich over clusters of strata.
+The covariance is the sandwich over clusters of strata. `influence` [clusters, p], the clusters in the order of their codes:
+what each adds to beta to first order (its score x bread; NaN where cov is, None without convergence). cov is the sum of the
+products of its rows x m / (m - 1), m clusters; the influences of a difference of two fits are the differences of theirs.
 """
 from __future__ import annotations
 
@@ -80,4 +82,6 @@ def fit(x: np.ndarray, n: np.ndarray, d: np.ndarray, stratum: np.ndarray, cluste
         g = np.stack([np.bincount(code, weights=score[:, j]) for j in np.flatnonzero(free)], axis=1)
         bread = np.linalg.inv(info[np.ix_(free, free)])
         cov[np.ix_(free, free)] = bread @ (g.T @ g) @ bread * (len(g) / max(len(g) - 1, 1))
-    return {"beta": beta, "cov": cov, "converged": bool(done)}
+        influence = np.full((len(g), p), np.nan)
+        influence[:, free] = g @ bread
+    return {"beta": beta, "cov": cov, "converged": bool(done), "influence": influence if done else None}

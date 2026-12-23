@@ -9,6 +9,7 @@ as WOMD's segments (womdcut/scenario.py is the contract), so that the event and 
     fit_road(rows, spec, run) -> Road           reference line and lane centrelines of one run, from the positions
     site_tables(path, spec)                     the normalised table and the roads of a site (scripts/s61_tgsim_tables.py)
     load_run(site, run) -> Run                  rows and road of one run, from the stored tables
+    usable(road)                                whether a run can be used by the bench: its images hold still and are to scale
     build_scene(site, run, vehicle, t0)         20 s around one vehicle, the reference track -> ScenarioArrays
     candidate_windows(run), draw_windows(...)   windows of human-driven cars that can serve as reference, drawn with a seed
 
@@ -41,8 +42,9 @@ R8  shifted: the vehicles around are displaced sideways together, i.e. the image
     displacements reach 2.3 m at the edge of the camera's view for up to half a minute, and dozens of vehicles seem to change
     lane in the same second, while their labels stay. The vehicle's own motion does not enter.
 R9  length, width: the released box in metres, as released: 20 m is a cap, I-395 gives classes and the widths of 6a6e-vfvi
-    are whole metres. large: lorry or bus, by the majority of the vehicle's rows. automated: one of the project's automated
-    cars. speed: the released speed in m/s, for comparison only (womdcut.kinematics recomputes speeds from positions).
+    are whole metres. typed_large: the release types this row as a lorry or bus; large: it does so in most rows of the vehicle.
+    automated: one of the project's automated cars. speed: the released speed in m/s, for comparison only
+    (womdcut.kinematics recomputes speeds from positions).
 
 Road (one per run: every run has its own image)
 G1  Reference line. Along the run's mean direction of travel, in bins of BIN_M, the lateral position of each lane is the
@@ -66,6 +68,11 @@ G6  In MapArrays every lane is one freeway lane feature with the id FEATURE_BASE
     in the direction of travel, z = 0, no successors, not `interpolating`. A scene gets the part of the road from MAP_MARGIN
     behind its last vehicle to MAP_MARGIN ahead of its first one, which is farther than any later stage looks for a lane's
     end. Boundaries, stop signs and signals are empty.
+G7  usable(): the positions of a run spread at most SPREAD_MAX (lateral_quality, stored with the road) about the centrelines of
+    their lanes, and its lane spacing is within SPACING_TOL of LANE_M (12 ft). Spacing: the median over
+    the pairs of neighbouring lanes (G5) of the median distance between their centrelines. Stationary
+    runs 1, 2 and 6 fail the first condition: 20 s medians of single lanes wander by 1.5-6.2 m there, and part of it is a
+    scale that changes by 10-20%, which no common shift repairs. The rule reads the road files only.
 
 Scenes
 S1  STEPS steps of 0.1 s from t0 on; timestamps start at 0; current_time_index = -1; no objects of interest, no tracks to
@@ -82,13 +89,19 @@ S4  scenario_id = "<site>/<run>/<vehicle>/<first step>" (parse_scene_id). `extra
 
 Windows
 W1  A window can start where the reference vehicle, a human-driven car, has STEPS consecutive rows without a mark (interp,
-    astray, shifted). Nothing else is looked at: not the vehicle's lane, not its or any other vehicle's lane changes.
+    astray, shifted), none of them typed as large. Nothing else is looked at: not the vehicle's lane, not its or any other
+    vehicle's lane changes.
 W2  draw_windows: cars in random order with equal chances, each at most once, the start uniform over the car's admissible
-    starts; disjoint=True skips a window that overlaps one already drawn from the same run in time.
+    starts; disjoint=True skips a window that overlaps one already drawn from the same run in time. The windows of the bench
+    are drawn by womdcut/window_design.py.
+
+Before the plan is frozen only the development site may be opened: load_run refuses the rows of the other sites unless
+WOMD_EXTERNAL is final (womdcut/external.py) or the caller declares a structure check, which looks at no behaviour.
 """
 from __future__ import annotations
 
 import math
+import os
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
@@ -117,7 +130,8 @@ from womdcut.scenario import (
 )
 
 SPLIT = "tgsim"
-ROOT = paths.DATA / "external" / "tgsim"       # released files; the derived tables are in ROOT / "parquet"
+ROOT = paths.DATA / "external" / "tgsim"               # released files
+TABLES = paths.FAST / "external" / "tgsim" / "parquet"  # derived tables (scripts/s61_tgsim_tables.py)
 
 STEP_S = 0.1            # s
 STEPS = 200             # steps of a scene: 20 s
@@ -153,12 +167,15 @@ END_M = 100.0           # m (G4)
 EXTEND_M = 400.0        # m
 BEYOND_M = 800.0        # m, straight continuation of the reference line past the recorded positions
 NB_MIN, NB_MAX = 2.0, 5.5   # m, distance of neighbouring centrelines
+SPREAD_MAX = 0.6        # m (G7)
+LANE_M = 3.6576         # m, 12 ft, the design width of the sites' lanes
+SPACING_TOL = 0.10
 MAP_MARGIN = 320.0      # m, more than opportunity.CHAIN_CAP and lanechange.LANE_END_S
 FEATURE_BASE = 100
 HEIGHT = {False: 1.5, True: 3.5}     # m, nominal heights of cars and large vehicles (never measured)
 
 COLUMNS = ("run", "vehicle", "step", "x", "y", "s", "d", "label", "lane", "length", "width", "large", "automated", "speed",
-           "interp", "astray", "shifted", "flicker")
+           "interp", "astray", "shifted", "flicker", "typed_large")
 MASKS = ("interp", "astray", "shifted", "flicker")
 
 
@@ -300,6 +317,7 @@ def clean(raw: pd.DataFrame, spec: SiteSpec) -> tuple[pd.DataFrame, dict]:
             d.loc[double, c] = box[c]
         d = d[~d.duplicated(key)]
     d = d.reset_index(drop=True)
+    d["typed_large"] = d["large"]
     d["large"] = d.groupby(["run", "vehicle"])["large"].transform("mean").to_numpy() > 0.5
     number = np.zeros(len(d), dtype=np.int8)
     interp, flicker = np.zeros(len(d), dtype=bool), np.zeros(len(d), dtype=bool)
@@ -364,6 +382,7 @@ class Road:
     xy: np.ndarray           # float64 [J, 2]  stations of the reference line, in the direction of travel
     lanes: list[Lane]        # by number, i.e. from right to left
     speed_limit_mph: float = float("nan")
+    spread_m: float = float("nan")              # lateral_quality of the run's rows (G7)
     heading: np.ndarray = field(init=False)     # float64 [J]  rad, continuous along the line
 
     def __post_init__(self) -> None:
@@ -422,6 +441,16 @@ class Road:
         ok = np.concatenate([[False], (gap >= NB_MIN) & (gap <= NB_MAX), [False]])
         edge = np.flatnonzero(np.diff(ok.astype(np.int8)))
         return [(a + int(i), a + int(j) - 1) for i, j in zip(edge[::2], edge[1::2], strict=True) if j - i > 1]
+
+    def spacing_m(self) -> float:
+        """Lane spacing of the run (G7), NaN without two neighbouring lanes."""
+        each = []
+        for right, left in zip(self.lanes[:-1], self.lanes[1:], strict=True):
+            gap = [left.d[a - left.first:b - left.first + 1] - right.d[a - right.first:b - right.first + 1]
+                   for a, b in self.shared(right, left)]
+            if gap:
+                each.append(np.median(np.concatenate(gap)))
+        return float(np.median(each)) if each else float("nan")
 
     def map_arrays(self, s_from: float, s_to: float, origin: np.ndarray) -> MapArrays:
         """The road between two arc lengths as MapArrays relative to `origin` (G6)."""
@@ -743,6 +772,11 @@ def lateral_quality(rows: pd.DataFrame, road: Road) -> dict:
             "astray_share": round(float(rows["astray"].mean()), 5), "shifted_share": round(float(rows["shifted"].mean()), 5)}
 
 
+def usable(road: Road) -> bool:
+    """Whether the bench may use the run of this road (G7)."""
+    return bool(road.spread_m <= SPREAD_MAX and abs(road.spacing_m() / LANE_M - 1.0) <= SPACING_TOL)
+
+
 # ---- tables -------------------------------------------------------------------------------------
 
 def site_tables(path: Path, spec: SiteSpec) -> tuple[pd.DataFrame, list[Road], dict]:
@@ -753,6 +787,7 @@ def site_tables(path: Path, spec: SiteSpec) -> tuple[pd.DataFrame, list[Road], d
         r = rows.iloc[idx]
         roads.append(fit_road(r, spec, int(run)))
         out.append(locate(r, roads[-1]))
+        roads[-1].spread_m = lateral_quality(out[-1], roads[-1])["spread_m"]
     del rows
     table = pd.concat(out, ignore_index=True).sort_values(["run", "step", "vehicle"], ignore_index=True)
     counts |= {c: int(table[c].sum()) for c in ("astray", "shifted")}
@@ -760,22 +795,23 @@ def site_tables(path: Path, spec: SiteSpec) -> tuple[pd.DataFrame, list[Road], d
 
 
 def table_path(site: str, root: Path | None = None) -> Path:
-    return (Path(root) if root is not None else ROOT / "parquet") / f"{site}.parquet"
+    return (Path(root) if root is not None else TABLES) / f"{site}.parquet"
 
 
 def road_path(site: str, root: Path | None = None) -> Path:
-    return (Path(root) if root is not None else ROOT / "parquet") / f"{site}_road.parquet"
+    return (Path(root) if root is not None else TABLES) / f"{site}_road.parquet"
 
 
 def write_tables(site: str, table: pd.DataFrame, roads: Sequence[Road], root: Path | None = None) -> tuple[Path, Path]:
     """Write <root>/<site>.parquet (the normalised table with a leading column `site`) and <root>/<site>_road.parquet (one row per
     line: the reference line of each run with lane = -1, and each lane: number, label, first station, observed stations, end;
-    x, y are the points of the line, d the lane's offsets). Files are moved into place when complete."""
+    x, y are the points of the line, d the lane's offsets; spread_m of the run). Files are moved into place when complete."""
     out = table_path(site, root), road_path(site, root)
     paths.assert_not_in_repo(out[0])
     lines = []
     for r in roads:
-        base = {"site": r.site, "run": r.run, "mirrored": r.mirrored, "s0": r.s0, "speed_limit_mph": r.speed_limit_mph}
+        base = {"site": r.site, "run": r.run, "mirrored": r.mirrored, "s0": r.s0, "speed_limit_mph": r.speed_limit_mph,
+                "spread_m": r.spread_m}
         lines.append({**base, "lane": -1, "label": 0, "first": 0, "seen_first": 0, "seen_last": r.xy.shape[0] - 1, "end": "",
                       "x": r.xy[:, 0].tolist(), "y": r.xy[:, 1].tolist(), "d": []})
         for q in r.lanes:
@@ -802,7 +838,7 @@ def read_roads(site: str, root: Path | None = None, run: int | None = None) -> d
     for q in lines:
         if q["lane"] < 0:
             roads[q["run"]] = Road(q["site"], q["run"], q["mirrored"], q["s0"], np.column_stack([q["x"], q["y"]]), [],
-                                   q["speed_limit_mph"])
+                                   q["speed_limit_mph"], q["spread_m"])
     for q in lines:
         if q["lane"] >= 0:
             roads[q["run"]].lanes.append(Lane(q["lane"], q["label"], q["first"], np.array(q["d"]),
@@ -840,11 +876,16 @@ class Run:
 
 
 @lru_cache(maxsize=2)
-def load_run(site: str, run: int, root: Path | None = None) -> Run:
-    """Rows and road of one run from the stored tables (the last two runs are kept in memory; do not modify them)."""
-    t = pq.read_table(table_path(site, root), filters=[("run", "==", int(run))]).to_pandas()
+def load_run(site: str, run: int, root: Path | None = None, *, steps: tuple[int, int] | None = None, structure: bool = False) -> Run:
+    """Rows and road of one run from the stored tables, or only the rows of steps[0] .. steps[1] - 1 (the last two results are kept
+    in memory; do not modify them). PermissionError for a site that is not open yet (module docstring), unless the caller
+    says that it checks the structure of the data only (`structure`)."""
+    if site in SITES and site != DEV_SITE and not structure and os.environ.get("WOMD_EXTERNAL") != "final":
+        raise PermissionError(f"{site} may be read by the final run only (WOMD_EXTERNAL=final, womdcut/external.py)")
+    want = [("run", "==", int(run))] + ([("step", ">=", int(steps[0])), ("step", "<", int(steps[1]))] if steps else [])
+    t = pq.read_table(table_path(site, root), filters=want).to_pandas()
     if t.empty:
-        raise KeyError(f"{site} has no run {run}")
+        raise KeyError(f"{site} has no rows of run {run}")
     return Run.from_frame(t, read_roads(site, root, run)[int(run)])
 
 
@@ -946,11 +987,11 @@ def touched(r: Run, vehicles: Iterable[int], t_from: float, t_to: float) -> dict
 def candidate_windows(r: Run, *, cars_only: bool = True) -> pd.DataFrame:
     """Where a scene can start (W1): one row per stretch of a human-driven vehicle, with site, run, vehicle, first_step and
     last_step (first and last admissible first step) and starts = last_step - first_step + 1. cars_only leaves out large
-    vehicles. Sorted by vehicle and step."""
+    vehicles and rows typed as large. Sorted by vehicle and step."""
     row = r.rows
     ok = ~row["automated"] & ~row["interp"] & ~row["astray"] & ~row["shifted"]
     if cars_only:
-        ok &= ~row["large"]
+        ok &= ~row["large"] & ~row["typed_large"]
     vehicle, step = row["vehicle"][ok], row["step"][ok]
     order = np.lexsort((step, vehicle))
     vehicle, step = vehicle[order], step[order]
@@ -984,6 +1025,23 @@ def draw_windows(candidates: pd.DataFrame, n: int, seed: int, *, disjoint: bool 
         used.append(step0)
         out.append({"site": site, "run": int(run), "vehicle": int(vehicle), "t0": step0 / 10})
     return pd.DataFrame(out, columns=["site", "run", "vehicle", "t0"])
+
+
+def cover(r: Run, vehicle: int, t0: float) -> tuple[float, float]:
+    """(ahead, behind): how far along the road from the vehicle, in m, the farthest other vehicle ahead of it and behind it is in the
+    worst of the steps of the window that starts at t0: up to there TGSIM shows vehicles at every step. 0 where there is
+    a step without one."""
+    sl = r.between(to_step(t0), to_step(t0) + STEPS)
+    step, s = r.rows["step"][sl] - to_step(t0), r.rows["s"][sl]
+    mine = r.rows["vehicle"][sl] == vehicle
+    here = np.full(STEPS, np.nan)
+    here[step[mine]] = s[mine]
+    out = []
+    for sign in (1.0, -1.0):
+        far = np.zeros(STEPS)
+        np.fmax.at(far, step, sign * (s - here[step]))
+        out.append(float(far.min()))
+    return out[0], out[1]
 
 
 # ---- released centrelines -----------------------------------------------------------------------

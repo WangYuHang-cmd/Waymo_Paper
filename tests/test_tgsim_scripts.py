@@ -39,6 +39,7 @@ def site(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     released = mini.release(rows, BEND, mirrored=True)
     mini.write_release(released, tmp_path / "mini.csv")
     monkeypatch.setattr(tgsim, "ROOT", tmp_path)
+    monkeypatch.setattr(tgsim, "TABLES", tmp_path / "parquet")
     monkeypatch.setattr(tgsim, "SITES", {"mini": tgsim.SiteSpec("mini", "synthetic", (mini.LABELS,), len(released))})
     monkeypatch.setattr(tgsim, "DEV_SITE", "mini")
     tgsim.load_run.cache_clear()
