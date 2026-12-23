@@ -329,8 +329,9 @@ def world(tmp_path, monkeypatch) -> Path:
         table, roads, _ = mini.site(cars(seed=seed), tmp_path, sites[name])
         tgsim.write_tables(name, table, roads, tmp_path / "parquet")
     results = tmp_path / "results"
-    (results / "confirm").mkdir(parents=True)
-    shutil.copy(paths.RESULTS / "confirm" / "confirmatory.json", results / "confirm")
+    for name in ("confirm/confirmatory.json", "dev/cutin_checks.json"):
+        (results / name).parent.mkdir(parents=True)
+        shutil.copy(paths.RESULTS / name, results / name)
     monkeypatch.setattr(tgsim, "TABLES", tmp_path / "parquet")
     monkeypatch.setattr(tgsim, "SITES", sites)
     monkeypatch.setattr(tgsim, "DEV_SITE", "mini")
@@ -355,7 +356,7 @@ def world(tmp_path, monkeypatch) -> Path:
     monkeypatch.setattr(s63, "MAX_CARS", 3)
     monkeypatch.setattr(s63, "DRAWS", dict.fromkeys(S, 1))
     monkeypatch.setattr(s63, "VIEWS", tuple((name, 0) for name in S))
-    monkeypatch.setattr(s63.bench_results, "N_BOOT", 50)
+
     tgsim.load_run.cache_clear()
     yield tmp_path
     tgsim.load_run.cache_clear()
@@ -371,6 +372,9 @@ def test_the_run_stops_in_time_resumes_and_writes_its_result(world, monkeypatch,
     main = first["main"]
     assert main["sites"] == ["mini"] and main["cars"] == 3 and main["windows"] >= 3 and "other_sets" not in first
     assert [(r["site"], r["used"]) for r in first["runs"]] == [("mini", True)] and set(main["odds_ratios"]) == set(S)
+    assert set(main["records"]) == set(main["by_place"]) == {"womd_development", *S}
+    assert main["records"]["womd_development"]["rows"]["sdc"]["near"] > 0 and main["counts"]["complete"]["rows"]["sdc"] > 0
+    assert all(sum(q["rows"].values()) > 0 == q["rows"]["human_other_direction"] for q in main["counts"].values())
     n = -(-main["windows"] // 2)
     assert first["provenance"]["external"] == "dev"
     assert len(first["provenance"]["sha256_of_the_tables_by_chunk"]) == n

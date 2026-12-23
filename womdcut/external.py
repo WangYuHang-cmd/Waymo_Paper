@@ -46,9 +46,10 @@ DEVIATION_ID = re.compile(r"X[1-9][0-9]*")
 INPUTS: tuple[tuple[str, str], ...] = (
     # TGSIM: cleaned rows and road geometry of every site (scripts/s61_tgsim_tables.py)
     *(("fast", f"external/tgsim/parquet/{site}{part}.parquet") for site in tgsim.SITES for part in ("", "_road")),
-    # the measurement bench: error model, losses, heights and distances of WOMD's tracks, and the result it is compared with
+    # the measurement bench: error model, losses, heights and distances of WOMD's tracks, and the results it is compared with
     ("repo", "results/external/womd_repeatability.json"),
     ("repo", "results/external/dev/vantage_calibration.json"),
+    ("repo", "results/dev/cutin_checks.json"),
     ("repo", "results/confirm/confirmatory.json"),
 )
 

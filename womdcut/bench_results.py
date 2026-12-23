@@ -1,40 +1,47 @@
 """The results of the measurement bench, from the tables of scripts/s63_tgsim_bench.py (prereg/EXTERNAL_PLAN.md, 4).
 
 Odds ratios: the odds of an event ahead of the reference against ahead of human followers, or ahead of two kinds of
-human followers, with the functions of deviation D4 (womdcut/like_for_like.py, womdcut/record_loss.py),
-Mantel-Haenszel within scene x lag-gap band x cutter-speed band.
+human followers, with the functions of deviation D4 (womdcut/like_for_like.py, record_loss.py, clogit.py). One draw of
+a scene is what a segment is there.
   designs   registered      all rows of H1, every cut-in counts once: H1 as registered
-            all_followers   near rows, all human followers (`with_sdc` there: a road of TGSIM has one direction)
-            beside_sdc      near rows, the followers within 15 m of the reference along the road: the main comparison
-            same_cutter     near rows, within the cutter instead of scene and bands
-            behind, ahead   near rows without the reference: the human followers more than 15 m behind it, or ahead of
-                            it, against those beside it, i.e. what the place of a follower does by itself
+            beside_sdc      the human followers beside the reference in another lane: the main comparison. This one,
+                            all_followers, same_cutter and beside_not_from_the_sdcs_lane are DESIGNS of like_for_like
+            lane_control    like_for_like.lane_control: of the human followers ahead of the reference those in its lane
+                            against those in other lanes
+            behind, ahead   the human followers more than 15 m behind the reference, or ahead of it, against those
+                            beside it, i.e. what the place of a follower does by itself
   outcomes  completed, attempts: with the weights for lost records; completed_unweighted, attempts_unweighted: each
             event counted once
-The weights come from the records of the setting itself, of all its scenes and draws. The weight of a scene
-(womdcut/window_design.py) multiplies its sums and its records; the draws of the random parts add up.
+  estimators   conditional logistic regression within the instant with H1's bands as covariates, over the near rows.
+            `registered`, and beside_sdc_mantel_haenszel as a companion: Mantel-Haenszel within segment x bands
+The weights come from the records of the setting itself, of all its scenes and draws (lane_control: of its own rows).
+The weight of a scene (womdcut/window_design.py) multiplies its log likelihood, its Mantel-Haenszel sums and its
+records; the draws of the random parts are further strata.
 
 B = OR(setting, design, outcome) / OR(complete, design, the outcome without weights): by what factor the odds ratio is
 off, after the weights if the outcome has them. For `complete` itself: what the weights change where only the edge of
 the film ends a record.
-planted_kept: a lane change or attempt that is not ahead of the reference in `complete` counts 1 / PLANTED in every
-setting, which multiplies the true odds ratio by PLANTED; [ln OR(planted) - ln OR] in the setting / the same in
-`complete` without weights.
+planted_kept (`registered` and `beside_sdc`): a lane change or attempt that is not ahead of the reference in `complete`
+counts 1 / PLANTED in every setting, which multiplies the true odds ratio by PLANTED; [ln OR(planted) - ln OR] in the
+setting / the same in `complete` without weights.
 events: number for the two kinds of follower in the strata used, a mean over the draws.
 
-Uncertainty: bootstrap over blocks (site, run, L seconds of the window's start), N_BOOT draws, the same for all
-quantities, for each L in BLOCKS_S; a quantity is reported with the L that gives it (its logarithm for ratios) the
-largest standard error. ci95 is estimate +- 1.96 SE on that scale, `percentile` the interval of the draws. The curves
-behind the weights are taken as given.
+Uncertainty: an estimate is an array, its value and then its influences, i.e. what each block of scenes adds to it to
+first order (clogit.fit; of a ratio of sums the block's share in the one minus its share in the other). Those of a
+difference of estimates are the differences of theirs. SE^2 = sum of the squared influences x m / (m - 1) over the m
+blocks that have one. Blocks: (site, run, L seconds of the window's start) for each L in BLOCKS_S; the L with the
+largest standard error is taken and named. ci95 is estimate +- 1.96 SE, on the logarithm for odds ratios and B. The
+curves behind the weights are taken as given.
 
 statements (settings STATED), evaluated literally from ci95:
   size      ln B(registered) / ln OR(H1), and H1 / B with its interval, B and H1 (confirmation part) being independent
-  repair    B of REPAIRED with its interval inside EQUAL: the viewpoint's inflation is removed; else, if it holds 1: not
-            decided; else: it is not removed. all_followers: whether the weights suffice without choosing the followers
-  power     planted_kept lies in EQUAL, for `registered` and REPAIRED
+  repair    B of MAIN with its interval inside EQUAL: the viewpoint's inflation is removed; else, if it holds 1: not
+            decided; else: it is not removed. The same for COMPANIONS; all_followers: whether the weights suffice
+            without choosing the followers
+  power     planted_kept lies in EQUAL, for REGISTERED and MAIN
 counts: rows and events by kind of follower, a mean over the draws, every window once. records: record_loss.summary by
-setting beside that of WOMD's development subset. by_place, conditional_logit: the conditional logits of like_for_like,
-all draws as further segments, the sandwich over the longest blocks, if there are MIN_EVENTS events.
+setting, every row with the weight of its scene; by_place: like_for_like.by_place, the units being the blocks of the
+longest L, rows and events summed over the draws; both beside those of WOMD's development subset.
 responses: error of the followers' measures, from the track in `womd` minus from the clean one, at the clean times
 (seen) and at the view's own times of the lane change (own). human: mean at the distances of WOMD's human followers.
 reference: its own track is exact, so only the times can be wrong. difference = reference - human: the difference
@@ -46,38 +53,34 @@ random_windows: odds ratios from the random windows alone, each with weight 1, b
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable
 
 import numpy as np
 import pandas as pd
 
+from womdcut import clogit, vantage
 from womdcut import like_for_like as lfl
 from womdcut import record_loss as rl
-from womdcut import vantage
 
 PLANTED = 1.67
 EQUAL = (0.90, 1.10)
 NEGLIGIBLE = 1.25
 STATED = ("womd", "published")
 REGISTERED = ("registered", "completed_unweighted")
-REPAIRED = (("beside_sdc", "completed"), ("beside_sdc", "attempts"), ("all_followers", "completed"))
+MAIN = ("beside_sdc", "completed")
+COMPANIONS = (("beside_sdc", "attempts"), ("all_followers", "completed"))
+POOLED = ("registered", "beside_sdc_mantel_haenszel")
 UNWEIGHTED = {"completed": "completed_unweighted", "attempts": "attempts_unweighted"}
-LIKE_FOR_LIKE = {"all_followers": "with_sdc", "beside_sdc": "beside_sdc", "same_cutter": "same_cutter"}
-PLACES = ("behind", "ahead")
 COUNTED = ("rows", "near_rows", "cut_ins", "attempts")
-BLOCKS_S = (60, 120, 180)
-N_BOOT = 2000
-SEED = 20261221
-MIN_EVENTS = 20
+BLOCKS_S = (60, 120, 180)                 # multiples of the first
 COVERED_M = 100.0
 DISTANCES = (15.0, 30.0, 45.0, 60.0)      # m, bands of the followers' distance in `responses`, as in the calibration
 HYPOTHESES = {"response": "H2", "f_min_after": "H3"}
-BANDS = lfl.GAPS * lfl.SPEEDS
+BANDS = lfl.BANDS
 Z = 1.959964
 
-Rows = Callable[[], Iterator[pd.DataFrame]]      # the table `rows`, part by part, as often as it is asked for
-Key = tuple[str, str, str]                       # setting, design, outcome
-Draws = list[tuple[np.ndarray, np.ndarray]]      # resampling()
+Rows = Callable[[str], Iterable[pd.DataFrame]]      # setting -> its rows (table `rows`) part by part, scenes whole
+Key = tuple[str, str, str]                          # setting, design, outcome
 
 
 def truth(key: Key) -> Key:
@@ -85,50 +88,65 @@ def truth(key: Key) -> Key:
     return "complete", key[1], UNWEIGHTED.get(key[2], key[2])
 
 
-# ---- sums per scene -------------------------------------------------------------------------------
+# ---- the rows of one setting ------------------------------------------------------------------------
 
-def parts(rows: Rows, scenes: pd.DataFrame, weight: np.ndarray, only: str | None = None
-          ) -> Iterator[tuple[str, pd.DataFrame]]:
-    """(setting, its rows) of every stored part: the rows of the scenes with a weight, with scene (position in
-    `scenes`), w (its weight), segment (one number for each scene and draw) and cutter (one for each cutter of a
-    segment)."""
-    known = pd.Index(scenes["uid"])
-    for x in rows():
-        if x.empty:                              # scenes without a row: no columns either
-            continue
-        i = known.get_indexer(x["uid"])
-        x = x.assign(scene=i, w=np.where(i >= 0, weight[i], 0.0))
-        x = x[(x["w"] > 0) & ((x["setting"] == only) if only else True)]
-        x = x.assign(segment=x["scene"] * 100 + x["draw"].astype(np.int64))
-        x["cutter"] = x["segment"] * 2 ** 32 + x["cutter_id"].astype(np.int64)
-        yield from x.groupby("setting")
+def collect(acc: dict, x: pd.DataFrame, weight: np.ndarray) -> None:
+    """record_loss.collect with every row counted `weight` times."""
+    x = x.assign(w=weight, after=x["left"] - x["touch"])
+    for what, q, by, left, n in (("ends", x, "cell", "left", rl.CELLS),
+                                 ("after", rl.on_the_line(x), "group", "after", len(rl.GROUPS))):
+        total = acc.setdefault(what, np.zeros((n, 2, rl.N + 1)))
+        for c, g in q.groupby(by):
+            total[int(c)] += rl.counts(*(g[k].to_numpy() for k in (left, "lost", "w")))
 
 
-def collect(rows: Rows, scenes: pd.DataFrame, weight: np.ndarray) -> tuple[dict[str, dict], dict[str, np.ndarray]]:
-    """By setting: record_loss.collect with every row counted as often as its scene; and COUNTED by kind of follower."""
-    shape = (2, rl.N + 1)
-    records = {s: {"ends": np.zeros((rl.CELLS, *shape)), "after": np.zeros((len(rl.GROUPS), *shape))}
-               for s in vantage.SETTINGS}
-    counts = {s: np.zeros((len(COUNTED), len(rl.GROUPS))) for s in vantage.SETTINGS}
-    for name, x in parts(rows, scenes, weight):
-        x = x.assign(after=x["left"] - x["touch"])
-        for what, q, by, left in (("ends", x, "cell", "left"), ("after", rl.on_the_line(x), "group", "after")):
-            for c, g in q.groupby(by):
-                records[name][what][int(c)] += rl.counts(*(g[k].to_numpy() for k in (left, "lost", "w")))
-        for k, what in enumerate((np.ones(len(x)), x["near"], x["y"], np.isfinite(x["touch"]))):
-            counts[name][k] += np.bincount(x["group"], what, minlength=len(rl.GROUPS))
-    return records, counts
+def gather(parts: Iterable[pd.DataFrame], scenes: pd.DataFrame, sets: dict[str, np.ndarray]) -> dict:
+    """What the estimates of one setting need of its rows; scene: position in `scenes`; sets: name -> weights of the
+    scenes.
+      records, lane_records   name of the set -> collect(), of all rows and of those of lane_control
+      counts       [COUNTED, kinds of follower, scenes]
+      registered   like_for_like.table() of all rows by segment and band, unit: the scene; `planted`: d with the effect
+      rows         the near rows of the instants with an event, and those of the strata that
+                   beside_sdc_mantel_haenszel uses"""
+    known, counts = pd.Index(scenes["uid"]), np.zeros((len(COUNTED), len(rl.GROUPS), len(scenes)))
+    records, lane_records = ({name: {} for name in sets} for _ in range(2))
+    registered, kept, strata = [], [], 0
+    for x in parts:
+        scene = known.get_indexer(x["uid"])
+        if (scene < 0).any():
+            raise ValueError("rows of a scene that is not listed")
+        x = x.assign(scene=scene, segment=scene * 10 + x["draw"], band=x["gb"] * lfl.SPEEDS + x["vb"], junction=0)
+        control = lfl.lane_control(x)
+        for name, w in sets.items():
+            collect(records[name], x, w[scene])
+            collect(lane_records[name], control, w[control["scene"]])
+        near, sdc, done, ahead = (x[c].to_numpy(bool) for c in ("near", "sdc", "y", "cut_in_ahead"))
+        tried, segment, band = np.isfinite(x["touch"].to_numpy()), x["segment"].to_numpy(), x["band"].to_numpy(np.int64)
+        for n, what in zip(counts, (np.ones(len(x)), near, done, tried), strict=True):
+            np.add.at(n, (x["group"].to_numpy(), scene), what)
+        t, planted = (lfl.table(segment, band + BANDS * sdc, sdc, done, each, scene)
+                      for each in (np.ones(len(x)), np.where(ahead, 1.0, 1.0 / PLANTED)))
+        registered.append({**t, "stratum": t["stratum"] + strata, "planted": planted["d"]})
+        strata += int(t["stratum"].max(initial=-1)) + 1                  # table() numbers them from 0
+        now, stratum = lfl.instants(x), segment * BANDS + band
+        event, beside = near & (done | tried), np.flatnonzero(near & lfl.followers(x, "beside_sdc"))
+        keep = near & np.isin(now, now[event])
+        keep[beside[lfl.useful(stratum[beside], sdc[beside], event[beside])]] = True
+        kept.append(x[keep].drop(columns=["uid", "setting", "gb", "vb", "reach"]))
+    rows = pd.concat(kept, ignore_index=True)
+    return {"records": records, "lane_records": lane_records, "counts": counts,
+            "registered": {k: np.concatenate([t[k] for t in registered]) for k in registered[0]},
+            "rows": rows.assign(cutter=rows.groupby(["segment", "cutter_id"]).ngroup())}
 
 
-def outcomes(x: pd.DataFrame, curves: tuple[np.ndarray, np.ndarray]) -> dict[str, tuple[np.ndarray, ...]]:
-    """outcome -> (rows at risk, events, how many a recorded event stands for, whether it is ahead of the reference in
-    `complete`)."""
-    near, one = x["near"].to_numpy(), np.ones(len(x))
-    cut_in, attempt = one.copy(), one.copy()
+def outcomes(x: pd.DataFrame, acc: dict) -> dict[str, tuple[np.ndarray, ...]]:
+    """outcome -> (rows at risk, events, how many a recorded one stands for, whether it is ahead of the reference in
+    `complete`); acc: collect() of the records behind the weights."""
+    one = np.ones(len(x))
     try:
-        cut_in[near], attempt[near] = rl.weights(x[near], *curves)
+        cut_in, attempt = rl.weights(x, *rl.curves(acc))
     except ValueError:                           # too few records for the weight of an event: no weighted results
-        cut_in[:], attempt[:] = np.nan, np.nan
+        cut_in = attempt = np.full(len(x), np.nan)
     every, free = np.ones(len(x), dtype=bool), ~x["inside"].to_numpy()
     done, tried = x["y"].to_numpy(), np.isfinite(x["touch"].to_numpy())
     done_ahead, tried_ahead = x["cut_in_ahead"].to_numpy(), x["attempt_ahead"].to_numpy()
@@ -136,126 +154,125 @@ def outcomes(x: pd.DataFrame, curves: tuple[np.ndarray, np.ndarray]) -> dict[str
             "attempts": (free, tried, attempt, tried_ahead), "attempts_unweighted": (free, tried, one, tried_ahead)}
 
 
-def designs(x: pd.DataFrame) -> dict[str, tuple[np.ndarray, np.ndarray, str]]:
-    """design -> (its rows, those of the first of the two kinds of follower, what the rows of a stratum share)."""
-    near, sdc, lon = x["near"].to_numpy(), x["sdc"].to_numpy(), x["lon"].to_numpy()
-    out = {"registered": (np.ones(len(x), dtype=bool), sdc, "segment")}
-    for name, design in LIKE_FOR_LIKE.items():
-        limit, share = lfl.DESIGNS[design]
-        out[name] = (near & lfl.followers(x, limit), sdc, share)
-    human = near & ~sdc & lfl.followers(x, math.inf)
-    for name, there in zip(PLACES, (lon < -rl.BESIDE, lon > rl.BESIDE), strict=True):
-        out[name] = (human & (there | (np.abs(lon) <= rl.BESIDE)), there, "segment")
+def designs(x: pd.DataFrame) -> dict[str, tuple[np.ndarray, np.ndarray, np.ndarray]]:
+    """design -> (its rows, those of the first of the two kinds of follower, their strata), but for `registered` and
+    lane_control."""
+    sdc, group, lon, now = x["sdc"].to_numpy(), x["group"].to_numpy(), x["lon"].to_numpy(), lfl.instants(x)
+    out = {name: (lfl.followers(x, name), sdc, now)
+           for name in ("beside_sdc", "all_followers", "beside_not_from_the_sdcs_lane")}
+    out["beside_sdc_mantel_haenszel"] = (out["beside_sdc"][0], sdc, x["segment"].to_numpy())
+    out["same_cutter"] = (np.ones(len(x), dtype=bool), sdc, lfl.instants(x, "cutter"))
+    for name, there in (("behind", lon < -rl.BESIDE), ("ahead", lon > rl.BESIDE)):
+        there = (group == 2) & there
+        out[name] = (there | (group == 1), there, now)
     return out
 
 
-def scene_sums(rows: Rows, scenes: pd.DataFrame, weight: np.ndarray, records: dict[str, dict]
-               ) -> tuple[dict[tuple, np.ndarray], dict[Key, np.ndarray]]:
-    """(Key, whether the effect is planted) -> [scenes, 2] Mantel-Haenszel sums, each scene with its weight; and
-    Key -> events of the two kinds of follower in the strata used."""
-    curves = {name: rl.curves(acc) for name, acc in records.items()}
-    sums: dict[tuple, np.ndarray] = {}
-    events: dict[Key, np.ndarray] = {}
-    for name, x in parts(rows, scenes, weight):
-        band, scene, found = x["band"].to_numpy(np.int64), x["scene"].to_numpy(), outcomes(x, curves[name])
-        for design, (use, first, share) in designs(x).items():
+# ---- estimates with their influences ------------------------------------------------------------------
+
+def blocks(scenes: pd.DataFrame) -> tuple[np.ndarray, dict[int, np.ndarray]]:
+    """(the block of every scene for the shortest of BLOCKS_S; length -> which of its blocks holds each of these)."""
+    of = [scenes.groupby(["site", "run", scenes["t0"] // length]).ngroup().to_numpy() for length in BLOCKS_S]
+    first = np.unique(of[0], return_index=True)[1]
+    return of[0], {length: code[first] for length, code in zip(BLOCKS_S, of, strict=True)}
+
+
+def estimate(t: dict, pooled: bool, weight: np.ndarray, block: np.ndarray) -> tuple[np.ndarray, list[int]]:
+    """The estimate (value and influences) of ln OR of the first kind of follower (kind = band + BANDS) against the
+    other from the counted rows `t` (like_for_like.table, unit: the scene), and the events of the two. pooled:
+    Mantel-Haenszel within stratum x band instead of the conditional logit. weight, block: of the scenes. NaN if one
+    kind has no event."""
+    first, band, scene = t["kind"] >= BANDS, t["kind"] % BANDS, t["unit"]
+    out = np.full(block.max() + 2, np.nan)
+    if pooled:
+        p = lfl.mantel_haenszel(t, first, band)
+        a, b = (np.bincount(block[p["unit"]], p[k] * weight[p["unit"]], block.max() + 1) for k in ("num", "den"))
+        if a.sum() > 0 and b.sum() > 0:
+            out[0], out[1:] = math.log(a.sum() / b.sum()), a / a.sum() - b / b.sum()
+        return out, list(p["events"].values())
+    r = clogit.fit(np.column_stack([first, *lfl.band_columns(band)]), t["n"], t["d"] * weight[scene], t["stratum"],
+                   block[scene])
+    if r["converged"] and np.isfinite(r["influence"][:, 0]).all():
+        out[:] = 0.0
+        out[0], out[1 + np.unique(block[scene])] = r["beta"][0], r["influence"][:, 0]
+    return out, [int(t["k"][first].sum()), int(t["k"][~first].sum())]
+
+
+def estimates(g: dict, name: str, weight: np.ndarray, block: np.ndarray) -> dict[tuple, tuple]:
+    """(design, outcome, whether the effect is planted) -> estimate() for one setting (gather) and one set of scenes."""
+    out, x = {}, g["rows"][weight[g["rows"]["scene"]] > 0]
+    t = {k: v[weight[g["registered"]["unit"]] > 0] for k, v in g["registered"].items()}
+    for planted in (False, True):
+        out[(*REGISTERED, planted)] = estimate({**t, "d": t["planted"] if planted else t["d"]}, True, weight, block)
+    control = lfl.lane_control(x)
+    lanes = {"lane_control": (np.ones(len(control), bool), control["sdc"].to_numpy() == 1, lfl.instants(control))}
+    for q, acc, of in ((x, g["records"][name], designs(x)), (control, g["lane_records"][name], lanes)):
+        band, scene, found = q["band"].to_numpy(np.int64), q["scene"].to_numpy(), outcomes(q, acc)
+        for design, (use, first, stratum) in of.items():
             for outcome, (risk, event, each, ahead) in found.items():
-                key = (name, design, outcome)
-                if design == "registered" and key[1:] != REGISTERED:
-                    continue
-                i = np.flatnonzero(use & risk)
-                stratum, kind = x[share].to_numpy()[i], band[i] + BANDS * first[i]
-                for planted in (False,) if design in PLACES else (True, False):
-                    w = np.where(planted & ~ahead, each / PLANTED, each)[i]
-                    t = lfl.table(stratum, kind, first[i], event[i], w, scene[i])
-                    of_band = t["kind"] % BANDS if share == "segment" else None
-                    p = lfl.mantel_haenszel(t, t["kind"] >= BANDS, of_band)
-                    total = sums.setdefault((*key, planted), np.zeros((len(scenes), 2)))
-                    total[p["unit"]] += np.column_stack([p["num"], p["den"]]) * weight[p["unit"]][:, None]
-                events[key] = events.get(key, 0) + np.array([p["events"]["sdc"], p["events"]["hdv"]])
-    return sums, events
-
-
-# ---- bootstrap ------------------------------------------------------------------------------------
-
-def resampling(scenes: pd.DataFrame) -> Draws:
-    """For each length of BLOCKS_S the block of every scene, and [1 + N_BOOT, blocks] how often each block counts: once
-    in the first row, which gives the estimate; as often as it is drawn (as many blocks as there are, with replacement)
-    in the others."""
-    out = []
-    for length in BLOCKS_S:
-        block = scenes.groupby(["site", "run", np.floor(scenes["t0"] / length)]).ngroup().to_numpy()
-        n = int(block.max()) + 1
-        drawn = np.random.default_rng(SEED).multinomial(n, np.full(n, 1.0 / n), size=N_BOOT)
-        out.append((block, np.concatenate([np.ones((1, n)), drawn])))
+                i = use & risk
+                for planted in (False, True) if design == MAIN[0] else (False,):
+                    counts = np.where(planted & ~ahead, each / PLANTED, each)[i]
+                    t = lfl.table(stratum[i], band[i] + BANDS * first[i], first[i], event[i], counts, scene[i])
+                    out[(design, outcome, planted)] = estimate(t, design in POOLED, weight, block)
     return out
 
 
-def resampled(values: np.ndarray, draws: Draws) -> np.ndarray:
-    """[block lengths, 1 + N_BOOT, k] sums of `values` [scenes, k]."""
-    out = []
-    for block, m in draws:
-        by_block = np.zeros((m.shape[1], values.shape[1]))
-        np.add.at(by_block, block, values)
-        out.append(m @ by_block)
-    return np.stack(out)
+def by_place(g: dict, name: str, weight: np.ndarray, unit: np.ndarray) -> dict:
+    """outcome -> like_for_like.by_place; unit: the block of every scene."""
+    x, out = g["rows"][weight[g["rows"]["scene"]] > 0], {}
+    x = x.assign(unit=unit[x["scene"]])
+    for outcome, (risk, event, each, _) in outcomes(x, g["records"][name]).items():
+        if outcome in UNWEIGHTED:
+            out[outcome] = lfl.by_place(x[risk], event[risk], (each * weight[x["scene"]])[risk])
+    return out
 
 
 def ratio(a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    """a / b, NaN where b is 0."""
-    with np.errstate(divide="ignore", invalid="ignore"):
-        return np.where(b != 0, a / b, np.nan)
-
-
-def logs(sums: dict[tuple, np.ndarray], draws: Draws) -> dict[tuple, np.ndarray]:
-    """[block lengths, 1 + N_BOOT] ln OR of each of the sums; NaN where one side has no event."""
-    out = {}
-    for key, v in sums.items():
-        total = resampled(v, draws)
-        out[key] = np.log(ratio(np.where(total[..., 0] > 0, total[..., 0], np.nan), total[..., 1]))
-    return out
+    """The estimate a / b."""
+    r = a[0] / b[0]
+    return np.append(r, (a[1:] - r * b[1:]) / b[0])
 
 
 def number(v: float, digits: int = 4) -> float | None:
     return round(float(v), digits) if np.isfinite(v) else None
 
 
-def quantity(v: np.ndarray, log: bool = True) -> dict:
-    """An estimate with its standard error and intervals from v [block lengths, 1 + N_BOOT], on the scale of the errors:
-    the logarithm of what is reported if `log`. The block length with the largest standard error is taken and named."""
-    back = np.exp if log else np.asarray
-    good = [q[np.isfinite(q)] for q in v[:, 1:]]
-    se = np.array([np.std(q, ddof=1) if q.size > 1 else np.nan for q in good])
-    if not (np.isfinite(v[0, 0]) and np.isfinite(se).any()):
-        return {"value": number(back(v[0, 0]))}
-    k = int(np.nanargmax(se))
-    scale = {"log": number(v[0, 0], 5), "se_log": number(se[k], 5)} if log else {"se": number(se[k], 5)}
-    return {"value": number(back(v[0, 0])), **scale, "ci95": [number(back(v[0, 0] + q * se[k])) for q in (-Z, Z)],
-            "percentile": [number(back(q)) for q in np.percentile(good[k], [2.5, 97.5])], "block_s": BLOCKS_S[k],
-            "unusable_draws": int(N_BOOT - good[k].size)}
+def quantity(e: np.ndarray, longer: dict[int, np.ndarray], log: bool = True) -> dict:
+    """An estimate with its standard error and interval, on the scale of the errors: the logarithm of what is reported
+    if `log`. longer: blocks()."""
+    back, se = np.exp if log else np.asarray, {}
+    for length, code in longer.items():
+        by, m = np.bincount(code, e[1:]), np.count_nonzero(np.bincount(code, e[1:] != 0))
+        se[length] = math.sqrt(by @ by * m / (m - 1)) if m > 1 else math.nan if m else 0.0
+    length = max(se, key=lambda k: np.nan_to_num(se[k], nan=-1.0))
+    if not np.isfinite([e[0], se[length]]).all():
+        return {"value": number(back(e[0]))}
+    scale = {"log": number(e[0], 5), "se_log": number(se[length], 5)} if log else {"se": number(se[length], 5)}
+    return {"value": number(back(e[0])), **scale, "ci95": [number(back(e[0] + q * se[length])) for q in (-Z, Z)],
+            "block_s": length}
 
 
-# ---- odds ratios and statements ---------------------------------------------------------------------
+# ---- odds ratios and statements -------------------------------------------------------------------------
 
-def inflation(o: dict[tuple, np.ndarray], key: Key) -> np.ndarray:
-    """ln B from logs()."""
-    return o[(*key, False)] - o[(*truth(key), False)]
-
-
-def planted_kept(o: dict[tuple, np.ndarray], key: Key) -> np.ndarray:
-    return ratio(o[(*key, True)] - o[(*key, False)], o[(*truth(key), True)] - o[(*truth(key), False)])
+def inflation(e: dict[tuple, tuple], key: Key) -> np.ndarray:
+    """The estimate of ln B; e: (*Key, whether the effect is planted) -> estimate()."""
+    return e[(*key, False)][0] - e[(*truth(key), False)][0]
 
 
-def odds_ratios(o: dict[tuple, np.ndarray], events: dict[Key, np.ndarray], n_draws: dict[str, int]) -> dict:
+def odds_ratios(e: dict[tuple, tuple], n_draws: dict[str, int], longer: dict[int, np.ndarray]) -> dict:
     """setting -> design -> outcome -> odds ratio, events, B, planted_kept (module docstring)."""
     out: dict = {}
-    for key in events:
-        q = {"odds_ratio": quantity(o[(*key, False)]), "events": np.round(events[key] / n_draws[key[0]], 1).tolist()}
-        if key != truth(key) and (*truth(key), False) in o:
-            q["B"] = quantity(inflation(o, key))
-            if key[1] not in PLACES:
-                q["planted_kept"] = quantity(planted_kept(o, key), log=False)
-        out.setdefault(key[0], {}).setdefault(key[1], {})[key[2]] = q
+    for *key, planted in e:
+        key, (value, events) = tuple(key), e[(*key, False)]
+        q = out.setdefault(key[0], {}).setdefault(key[1], {}).setdefault(key[2], {})
+        if planted and key != truth(key):
+            added = [e[(*k, True)][0] - e[(*k, False)][0] for k in (key, truth(key))]
+            q["planted_kept"] = quantity(ratio(*added), longer, log=False)
+        elif not planted:
+            q |= {"odds_ratio": quantity(value, longer), "events": [round(n / n_draws[key[0]], 1) for n in events]}
+            if key != truth(key):
+                q["B"] = quantity(inflation(e, key), longer)
     return out
 
 
@@ -270,11 +287,12 @@ def statements(o: dict, h1: dict) -> dict:
     out: dict = {}
     log_h1, se_h1 = float(h1["estimate"]), float(h1["se"])
     for setting in STATED:
-        found = {"/".join(k): o.get(setting, {}).get(k[0], {}).get(k[1], {}) for k in (REGISTERED, *REPAIRED)}
-        if not all("ci95" in q.get(c, {}) for q in found.values() for c in ("B", "planted_kept")):
+        of = {k: o.get(setting, {}).get(k[0], {}).get(k[1], {}) for k in (REGISTERED, MAIN, *COMPANIONS)}
+        needed = [q.get("B", {}) for q in of.values()] + [of[k].get("planted_kept", {}) for k in (REGISTERED, MAIN)]
+        if not all("ci95" in q for q in needed):
             out[setting] = None                  # too few events or blocks for an interval
             continue
-        b = found["/".join(REGISTERED)]["B"]
+        b = of[REGISTERED]["B"]
         share = b["log"] / log_h1
         se_share = math.hypot(b["se_log"], share * se_h1) / log_h1
         left, se_left = log_h1 - b["log"], math.hypot(se_h1, b["se_log"])
@@ -283,157 +301,129 @@ def statements(o: dict, h1: dict) -> dict:
             "size": {"share_of_ln_H1": round(share, 4), "ci95": [round(share + q * se_share, 4) for q in (-Z, Z)],
                      "H1_over_B": round(math.exp(left), 4), "H1_over_B_ci95": limits,
                      "lower_limit_above_1": limits[0] > 1.0, f"lower_limit_above_{NEGLIGIBLE}": limits[0] > NEGLIGIBLE},
-            "repair": {name: {"B": q["B"]["value"], "ci95": q["B"]["ci95"], "verdict": verdict(*q["B"]["ci95"])}
-                       for name, q in found.items() if name != "/".join(REGISTERED)},
-            "power": {name: {**{c: q["planted_kept"][c] for c in ("value", "ci95")},
-                             "inside": EQUAL[0] <= q["planted_kept"]["value"] <= EQUAL[1]}
-                      for name, q in found.items()}}
+            "repair": {"/".join(k): {"B": of[k]["B"]["value"], "ci95": of[k]["B"]["ci95"],
+                                     "verdict": verdict(*of[k]["B"]["ci95"])} for k in (MAIN, *COMPANIONS)},
+            "power": {"/".join(k): {**{c: of[k]["planted_kept"][c] for c in ("value", "ci95")},
+                                    "inside": EQUAL[0] <= of[k]["planted_kept"]["value"] <= EQUAL[1]}
+                      for k in (REGISTERED, MAIN)}}
     return out
 
 
-def analyse(rows: Rows, scenes: pd.DataFrame, weight: np.ndarray, h1: dict, n_draws: dict[str, int], draws: Draws
-            ) -> tuple[dict, dict, dict]:
-    """(the odds ratios of the scenes with the weights `weight` and what goes with them; the logs(); the records)."""
-    records, counts = collect(rows, scenes, weight)
-    sums, events = scene_sums(rows, scenes, weight, records)
-    o, used = logs(sums, draws), weight > 0
-    table = odds_ratios(o, events, n_draws)
-    cars = scenes[used].drop_duplicates(["site", "run", "vehicle"])
-    counted = {name: {what: dict(zip(rl.GROUPS, np.round(v / n_draws[name], 1).tolist(), strict=True))
-                      for what, v in zip(COUNTED, n, strict=True)} for name, n in counts.items()}
-    return {"windows": int(used.sum()), "cars": len(cars), "sum_of_weights": round(float(weight.sum()), 1),
-            "blocks": {str(k): int(np.unique(b[used]).size) for k, (b, _) in zip(BLOCKS_S, draws, strict=True)},
-            "statements": statements(table, h1), "odds_ratios": table, "counts": counted}, o, records
-
-
-# ---- conditional logits, responses, coverage ----------------------------------------------------------
-
-def logits(rows: Rows, scenes: pd.DataFrame, weight: np.ndarray, records: dict[str, dict], block: np.ndarray
-           ) -> tuple[dict, dict]:
-    """(by_place, conditional_logit of beside_sdc) by setting and outcome; block: the cluster of every scene."""
-    places: dict = {}
-    fits: dict = {}
-    for name in vantage.SETTINGS:
-        curves, found = rl.curves(records[name]), {}
-        for _, x in parts(rows, scenes, weight, only=name):      # near rows of the segments with an event
-            use = x["near"].to_numpy() & lfl.followers(x, math.inf)
-            for outcome, (risk, event, each, _) in outcomes(x, curves).items():
-                q = x.assign(event=event, each=each * x["w"])[risk & use]
-                q = q[q.groupby("segment")["event"].transform("max").astype(bool)]
-                found.setdefault(outcome, []).append(
-                    q[["segment", "band", "sdc", "group", "lon", "scene", "event", "each"]])
-        for outcome, q in found.items():
-            x = pd.concat(q, ignore_index=True)
-            if x["event"].sum() < MIN_EVENTS or not np.isfinite(x["each"]).all():
+def against_random(alone: dict[tuple, tuple], e: dict[tuple, tuple], longer: dict[int, np.ndarray]) -> dict:
+    """random_windows (module docstring) from the estimates of the random windows and of the weighted design: pairs
+    [random windows alone, weighted design], and the difference of the two ln OR."""
+    out: dict = {}
+    for setting in vantage.SETTINGS:
+        for k in (REGISTERED, MAIN, *COMPANIONS):
+            key = (setting, *k)
+            if key == truth(key):
                 continue
-            x = x.assign(junction=0, unit=block[x["scene"]])
-            places.setdefault(name, {})[outcome] = lfl.by_place(x, x["event"].to_numpy(), x["each"].to_numpy())
-            x = x[lfl.followers(x, rl.BESIDE)]
-            sdc, band = x["sdc"].to_numpy(), x["band"].to_numpy(np.int64)
-            segment, event, each, unit = (x[c].to_numpy() for c in ("segment", "event", "each", "unit"))
-            t = lfl.table(segment, band + BANDS * sdc, sdc, event, each, unit)
-            if t["k"].sum() >= MIN_EVENTS:
-                r = lfl.logit(t, [t["kind"] >= BANDS, *lfl.band_columns(t["kind"] % BANDS)], t["unit"])
-                v = float(r["cov"][0, 0])
-                good = r["converged"] and np.isfinite(v)
-                fits.setdefault(name, {})[outcome] = lfl.ratio(float(r["beta"][0]), math.sqrt(v)) if good else None
-    return places, fits
+            b = [quantity(inflation(q, key), longer) for q in (alone, e)]
+            se = [q.get("se_log") for q in b]
+            values = [q[(*key, False)][0] for q in (alone, e)]
+            out.setdefault(setting, {})["/".join(k)] = {
+                "odds_ratio": [quantity(v, longer)["value"] for v in values],
+                "difference_of_ln_OR": quantity(values[0] - values[1], longer, log=False),
+                "B": [q["value"] for q in b], "se_ln_B": se,
+                "se_ln_B_falls_by_factor": round(se[0] / se[1], 2) if all(se) else None}
+    return out
 
 
-def responses(e: pd.DataFrame, scenes: pd.DataFrame, weight: np.ndarray, draws: Draws, share: np.ndarray,
-              hypotheses: dict) -> dict:
-    """responses (module docstring). e: the table `responses`; share [5]: distances of WOMD's human followers."""
-    i = pd.Index(scenes["uid"]).get_indexer(e["uid"])
-    e, i = e[i >= 0], i[i >= 0]
-    w, ref, lost, k = weight[i], e["sdc"].to_numpy(bool), ~e["found"].to_numpy(bool), len(share)
+# ---- responses, coverage ----------------------------------------------------------------------------------
+
+def responses(answers: pd.DataFrame, scenes: pd.DataFrame, weight: np.ndarray, block: np.ndarray,
+              longer: dict[int, np.ndarray], share: list[float], hypotheses: dict) -> dict:
+    """responses (module docstring). answers: the table `responses`; share: distances of WOMD's human followers."""
+    scene = pd.Index(scenes["uid"]).get_indexer(answers["uid"])
+    e, scene = answers[weight[scene] > 0], scene[weight[scene] > 0]
+    w, ref, lost, k = weight[scene], e["sdc"].to_numpy(bool), ~e["found"].to_numpy(bool), len(share)
     cell = np.where(ref, k, np.digitize(e["distance"], DISTANCES))       # human followers by distance, the reference
-    out: dict = {"distance_share_in_womd": share.tolist()}
+
+    def mean(v: np.ndarray, use: np.ndarray) -> np.ndarray:
+        """The estimate of the weighted mean of v over the rows `use`."""
+        a, b = (np.bincount(block[scene[use]], q[use], block.max() + 1) for q in (w * v, w))
+        m = a.sum() / b.sum() if b.sum() else math.nan
+        return np.append(m, (a - m * b) / b.sum()) if b.sum() else np.full(block.max() + 2, math.nan)
+
+    out: dict = {"distance_share_in_womd": list(share)}
     for name, m in (("human", ~ref), ("reference", ref)):
-        out[name] = {"events": int(m.sum()), "share_not_found": number(ratio(w[m] @ lost[m], w[m].sum()))}
+        out[name] = {"events": int(m.sum()), "share_not_found": number(mean(lost, m)[0])}
     for of in ("seen", "own"):
         for name, hypothesis in HYPOTHESES.items():
             error = (e[f"{of}_{name}"] - e[f"clean_{name}"]).to_numpy(float)
             ok = np.isfinite(error)
-            v = np.zeros((len(scenes), 2, k + 1))
-            np.add.at(v, (i[ok], 0, cell[ok]), w[ok] * error[ok])
-            np.add.at(v, (i[ok], 1, cell[ok]), w[ok])
-            total = resampled(v.reshape(len(scenes), -1), draws)
-            mean = ratio(total[..., :k + 1], total[..., k + 1:])
-            here = np.where(np.isfinite(mean[..., :k]), share, 0.0)      # a band without an event drops out
-            human = ratio(np.nansum(mean[..., :k] * here, axis=-1), here.sum(axis=-1))
-            reference = mean[..., k] if of == "own" else np.zeros_like(human)
+            n = np.bincount(cell[ok], minlength=k + 1)
+            by = [mean(error, ok & (cell == c)) for c in range(k + 1)]
+            here = [c for c in range(k) if n[c] and share[c]]            # a band without an event drops out
+            human = sum(share[c] * by[c] for c in here) / sum(share[c] for c in here) if here else by[0] * math.nan
+            reference = by[k] if of == "own" else np.zeros_like(human)
             out.setdefault(of, {})[name] = {
-                "n_human_by_distance": np.bincount(cell[ok & ~ref], minlength=k).tolist(),
-                "mean_human_by_distance": [number(q) for q in mean[0, 0, :k]],
-                "sd_human": number(np.std(error[ok & ~ref])) if (ok & ~ref).any() else None,
-                "human": quantity(human, log=False), "n_reference": int((ok & ref).sum()),
-                "reference": quantity(reference, log=False), "difference": quantity(reference - human, log=False),
+                "n_human_by_distance": n[:k].tolist(), "mean_human_by_distance": [number(q[0]) for q in by[:k]],
+                "sd_human": number(np.std(error[ok & ~ref])) if n[:k].any() else None,
+                "human": quantity(human, longer, log=False), "n_reference": int(n[k]),
+                "reference": quantity(reference, longer, log=False),
+                "difference": quantity(reference - human, longer, log=False),
                 hypothesis: number(hypotheses[hypothesis]["estimate"])}
     return out
 
 
-def coverage(scenes: pd.DataFrame) -> tuple[dict, np.ndarray]:
-    """(quantiles of the covered distances, m; whether each window belongs to the well covered ones)."""
+def coverage(scenes: pd.DataFrame, use: np.ndarray) -> tuple[dict, np.ndarray]:
+    """(quantiles of the covered distances, m, of the windows `use`; whether each window is a well covered one)."""
     both = scenes[["cover_ahead", "cover_behind"]].min(axis=1).to_numpy(float)
-    to_100 = float((both >= COVERED_M).mean())
-    limit = COVERED_M if to_100 >= 0.5 else float(np.floor(np.median(both)))
-    q = {name: np.round(np.quantile(d, [0.05, 0.25, 0.5, 0.75, 0.95]), 1).tolist()
+    to_100 = float((both[use] >= COVERED_M).mean())
+    limit = COVERED_M if to_100 >= 0.5 else float(np.floor(np.median(both[use])))
+    q = {name: np.round(np.quantile(d[use], [0.05, 0.25, 0.5, 0.75, 0.95]), 1).tolist()
          for name, d in (("ahead", scenes["cover_ahead"]), ("behind", scenes["cover_behind"]), ("both", both))}
     return {"quantiles_5_25_50_75_95_m": q, "share_covered_to_100_m": round(to_100, 4), "limit_m": limit}, both >= limit
 
 
-def against_random(alone: dict[tuple, np.ndarray], o: dict[tuple, np.ndarray]) -> dict:
-    """random_windows (module docstring) from logs() of the random windows and of the weighted design, over the same
-    blocks: pairs [random windows alone, weighted design], and the difference of the two ln OR."""
-    out: dict = {}
-    for setting in vantage.SETTINGS:
-        for key in ((setting, *k) for k in (REGISTERED, *REPAIRED)):
-            if all((*k, False) in q for k in (key, truth(key)) for q in (alone, o)):
-                b = [quantity(inflation(q, key)) for q in (alone, o)]
-                se = [q.get("se_log") for q in b]
-                out.setdefault(setting, {})["/".join(key[1:])] = {
-                    "odds_ratio": [quantity(q[(*key, False)])["value"] for q in (alone, o)],
-                    "difference_of_ln_OR": quantity(alone[(*key, False)] - o[(*key, False)], log=False),
-                    "B": [q["value"] for q in b], "se_ln_B": se,
-                    "se_ln_B_falls_by_factor": round(se[0] / se[1], 2) if all(se) else None}
-    return out
+# ---- all results ------------------------------------------------------------------------------------------
 
-
-# ---- all results ------------------------------------------------------------------------------------
-
-def read_out(rows: Rows, scenes: pd.DataFrame, answers: pd.DataFrame, hypotheses: dict, calibration: dict,
-             n_draws: dict[str, int], dev_site: str) -> dict:
+def read_out(rows: Rows, scenes: pd.DataFrame, answers: pd.DataFrame, hypotheses: dict, share: list[float],
+             womd: dict[str, dict], n_draws: dict[str, int], dev_site: str) -> dict:
     """All results. `main`: the sites that nobody has looked at in full, or the development site if it is the only one;
     with several sites also the odds ratios of all sites and of each. answers: the table `responses`; hypotheses: those
-    of the confirmation part; n_draws: setting -> draws."""
+    of the confirmation part; share: distances of WOMD's human followers; womd: `records` and `by_place` of WOMD's
+    development subset; n_draws: setting -> draws."""
     scenes = scenes.sort_values("uid").reset_index(drop=True)
-    unseen = scenes[scenes["site"] != dev_site].reset_index(drop=True)
-    first = unseen if len(unseen) else scenes
-    h1, weight, draws = hypotheses["H1"], first["weight"].to_numpy(float), resampling(first)
-    main, o, records = analyse(rows, first, weight, h1, n_draws, draws)
-    main = {"sites": sorted(first["site"].unique()), **main,
-            "records": {"womd_development": calibration["still_on_record_in_womd"],
-                        **{name: rl.summary(acc) for name, acc in records.items()}}}
-    main["by_place"], main["conditional_logit"] = logits(rows, first, weight, records, draws[-1][0])
+    weight, unseen = scenes["weight"].to_numpy(float), (scenes["site"] != dev_site).to_numpy()
+    first = unseen if unseen.any() else ~unseen
+    covered, well = coverage(scenes, first)
+    others = {} if first.all() else {"all_sites": weight, **{
+        site: weight * (scenes["site"] == site).to_numpy() for site in sorted(set(scenes["site"]))}}
+    sets = {"main": weight * first, "well_covered_windows": weight * (first & well),
+            "random_windows": (first & scenes["random"].to_numpy(bool)).astype(float), **others}
+    (block, longer), e, counts = blocks(scenes), {name: {} for name in sets}, {name: {} for name in sets}
+    records, places = {"womd_development": womd["records"]}, {"womd_development": womd["by_place"]}
+    for setting in vantage.SETTINGS:
+        g = gather(rows(setting), scenes, sets)
+        for name, w in sets.items():
+            e[name] |= {(setting, *k): v for k, v in estimates(g, name, w, block).items()}
+            n = np.round(g["counts"][..., w > 0].sum(axis=-1) / n_draws[setting], 1).tolist()
+            counts[name][setting] = {c: dict(zip(rl.GROUPS, q, strict=True)) for c, q in zip(COUNTED, n, strict=True)}
+        records[setting] = rl.summary(g["records"]["main"])
+        places[setting] = by_place(g, "main", sets["main"], longer[BLOCKS_S[-1]][block])
+
+    def result(name: str) -> dict:
+        used, table = scenes[sets[name] > 0], odds_ratios(e[name], n_draws, longer)
+        return {"sites": sorted(used["site"].unique()), "windows": len(used),
+                "cars": len(used.drop_duplicates(["site", "run", "vehicle"])),
+                "sum_of_weights": round(float(sets[name].sum()), 1),
+                "blocks": {str(k): int(np.unique(code[block[used.index]]).size) for k, code in longer.items()},
+                "statements": statements(table, hypotheses["H1"]), "odds_ratios": table, "counts": counts[name]}
+
+    main = {**result("main"), "records": records, "by_place": places, "coverage": covered,
+            "well_covered_windows": result("well_covered_windows"),
+            "random_windows": against_random(e["random_windows"], e["main"], longer)}
     if len(answers):
-        share = np.array(calibration["human_followers_in_womd"]["share_by_distance"], float)
-        main["responses"] = responses(answers, first, weight, draws, share, hypotheses)
-    main["coverage"], well = coverage(first)
-    main["well_covered_windows"] = analyse(rows, first, weight * well, h1, n_draws, draws)[0]
-    alone = analyse(rows, first, first["random"].to_numpy(float), h1, n_draws, draws)[1]
-    main["random_windows"] = against_random(alone, o)
-    out = {"main": main}
-    if len(first) < len(scenes):
-        by_site = {name: d.reset_index(drop=True) for name, d in (("all_sites", scenes), *scenes.groupby("site"))}
-        out["other_sets"] = {name: analyse(rows, d, d["weight"].to_numpy(float), h1, n_draws, resampling(d))[0]
-                             for name, d in by_site.items()}
-    return out
+        main["responses"] = responses(answers, scenes, sets["main"], block, longer, share, hypotheses)
+    return {"main": main, **({"other_sets": {name: result(name) for name in others}} if others else {})}
 
 
 def headlines(result: dict) -> dict:
     """What a run prints: the statements, and every B with its interval."""
     main, b = result["main"], {}
-    for setting, of in result["main"]["odds_ratios"].items():
+    for setting, of in main["odds_ratios"].items():
         b[setting] = {f"{design}/{outcome}": [q["B"].get(c) for c in ("value", "ci95")]
                       for design, by in of.items() for outcome, q in by.items() if "B" in q}
     return {"windows": main["windows"], "statements": main["statements"], "B": b}

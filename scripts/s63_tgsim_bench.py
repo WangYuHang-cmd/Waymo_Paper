@@ -437,8 +437,8 @@ def main(argv: list[str] | None = None) -> int:
     until = time.time() + JOB_S
     sites = [tgsim.DEV_SITE] if mode == "dev" else list(tgsim.SITES)
     files = [f(site) for site in sites for f in (tgsim.table_path, tgsim.road_path)]
-    confirmed = paths.RESULTS / "confirm" / "confirmatory.json"
-    external.require([vantage.MODEL, vantage.CALIBRATION, confirmed, *files])
+    confirmed, d4 = paths.RESULTS / "confirm" / "confirmatory.json", paths.RESULTS / "dev" / "cutin_checks.json"
+    external.require([vantage.MODEL, vantage.CALIBRATION, confirmed, d4, *files])
     ingest.lower_priority()
     runs, windows = draw_windows(sites)
     folder = paths.FAST / "external" / "tgsim" / "bench" / mode / run_key(files, windows)
@@ -460,10 +460,15 @@ def main(argv: list[str] | None = None) -> int:
     def table(name: str):
         return (pq.read_table(folder / f"{name}-{chunk}.parquet").to_pandas() for chunk in sorted(recorded))
 
+    def rows(setting: str):
+        return (x[x["setting"] == setting] for x in table("rows") if len(x))
+
     scenes, answers = (joined(list(table(name))) for name in ("scenes", "responses"))
-    hypotheses, calibration = (json.loads(p.read_text()) for p in (confirmed, vantage.CALIBRATION))
-    result = bench_results.read_out(lambda: table("rows"), scenes, answers, hypotheses["hypotheses"], calibration,
-                                    DRAWS, tgsim.DEV_SITE)
+    hypotheses, calibration, checks = (json.loads(p.read_text()) for p in (confirmed, vantage.CALIBRATION, d4))
+    womd = {what: checks["post_hoc_h1_like_for_like"][what]["outside_junctions"] for what in ("records", "by_place")}
+    result = bench_results.read_out(rows, scenes, answers, hypotheses["hypotheses"],
+                                    calibration["human_followers_in_womd"]["share_by_distance"], womd, DRAWS,
+                                    tgsim.DEV_SITE)
     result = {"note": external.describe(), "runs": runs, "draws": DRAWS, **result,
               "run": {"worker_seconds": round(sum(r["seconds"] for r in recorded.values())),
                       "peak_worker_mb": max(r["rss_mb"] for r in recorded.values()),

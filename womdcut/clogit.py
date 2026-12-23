@@ -14,9 +14,11 @@ LARGEST = 12.0        # a coefficient that passes this runs away: no event, or n
 
 
 def fit(x: np.ndarray, n: np.ndarray, d: np.ndarray, stratum: np.ndarray, cluster: np.ndarray, steps: int = 60) -> dict:
-    """x [m, p], n [m], d [m]; stratum [m] and cluster [m]: any codes, one cluster per stratum. Returns beta [p], cov [p, p]
-    and whether the fit converged. A covariate that does not differ within any stratum has beta 0, one that runs away is
-    held at LARGEST (its rows then hardly count, or count alone) while the others are fitted; both have NaN in cov."""
+    """x [m, p], n [m], d [m]; stratum [m] and cluster [m]: any codes, one cluster per stratum. Returns beta [p], cov [p, p],
+    whether the fit converged, and influence [clusters, p] (None if it did not): what each cluster, in the order of the codes,
+    adds to beta to first order; cov is the sum of their products over the m clusters x m / (m - 1). A covariate that does not
+    differ within any stratum has beta 0, one that runs away is held at LARGEST (its rows then hardly count, or count alone)
+    while the others are fitted; both have NaN in cov and influence."""
     order = np.argsort(stratum, kind="stable")
     x, n, d = (np.asarray(v, dtype=float)[order] for v in (x, n, d))
     _, first, st = np.unique(np.asarray(stratum)[order], return_index=True, return_inverse=True)
@@ -29,7 +31,7 @@ def fit(x: np.ndarray, n: np.ndarray, d: np.ndarray, stratum: np.ndarray, cluste
         mean = np.add.reduceat(e[:, None] * x, first, axis=0) / s[:, None]
         return mean, (x * (e * (total / s)[st])[:, None]).T @ x - (mean * total[:, None]).T @ mean
 
-    beta, cov = np.zeros(p), np.full((p, p), np.nan)
+    beta, cov, influence = np.zeros(p), np.full((p, p), np.nan), None
     free = np.diag(at(beta)[1]) > 1e-9 * total.sum()
     done = False
     for _ in range(steps):
@@ -52,4 +54,6 @@ def fit(x: np.ndarray, n: np.ndarray, d: np.ndarray, stratum: np.ndarray, cluste
         g = np.stack([np.bincount(code, weights=score[:, j]) for j in np.flatnonzero(free)], axis=1)
         bread = np.linalg.inv(info[np.ix_(free, free)])
         cov[np.ix_(free, free)] = bread @ (g.T @ g) @ bread * (len(g) / max(len(g) - 1, 1))
-    return {"beta": beta, "cov": cov, "converged": done}
+        influence = np.full((len(g), p), np.nan)
+        influence[:, free] = g @ bread
+    return {"beta": beta, "cov": cov, "converged": done, "influence": influence}

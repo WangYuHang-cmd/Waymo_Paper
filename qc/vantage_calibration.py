@@ -20,8 +20,6 @@ womd_losses   how the records of vehicles that move (MOVING) in the SDC's direct
 heights       median height of the vehicle tracks by median length, over their steps within HEIGHT_M of the SDC.
 human_followers_in_womd   distance from the SDC at the crossing (sdc_dist_lag_x) of the human followers in the events of
               H2 and H3 (s43.load, both vehicles human-driven, neither mined): the weights of the bench's responses.
-still_on_record_in_womd   how long cutters stay on record in WOMD: the block post_hoc_h1_like_for_like.records of
-              results/dev/cutin_checks.json (scripts/s46_dev_cutin_checks.py); shown beside the bench's.
 constants     two constants of womdcut/vantage.py by their rules:
                 ID_GAP_S        the longest gap inside WOMD's tracks (all but a share of 1e-4 of the gaps)
                 ABSENT_MEAN_S   an absence that ends within ID_GAP_S is a gap inside a track, a longer one ends it. For
@@ -41,7 +39,7 @@ from pathlib import Path
 
 import numpy as np
 
-from womdcut import external, ingest, paths, sample, splits, store, tgsim, vantage
+from womdcut import external, ingest, sample, splits, store, tgsim, vantage
 from womdcut.attempts import WITH_SDC
 from womdcut.scenario import FLAG_LEN_MISMATCH, ScenarioArrays, split_uid, wrap_angle
 
@@ -233,14 +231,12 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     ingest.lower_priority()
     out_file = external.output_file(vantage.CALIBRATION.name)
-    checks = json.loads((paths.RESULTS / "dev" / "cutin_checks.json").read_text())
     counts, size = womd(a.parts)
     longest = longest_gap(counts)
     rules = {"ID_GAP_S": round(longest * tgsim.STEP_S, 1), "ABSENT_MEAN_S": round(mean_absence(counts, longest), 3)}
     result = {"note": external.describe(),
               "constants": {**{c: getattr(vantage, c) for c in rules}, "by_the_rules": rules},
-              "womd_losses": losses(counts), "heights": heights(size), "human_followers_in_womd": human_followers(),
-              "still_on_record_in_womd": checks["post_hoc_h1_like_for_like"]["records"]}
+              "womd_losses": losses(counts), "heights": heights(size), "human_followers_in_womd": human_followers()}
     out_file.write_text(json.dumps(external.stamp(result), indent=1) + "\n")
     print(json.dumps(result))
     return 0
