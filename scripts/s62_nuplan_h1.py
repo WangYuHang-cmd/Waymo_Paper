@@ -13,6 +13,7 @@ SDC; intervals over drives (womdcut/nuplan_h1.py). The logs that the mini split 
                  (deviation D4); Holm over the two; the reading that the plan attaches to the decisions
   registered     H1 as registered for WOMD, and its ratio to WOMD's
   like_for_like  all of womdcut.like_for_like, every odds ratio with its ratio to WOMD's
+  beyond_the_lane  the estimate of the family divided by the control of the lane, which leaves the ego out; the same for WOMD
   by_city        the estimate of the family within each city, with the weights of all of them
   attempts       how the attempts of deviation D4 end, by kind of follower
   rows           exposure, rates and balance of the rows of H1
@@ -127,6 +128,18 @@ def main_estimate(res: dict) -> dict:
     return res["designs"][road][design][outcome][how]
 
 
+def beyond_the_lane(res: dict, womd: dict) -> dict | None:
+    """The main estimate over the control on the same kind of road (lane_control: human followers in the reference vehicle's lane against
+    those in other lanes): what is left for the vehicle if its lane adds as much in front of it. The two are taken as independent.
+    The same from WOMD's results, and the one over the other; None without an estimate of a control."""
+    road, _, outcome, how = nh.PRIMARY
+    controls = [x["lane_control"][road][outcome][how] for x in (res, womd)]
+    if any(c["log_odds_ratio"] is None for c in controls):
+        return None
+    ours, theirs = (nh.ratio(main_estimate(x), c) for x, c in zip((res, womd), controls, strict=True))
+    return {**ours, "womd": theirs, "over_womd": nh.ratio(*({"log_odds_ratio": r["log_ratio"], "se": r["se"]} for r in (ours, theirs)))}
+
+
 def by_city(acc: dict, city: pd.Series, cluster: pd.Series) -> dict:
     """The main estimate within each city (uid -> city), the records of all cities behind the weights."""
     where = city.reindex(np.concatenate(acc["uids"])).to_numpy()
@@ -158,7 +171,7 @@ def analyse(parts: Iterable[nh.Part], resp: tuple[dict, dict], cluster: pd.Serie
     ends = s46.attempts_from(sums.tries)
     return {"family": {"estimate": " / ".join(nh.PRIMARY), "tests": fam},
             "registered": beside_womd(registered, {"log_odds_ratio": womd["H"]["H1"]["estimate"], "se": womd["H"]["H1"]["se"]}),
-            "like_for_like": same, "by_city": None if city is None else by_city(sums.same, city, cluster),
+            "like_for_like": same, "beyond_the_lane": beyond_the_lane(same, womd["like_for_like"]), "by_city": None if city is None else by_city(sums.same, city, cluster),
             "attempts": {k: ends[k] for k in ("rows", "outcomes", "share_completed_of_resolved")}, "rows": s46.balance_from(sums.balance),
             "responses": {h: {**r, "minus_womd": difference(r, womd["H"][h])} for h, r in hyp.items()},
             "responses_near_the_ego": {limit: {h: {**r, "minus_womd": difference(r, womd["near"][limit][h])

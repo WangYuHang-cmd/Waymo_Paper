@@ -89,7 +89,7 @@ def result(few_draws) -> dict:
 
 
 def test_every_planned_block_is_there(result):
-    assert list(result) == ["family", "registered", "like_for_like", "by_city", "attempts", "rows", "responses", "responses_near_the_ego"]
+    assert list(result) == ["family", "registered", "like_for_like", "beyond_the_lane", "by_city", "attempts", "rows", "responses", "responses_near_the_ego"]
     assert list(result["family"]["tests"]) == ["N1", "N2", "reading"]
     assert set(result["by_city"]) == {"boston", "las_vegas"} and set(result["responses"]) == {"H2", "H3", "H4", "H5"}
     json.dumps(result)
@@ -109,6 +109,17 @@ def test_every_odds_ratio_is_set_beside_womds(result):
     ours = s62.every_odds_ratio(result["like_for_like"])
     assert len(ours) == 2 * 2 * 3 + 2 * 8 * 5 * 3 + 2 * 5 * 3 and ours.keys() == s62.every_odds_ratio(REFERENCE["like_for_like"]).keys()
     assert all("over_womd" in r for r in ours.values()) and sum(r["over_womd"] is not None for r in ours.values()) > 100
+
+
+def test_the_main_estimate_over_the_control_of_the_lane():
+    def like(main, lane):
+        def cells(b):
+            return {"outside_junctions": {"completed": {"conditional_logit": {"log_odds_ratio": b, "se": 0.3}}}}
+        return {"designs": {"outside_junctions": {"beside_sdc": cells(main)["outside_junctions"]}}, "lane_control": cells(lane)}
+    r = s62.beyond_the_lane(like(0.9, 0.2), like(0.4, 0.5))
+    assert [r["log_ratio"], r["womd"]["log_ratio"], r["over_womd"]["log_ratio"]] == pytest.approx([0.7, -0.1, 0.8])
+    assert [r["se"], r["over_womd"]["se"]] == pytest.approx([0.3 * 2 ** 0.5, 0.6])
+    assert s62.beyond_the_lane(like(0.9, None), like(0.4, 0.5)) is None
 
 
 def test_the_planted_odds_ratios_come_out_where_they_were_planted(result):
