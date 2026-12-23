@@ -14,9 +14,6 @@ import importlib.util
 import json
 from pathlib import Path
 
-import numpy as np
-import pandas as pd
-
 from womdcut import drives, lane_match, paths, sample, store
 
 D4 = {"dev": "cutin_checks.json", "confirm": "cutin_checks.D4.json", "validation": "cutin_checks.V2.json"}
@@ -37,14 +34,7 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit("--parts is for the development subset")
     out_file = sample.output_file("lane_match.json")                        # refuses before any work if a frozen result exists
     s46 = _script("s46_dev_cutin_checks")
-    index = store.read_index(sample.split())
-
-    def tell(rows: pd.DataFrame, beside: pd.DataFrame) -> np.ndarray:
-        out = np.full(len(rows), lane_match.UNTOLD)
-        for uid, at in rows.groupby("uid").indices.items():
-            out[at] = lane_match.tell_by_map(store.load_scenario(int(uid), index=index), rows.iloc[at], beside[beside["uid"] == uid])
-        return out
-
+    tell = lane_match.from_store(store.read_index(sample.split()))
     acc: dict = {}
     files, filters = s46.s45._paths()
     for path, d in zip(files[:a.parts], s46.s45.parts(), strict=False):
@@ -52,7 +42,8 @@ def main(argv: list[str] | None = None) -> int:
         raw, att, rec = s46.companions(path, filters)
         x = s46.alike(h1, raw, att, rec, s46.lane_changes(path)).assign(follower_id=h1["follower_id"].to_numpy())
         lane_match.collect(acc, x, rec, tell)
-    res = {"note": sample.describe() + "; post hoc, deviations D5 and V3", **lane_match.result(acc, drives.components(sample.split()))}
+    res = {"note": sample.describe() + "; post hoc, deviations D5 and V3", **lane_match.estimates(acc),
+           "main_checks": lane_match.main_checks(acc, drives.components(sample.split()))}
     print(json.dumps(res, indent=1))
     if a.parts is not None:
         return 0
