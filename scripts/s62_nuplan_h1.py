@@ -14,7 +14,7 @@ the first question in all its versions and for H2 to H5; over drives for `lane`,
                  (womdcut.beside, the estimator womdcut.nuplan_h1.PRIMARY): N1, the odds ratio is 1, by the rule of deviation D4; its ratio to WOMD's
                  as an estimate; the reading that the plan attaches to it
   second_question  H2 to H4, Holm over the three, each with its reading and its difference from WOMD's; H3 with the ego's values as they would have come
-                 out, had it been detected where the human followers are (womdcut.seen_twice), and beside it by the ego's own track
+                 out, had its track been as rough as those of the human followers (womdcut.seen_twice), and beside it by the ego's own track
 Secondary, without a correction for multiple tests:
   attempts_by_the_same_rule   attempts in place of completed cut-ins in the first question
   estimators     the first question by every estimator of womdcut.beside, among them D4's main comparison, which does not hold the lane constant
@@ -93,19 +93,20 @@ class Sums:
 
 
 def detected_like_the_others(ev: pd.DataFrame, detection: seen_twice.Detection) -> tuple[pd.Series, dict]:
-    """f_min_after of the events, with the ego's values as they would have come out, had it been detected at the distances and in the directions in which the
-    human followers of human cutters are; and how many events of each kind that rests on."""
+    """f_min_after of the events, with the ego's values as they would have come out, had its track been detected as well as those of the human followers of
+    human cutters of its class of speed; and how many events of each kind that rests on."""
     value, human = ev["f_min_after"].astype(float), ~ev["is_sdc"] & ev["f_min_after"].notna()
     ego, others = (human & ev["lag_is_sdc"]).to_numpy(), (human & ~ev["lag_is_sdc"]).to_numpy()
     if not ego.any() or not others.any():
         return value, {"ego": int(ego.sum()), "others": int(others.sum())}
     index = store.read_index("nuplan_seg")
-    where = seen_twice.places(ev.loc[others, "sdc_dist_lag_x"], seen_twice.drives_same_way(ev[others], lambda uid: store.load_scenario(uid, index=index, with_map=False)))
-    share = np.bincount(where, minlength=seen_twice.PLACES) / others.sum()
-    change = detection.change(value[ego], ev.loc[ego, "lag_v_rear_x"], share)
+    track = seen_twice.as_detected(ev[others], lambda uid: store.load_scenario(uid, index=index, with_map=False))
+    kind = seen_twice.kinds(track["rough"], track["same_way"])
+    change = detection.change(value[ego], seen_twice.shares(kind, ev.loc[others, "lag_v_rear_x"], ev.loc[ego, "lag_v_rear_x"]))
     out = value.copy()
     out[ego] += change
-    return out, {"ego": int(ego.sum()), "others": int(others.sum()), "mean_change": round(float(change.mean()), 4), "others_drive_the_same_way": round(float(share[1::2].sum()), 3)}
+    return out, {"ego": int(ego.sum()), "others": int(others.sum()), "mean_change": round(float(change.mean()), 4), "others_drive_the_same_way": round(float(track["same_way"].mean()), 3),
+                 "roughness_of_the_others": [round(float(q), 3) for q in track["rough"].quantile([0.25, 0.5, 0.75])]}
 
 
 class Measured(NamedTuple):

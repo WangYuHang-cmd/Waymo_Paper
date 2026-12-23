@@ -202,16 +202,17 @@ def test_segments_of_the_logs_of_mini_are_told_apart(tmp_path):
 
 def test_only_the_egos_values_after_human_cut_ins_change_as_if_detected(monkeypatch):
     rng = np.random.default_rng(4)
-    table = pd.DataFrame([(d, w, v, o, o - 0.1 * (1 + (d > 30)) - 0.05 * (not w) + 0.01 * v) for d in (10, 20, 40, 50, 70) for w in (True, False) for v in (0.0, 3.0, 9.0)
-                          for o in rng.normal(-0.5, 0.3, 60)], columns=["distance", "same_way", "speed", "own", "seen"])
-    ev = pd.DataFrame({"uid": 5, "lag_track": [0, 0, 1, 2, 3, 4], "t_x": 5.0, "is_sdc": [False, False, False, False, False, True], "lag_is_sdc": [True, True, False, False, False, False],
-                       "f_min_after": [-0.5, np.nan, -0.6, -0.7, np.nan, -0.8], "sdc_dist_lag_x": [0.0, 0.0, 10.0, 40.0, 40.0, 40.0], "lag_v_rear_x": [9.0, 9.0, 3.0, 3.0, 3.0, 3.0]})
+    table = pd.DataFrame([(r, w, o, o - 0.1 * (1 + (r > 0.25)) - 0.05 * (not w)) for r in (0.05, 0.12, 0.17, 0.22, 0.27, 0.35, 0.5, 0.8, 2.0) for w in (True, False)
+                          for o in rng.normal(-0.5, 0.3, 60)], columns=["rough", "same_way", "own", "seen"])
+    ev = pd.DataFrame({"uid": 5, "lag_track": [0, 0, 1, 2, 3, 4, 6], "t_x": 5.0, "is_sdc": [False] * 5 + [True, False], "lag_is_sdc": [True, True] + [False] * 5,
+                       "f_min_after": [-0.5, np.nan, -0.6, -0.7, np.nan, -0.8, -0.9], "lag_v_rear_x": [9.0, 9.0, 7.0, 8.0, 7.0, 7.0, 3.0]})
     asked = []
     monkeypatch.setattr(s62.store, "read_index", lambda split: split)
-    monkeypatch.setattr(s62.seen_twice, "drives_same_way", lambda x, load: asked.append(x["lag_track"].tolist()) or np.array([True, False]))
+    monkeypatch.setattr(s62.seen_twice, "as_detected", lambda x, load: asked.append(x["lag_track"].tolist()) or pd.DataFrame({"rough": [0.22, 0.5, 2.0], "same_way": [True, False, True]}))
     out, counts = s62.detected_like_the_others(ev, s62.seen_twice.Detection(table))
-    assert asked == [[1, 2]] and counts == {"ego": 1, "others": 2, "mean_change": pytest.approx(-0.085, abs=1e-6), "others_drive_the_same_way": 0.5}
-    assert out[0] == pytest.approx(-0.5 + np.mean([-0.1, -0.25]) + 0.09) and np.isnan(out[1]) and out[2:].equals(ev["f_min_after"][2:])
+    assert asked == [[1, 2, 6]] and counts == {"ego": 1, "others": 3, "mean_change": pytest.approx(-0.175, abs=1e-6), "others_drive_the_same_way": 0.667,
+                                                       "roughness_of_the_others": [0.36, 0.5, 1.25]}      # the slow one does not count
+    assert out[0] == pytest.approx(-0.5 + np.mean([-0.1, -0.25])) and np.isnan(out[1]) and out[2:].equals(ev["f_min_after"][2:])
     assert s62.detected_like_the_others(ev[ev["lag_is_sdc"]], s62.seen_twice.Detection(table))[1] == {"ego": 1, "others": 0}
 
 

@@ -62,7 +62,7 @@ def test_the_other_car_is_found_among_the_tracks():
 def test_a_window_holds_the_measure_of_h3_by_both_records():
     a, b = meeting(dip=2.0)
     w = st.windows(a, 0.0, 2, b, SHIFT)
-    assert list(w.columns) == ["distance", "same_way", "speed", "own", "seen", "offset", "response"] and len(w) == 13       # from 4 or 5 s on, at whole seconds, to 17 s before the end
+    assert list(w.columns) == ["distance", "same_way", "rough", "speed", "own", "seen", "offset", "response"] and len(w) == 13       # from 4 or 5 s on, at whole seconds, to 17 s before the end
     assert np.allclose(w["distance"], np.hypot(np.diff([a.global_xy(0)[::10, 0], a.global_xy(2)[::10, 0]], axis=0)[0], 4.0)[17 - len(w):17], atol=1e-3)
     a.xyz[2, :, 0] -= 0.4                                                                                       # its box 0.4 m behind it changes that alone
     assert np.allclose(w["offset"], 0.0, atol=1e-3) and np.allclose(st.windows(a, 0.0, 2, b, SHIFT)["offset"], -0.4, atol=1e-3)
@@ -80,6 +80,8 @@ def test_noise_lowers_what_is_seen_and_less_where_the_car_brakes():
     braking = hard["own"] < -2
     assert abs(calm["response"].mean()) < 0.01 < calm["response"].std()                                         # a difference of means: noise, no bias
     assert lost < -0.07 and braking.sum() > 60 and abs((hard["seen"] - hard["own"])[braking].mean()) < 0.3 * abs(lost)
+    rough = [pd.concat([st.windows(a, 0.0, 2, b, SHIFT) for a, b in (meeting(n, seed) for seed in range(5))])["rough"].mean() for n in (0.0, 0.02, 0.05)]
+    assert rough[0] < 0.01 and rough[2] == pytest.approx(2.5 * rough[1], rel=0.1)                               # it grows with the noise
 
 
 def test_a_car_that_comes_the_other_way_is_told_apart():
@@ -87,29 +89,58 @@ def test_a_car_that_comes_the_other_way_is_told_apart():
     b = segment([path(T, 200.0, 5.0, 8.0, way=-1.0)])
     w = st.windows(a, 0.0, st.track_of(a, 0.0, b, 0.0), b, 0.0)
     assert not w["same_way"].any() and np.allclose(w["speed"], 8.0, atol=1e-2) and len(w) >= 16
-    ev = pd.DataFrame({"uid": [1, 2, 1], "lag_track": [1, 0, 0], "t_x": [3.02, 4.0, 19.95]})
-    assert st.drives_same_way(ev, {1: a, 2: b}.get).tolist() == [False, True, True]
+    shaky = path(T, 20.0, 4.0, 10.0)
+    shaky[:, 0] += np.random.default_rng(3).normal(0, 0.15, len(T))
+    c = segment([path(T, 0.0, 0.0, 10.0), shaky])
+    ev = pd.DataFrame({"uid": [1, 3, 1, 3], "lag_track": [1, 1, 0, 0], "t_x": [3.02, 4.0, 12.95, 5.0]})
+    track = st.as_detected(ev, {1: a, 3: c}.get)
+    assert track["same_way"].tolist() == [False, True, True, True] and (track["rough"].to_numpy()[[0, 2, 3]] < 0.01).all()
+    assert track["rough"][1] == pytest.approx(st.rough(st.acceleration(c, 1)[1][40:71])) and track["rough"][1] > 0.2
+    assert st.kinds(track["rough"], track["same_way"]).tolist()[::2] == [0, 1]
+
+
+def test_the_records_of_a_window_are_those_of_the_steps():
+    a, b = meeting(noise=0.05, dip=2.0)
+    d, w = st.both_records(a, 0.0, 2, b, SHIFT), st.windows(a, 0.0, 2, b, SHIFT)
+    at = np.flatnonzero(d["start"])
+    assert len(at) == len(w) and (np.diff(at) == 10).all()
+    assert np.allclose(w["seen"], [d["seen"][i:i + st.STEPS].min() for i in at]) and np.allclose(w["rough"], [st.rough(d["seen_more"][i:i + 31]) for i in at])
+    k = st.km.smooth(a, acc_bandwidth=st.km.BANDWIDTH, acc_window=st.km.WINDOW)
+    assert np.allclose(d["seen"] + d["seen_more"], s44.long_acc(k, 2), equal_nan=True)                         # the acceleration by the kernel of the velocities
+
+
+def test_the_followers_of_like_speed_give_the_shares():
+    kind, speed = np.array([1, 1, 3, 5, 0]), np.array([0.1, 0.2, 7.0, 8.0, 9.0])
+    got = st.shares(kind, speed, np.array([0.0, 3.0, 20.0]))
+    assert got.shape == (3, st.KINDS) and np.allclose(got.sum(1), 1) and got[0, 1] == 1 and np.allclose(got[2, [0, 3, 5]], 1 / 3)
+    assert np.allclose(got[1], np.bincount(kind, minlength=st.KINDS) / 5)                                       # nobody between 0.5 and 6 m/s: all of them
+    assert np.allclose(st.shares(kind, speed, np.array([20.0]), np.array([1, 1, 2.0, 1, 1]))[0, [0, 3, 5]], [0.25, 0.5, 0.25])
 
 
 def table(change) -> pd.DataFrame:
     rng = np.random.default_rng(2)
-    rows = [(d, w, v, o) for d in (5, 20, 40, 50, 80) for w in (False, True) for v in (0.1, 3.0, 9.0) for o in rng.uniform(-2, 0.5, 300)]
-    x = pd.DataFrame(rows, columns=["distance", "same_way", "speed", "own"])
+    rows = [(r, w, o) for r in (0.05, *(np.array(st.ROUGH) + 0.01)) for w in (False, True) for o in rng.uniform(-2, 0.5, 300)]
+    x = pd.DataFrame(rows, columns=["rough", "same_way", "own"])
     return x.assign(seen=x["own"] + change(x))
 
 
 def test_the_change_is_that_of_cars_alike():
-    of = st.Detection(table(lambda x: -0.004 * x["distance"] - 0.1 * ~x["same_way"] + 0.05 * x["own"] - 0.01 * x["speed"]))
-    share = np.zeros(st.PLACES)
-    share[st.places(np.array([20.0]), np.array([True]))] = 3.0                         # weights, not shares: 3 against 1
-    share[st.places(np.array([80.0]), np.array([False]))] = 1.0
-    got = of.change(np.array([-1.0, -0.2]), np.array([9.0, 2.0]), share)
-    want = 0.75 * -0.08 + 0.25 * -0.42 + 0.05 * np.array([-1.0, -0.2]) - 0.01 * np.array([9.0, 3.0])
-    assert np.allclose(got, want, atol=0.01)
-    assert np.allclose(of.change(np.array([-9.0]), np.array([9.0]), share), 0.75 * -0.08 + 0.25 * -0.42 - 0.09 + 0.05 * -1.95, atol=0.02)      # beyond the lowest: the lowest 25
+    of = st.Detection(table(lambda x: -0.4 * x["rough"] - 0.1 * ~x["same_way"] + 0.05 * x["own"]))
+    share = np.zeros((2, st.KINDS))
+    share[:, st.kinds(np.array([0.16]), np.array([True]))] = 3.0                       # weights, not shares: 3 against 1
+    share[1, st.kinds(np.array([1.01]), np.array([False]))] = 1.0
+    got = of.change(np.array([-1.0, -0.2]), share)
+    assert np.allclose(got, [-0.064 - 0.05, 0.75 * -0.064 + 0.25 * (-0.404 - 0.1) - 0.01], atol=0.01)
+    assert np.allclose(of.change(np.array([-9.0]), share[:1]), -0.064 + 0.05 * -1.95, atol=0.02)                # beyond the lowest: the lowest 25
+
+
+def test_other_classes_than_those_of_the_track():
+    d = table(lambda x: -0.1 * x["same_way"])
+    of = st.Detection(d, around=10, classes=(d["same_way"].to_numpy(int), 2))
+    assert np.allclose(of.change(np.zeros(2), np.array([[1.0, 0.0], [1.0, 3.0]])), [0.0, -0.075])
 
 
 def test_classes_with_few_windows_are_refused():
     with pytest.raises(ValueError, match="has 0 windows"):
-        st.Detection(table(lambda x: 0.0)[lambda x: x["distance"] != 50])
-    assert st.places(np.array([0.0, 15.0, 61.0]), np.array([True, False, True])).tolist() == [1, 2, 9]
+        st.Detection(table(lambda x: 0.0)[lambda x: x["rough"] < 0.9])
+    assert st.kinds(np.array([0.0, 0.1, 1.2]), np.array([True, False, True])).tolist() == [1, 2, 17]
