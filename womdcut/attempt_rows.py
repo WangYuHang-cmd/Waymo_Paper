@@ -62,9 +62,9 @@ def inside(rows: pd.DataFrame, att: pd.DataFrame) -> np.ndarray:
 
 
 def at_instant(rows: pd.DataFrame, rec: pd.DataFrame, column: str, who: str) -> np.ndarray:
-    """float, per row: the entry of `column` (with_sdc or expected_dist of womdcut.attempts.vehicle_records) for the row's cutter
-    (`who` = "cutter") or follower ("follower") at the row's instant. ValueError where the records do not hold that vehicle
-    at that instant."""
+    """float, per row: the entry of `column` (with_sdc, expected_dist, place_lon or place_lat of womdcut.attempts.vehicle_records)
+    for the row's cutter (`who` = "cutter") or follower ("follower") at the row's instant. ValueError where the records do
+    not hold that vehicle at that instant."""
     ids = pd.concat([rec[["uid", "object_id"]],
                      pd.DataFrame({"uid": rows["uid"].to_numpy(), "object_id": rows[f"{who}_id"].to_numpy()})], ignore_index=True)
     code = ids.groupby(["uid", "object_id"], sort=False).ngroup().to_numpy().astype(float)
@@ -91,13 +91,16 @@ def with_sdc(rows: pd.DataFrame, rec: pd.DataFrame) -> np.ndarray:
     return value == 1
 
 
-def touch(rows: pd.DataFrame, raw: pd.DataFrame, att: pd.DataFrame) -> np.ndarray:
-    """s, per row: how long after the row's instant the attempt credited to its opportunity (credit) touches the line
-    (t_reach), NaN for the rows without an attempt."""
+def tries(rows: pd.DataFrame, raw: pd.DataFrame, att: pd.DataFrame) -> pd.DataFrame:
+    """For each row, in row order, the attempt credited to its opportunity (credit): `touch` (s), how long after the row's
+    instant it touches the line (t_reach), and `reach` (m), how far over the line it comes (reach_max), both NaN for the
+    rows without one; and `inside`: the cutter is inside one of its attempts at that instant."""
     c = credit(raw, att)
-    c = c.assign(t_reach=att["t_reach"].to_numpy(float)[c["attempt"].to_numpy(int)]).drop_duplicates(list(OPPORTUNITY))
-    m = rows[list(OPPORTUNITY)].merge(c, on=list(OPPORTUNITY), how="left")
-    return m["t_reach"].to_numpy(float) - rows["t"].to_numpy(float)
+    which = c["attempt"].to_numpy(int)
+    c = c.assign(t_reach=att["t_reach"].to_numpy(float)[which], reach=att["reach_max"].to_numpy(float)[which])
+    m = rows[list(OPPORTUNITY)].merge(c.drop_duplicates(list(OPPORTUNITY)), on=list(OPPORTUNITY), how="left")
+    return pd.DataFrame({"touch": m["t_reach"].to_numpy(float) - rows["t"].to_numpy(float), "reach": m["reach"].to_numpy(float),
+                         "inside": inside(rows, att)})
 
 
 def tracked(rows: pd.DataFrame, rec: pd.DataFrame, who: str) -> pd.DataFrame:

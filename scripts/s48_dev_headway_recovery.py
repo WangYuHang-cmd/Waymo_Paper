@@ -28,6 +28,10 @@ participant mined, split into those with the complete acceleration record of the
 to 5 s after the crossing) and the others; for F = SDC vs human (C human) and C = SDC vs human (F human): the
 unadjusted group means of a_before, a_during, response and f_min_after (scripts/s44_dev_response_dynamics.py), and the
 regression of scripts/s50_confirmatory.py (BASE, clustered by segment) for response (H2, H5) and f_min_after (H3).
+Of the same deviations, `post_hoc_near_sdc`: H2 to H5 with only those events between two human-driven vehicles whose follower
+is within 15, 30 or 45 m of the SDC at the crossing (NEAR_SDC): their motion is measured from about as close as that of the
+vehicles the SDC itself interacts with. The events with the SDC are those of the hypotheses, the regressions too (for open_3,
+H4, with the spline of thw_0).
 """
 from __future__ import annotations
 
@@ -63,6 +67,7 @@ BASE = "y ~ g + bs(lag_gap_path_on, df=4) + bs(lag_v_rear_on, df=4) + lag_closin
 MODEL_COLS = ["lag_gap_path_on", "lag_v_rear_on", "lag_closing_on", "duration"]
 MEASURES = ("a_before", "a_during", "response", "f_min_after")
 MIN_GROUP = 15            # events of either group for a mean difference or a regression
+NEAR_SDC = (15.0, 30.0, 45.0)      # m from the SDC, followers of the events between human-driven vehicles
 
 
 def rate_of_change(t: np.ndarray, v: np.ndarray, u: int) -> np.ndarray:
@@ -168,15 +173,16 @@ def curves(human_cutter: pd.DataFrame, b2: pd.DataFrame) -> dict:
             "B2_follower_acceleration": curve(b2, "is_sdc", acc)}
 
 
-def base_regression(d: pd.DataFrame, group: str, col: str) -> dict:
-    """The regression of s50 (ols: BASE, clustered by segment) of `col` on the group, over the events of d with every
-    model column; only the counts when either group has fewer than MIN_GROUP."""
-    x = d[np.isfinite(d[[col, *MODEL_COLS]].to_numpy(float)).all(axis=1)]
-    x = x.assign(g=x[group].astype(int), y=x[col])
+def base_regression(d: pd.DataFrame, group: str, col: str, thw0: str | None = None) -> dict:
+    """The regression of s50 (ols: BASE, with a spline of the column `thw0` if given, clustered by segment) of `col` on the
+    group, over the events of d with every model column; only the counts when either group has fewer than MIN_GROUP."""
+    x = d[np.isfinite(d[[col, *MODEL_COLS, *([] if thw0 is None else [thw0])]].to_numpy(float)).all(axis=1)]
+    x = x.assign(g=x[group].astype(int), y=x[col], **({} if thw0 is None else {"thw_spline": x[thw0]}))
     n = {"n_sdc": int(x["g"].sum()), "n_hdv": int(len(x) - x["g"].sum())}
     if min(n.values()) < MIN_GROUP:
         return n
-    m = smf.ols(BASE, data=x).fit(cov_type="cluster", cov_kwds={"groups": pd.factorize(x["uid"])[0]})
+    m = smf.ols(BASE + ("" if thw0 is None else " + bs(thw_spline, df=4)"), data=x).fit(
+        cov_type="cluster", cov_kwds={"groups": pd.factorize(x["uid"])[0]})
     b, se = float(m.params["g"]), float(m.bse["g"])
     return {"estimate": b, "se": se, "ci95": [round(b - 1.96 * se, 4), round(b + 1.96 * se, 4)], **n}
 
@@ -212,6 +218,20 @@ def complete_records(dyn: pd.DataFrame, human_cutter: pd.DataFrame, b2: pd.DataF
     return out
 
 
+def near_sdc(dyn: pd.DataFrame, headway: pd.DataFrame) -> dict:
+    """post_hoc_near_sdc (module docstring). `dyn`: the events with neither participant mined with the measures of s44;
+    `headway`: those with a human cutter with the measures of measure()."""
+    f, c, h = dyn[~dyn["is_sdc"]], dyn[~dyn["lag_is_sdc"]], headway[headway["mining"] == "neither"]
+    models = {"H2": (f, "lag_is_sdc", "response", None), "H3": (f, "lag_is_sdc", "f_min_after", None),
+              "H4": (h, "lag_is_sdc", "open_3", "thw_0"), "H5": (c, "is_sdc", "response", None)}
+    out: dict = {}
+    for limit in (None, *NEAR_SDC):
+        for name, (d, group, col, thw0) in models.items():
+            x = d if limit is None else d[d["is_sdc"] | d["lag_is_sdc"] | (d["sdc_dist_lag_x"] <= limit)]
+            out.setdefault("all" if limit is None else f"within_{limit:.0f}_m", {})[name] = base_regression(x, group, col, thw0)
+    return out
+
+
 def regression(d: pd.DataFrame, group: str, col: str, with_thw0: bool) -> dict:
     x = d[np.isfinite(d[col]) & (np.isfinite(d["thw_0"]) if with_thw0 else True)]
     x = x.assign(g=x[group].astype(int), y=x[col])
@@ -244,7 +264,9 @@ def main(argv: list[str] | None = None) -> int:
     neither = ev["mining"] == "neither"
     b2 = measure(ev[~ev["lag_is_sdc"] & neither])
     res["post_hoc_curves"] = curves(d, b2)
-    res["post_hoc_complete_records"] = complete_records(s44.measure(ev[neither]), d, b2)
+    dyn = s44.measure(ev[neither])
+    res["post_hoc_complete_records"] = complete_records(dyn, d, b2)
+    res["post_hoc_near_sdc"] = near_sdc(dyn, d)
     with open(out_file, "w") as fh:
         json.dump(sample.stamp(res), fh, indent=1)
     print(json.dumps(res, indent=1))

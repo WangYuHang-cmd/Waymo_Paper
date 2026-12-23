@@ -1,6 +1,6 @@
 """Stage 46: is the higher cut-in hazard in front of the SDC (B1) a measurement or selection artefact? DEVELOPMENT subset.
 
-    python scripts/s46_dev_cutin_checks.py [--boot 1000]
+    python scripts/s46_dev_cutin_checks.py [--boot 1000] [--d4-only]
 
 Post hoc: written after scripts/s45_dev_cutin_hazard.py had been run, to test two explanations of its odds ratio
 that s45 does not rule out. Same rows, outcome (onset of a cut-in in the next 0.5 s) and TOTAL model as s45.
@@ -43,19 +43,19 @@ the attempts and vehicle records of scripts/s25_attempts.py (womdcut.attempts, w
                              lost (of human followers too) and the odds ratio of being lost in H1's strata; and H1 on all
                              rows when the lane changes that miss only the dwell because the cutter's record ended
                              (crossed_lost) count as cut-ins;
-  post_hoc_h1_record_loss    H1 with the lost records made up for (womdcut.record_loss): the rows whose cutter is expected to
-                             be within 60 m of the SDC 3.5 s later, every cut-in weighted by the inverse of the
-                             probability that such a cutter stays on record as long as the cut-in needed; the same over
-                             the followers that drive with the SDC, whose cutters are lost about as often as those in
-                             front of the SDC; reads the lane changes of scripts/s20_events.py too;
+  post_hoc_h1_like_for_like  H1 between followers that are recorded alike (womdcut.like_for_like): the SDC against the
+                             human followers beside it, on the rows whose cutter is expected to be within 60 m of the SDC
+                             3.5 s later, with weights that make up for the records that end before the cut-in is complete
+                             (womdcut.record_loss); the same for followers at other places, within the instant and
+                             within the cutter, for attempts, and outside junctions; reads the lane changes of
+                             scripts/s20_events.py too;
   post_hoc_h1_attempts       attempts in place of completed changes. The outcome is the onset of an attempt towards the
                              row's side in [t, t + 0.5 s), credited once, to the nearest follower; rows of a cutter
                              inside one of its attempts leave the risk set. Odds ratios in H1's strata of all attempts and
                              of those that reach 0.3 m or more over the line (each also within the distance bands db), and
                              of those that end completed; outcome classes by follower kind; the share completed
                              among the resolved ones (RESOLVED) and its odds ratio over lag-gap band x cutter-speed band, all
-                             segments together; crude rates. `near` repeats the block over the rows whose cutter is
-                             expected to stay near (womdcut.record_loss), `side_by_side` with only the attempts
+                             segments together; crude rates. `side_by_side` repeats the block with only the attempts
                              between lanes that ran side by side (womdcut.attempt_rows.side_by_side): at forks, merges and
                              turning paths through a junction the midline of two centrelines is no lane line, and most
                              attempts not completed there are the lane bending away from a car that drives straight on.
@@ -65,6 +65,7 @@ Two more of the same deviations need no other table:
                              logistic model of `near` fitted only to the rows whose segment, or whose stratum of H1,
                              holds rows of both kinds of follower (MATCHED). `near` fits every row, also of segments in
                              which no human follower comes that close to the SDC, or in which the SDC is no follower.
+--d4-only leaves out everything older than these deviations: less memory, and the older results are on file.
 Writes results/dev/cutin_checks.json (aggregates only).
 """
 from __future__ import annotations
@@ -81,6 +82,7 @@ import pyarrow.parquet as pq
 
 from womdcut import attempt_rows as ar
 from womdcut import attempts as at
+from womdcut import like_for_like as lfl
 from womdcut import record_loss as rl
 from womdcut import sample
 
@@ -345,16 +347,16 @@ def lane_changes(path: str) -> pd.DataFrame:
     part `path`."""
     p = Path(path)
     ev = pq.read_table(p.parents[2] / "events" / p.parent.name / p.name,
-                       columns=["uid", "dev", "object_id", "t_on", "t_x", "valid"]).to_pandas()
+                       columns=["uid", "dev", "object_id", "t_on", "t_touch", "t_x", "valid"]).to_pandas()
     ev = ev[sample.keep(ev["dev"])].reset_index(drop=True)
     sample.check_split(ev["uid"])
     return ev
 
 
-def loss_columns(h1: pd.DataFrame, raw: pd.DataFrame, att: pd.DataFrame, rec: pd.DataFrame, ev: pd.DataFrame) -> pd.DataFrame:
-    """H1's rows (with the columns of bands()) as womdcut.record_loss takes them."""
+def alike(h1: pd.DataFrame, raw: pd.DataFrame, att: pd.DataFrame, rec: pd.DataFrame, ev: pd.DataFrame) -> pd.DataFrame:
+    """H1's rows as womdcut.like_for_like takes them."""
     x = h1.assign(gb=np.digitize(h1["lag_gap"], GAP_CUTS), vb=np.digitize(h1["v_c"], SPEED_CUTS))
-    return rl.columns(x, rec, ev, ar.touch(h1, raw, att))
+    return rl.columns(x, rec, ev, ar.tries(h1, raw, att))
 
 
 def by_kind(sdc: pd.Series | np.ndarray, mask: np.ndarray | None = None) -> np.ndarray:
@@ -536,61 +538,62 @@ def estimators_from(acc: dict, d: pd.DataFrame) -> dict:
                               **{name: logit(d[d[f"{name}_{m}"]]) for name in MATCHED}} for m in NEAR_M}
 
 
+def older_sums(acc: dict, d: pd.DataFrame, h1: pd.DataFrame) -> None:
+    """Add one part to the sums of the blocks older than D4: the rows d, and H1's rows h1 with the columns of bands()."""
+    n60 = d[d["sdc_dist"] <= 60]
+    acc["beyond"] = acc.get("beyond", 0) + int(((d["sdc"] == 1) & ~(d["sdc_dist"] <= 60)).sum())
+    acc.setdefault("cut", []).append(d.loc[d["y"] == 1, IDENTITY])
+    acc.setdefault("grad_thin", []).append(gradient_sums(acc.setdefault("grad", {}), d))
+    for name, x in (("all", d), ("near_60", n60), ("neither_mined", d[d["mining"] == "neither"]), ("near_60_neither_mined", h1)):
+        acc.setdefault("mh", {}).setdefault(name, []).append(mh_segments(x))
+    balance_sums(acc.setdefault("balance", {}), h1)
+    for name, keys in EXTRA_STRATA.items():
+        acc.setdefault("extra", {}).setdefault(name, []).append(mh_segments(h1, keys))
+
+
+def older_from(acc: dict, fit_rows: pd.DataFrame, n_boot: int) -> dict:
+    return {"sdc_rows_beyond_60_m": acc["beyond"], "identity": identity(pd.concat(acc["cut"], ignore_index=True)),
+            "gradient": gradient_from(acc["grad"], pd.concat(acc["grad_thin"], ignore_index=True)), "near": near(fit_rows),
+            "within_segment": {k: mh_combine(v, n_boot) for k, v in acc["mh"].items()},
+            "post_hoc_h1_extra_strata": extra_strata(acc["extra"]), "post_hoc_h1_balance": balance_from(acc["balance"])}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--boot", type=int, default=1000)
+    ap.add_argument("--d4-only", action="store_true", help="only the blocks of deviations D4 and V2")
     a = ap.parse_args(argv)
     out_file = sample.output_file("cutin_checks.json")      # refuses before any work if a confirmation result exists
     paths_, filters = s45._paths()
     missing = [str(companion(p, t)) for p in paths_ for t in ("attempts", "records") if not companion(p, t).exists()]
     if missing:
         raise SystemExit(f"{len(missing)} parts of scripts/s25_attempts.py are missing, e.g. {missing[0]}")
-    beyond, grad, cut, thinned, grad_thin = 0, {}, [], [], []
-    mh: dict = {"all": [], "near_60": [], "neither_mined": [], "near_60_neither_mined": []}
-    extra: dict = {name: [] for name in EXTRA_STRATA}
-    balance: dict = {}
-    lane_strata, size, records, loss, tries, tries_near, tries_side = {}, {}, {}, {}, {}, {}, {}
-    junction, near_sdc = {}, {}
+    older, thinned = {}, []
+    lane_strata, size, records, same, tries, tries_side, junction, near_sdc = {}, {}, {}, {}, {}, {}, {}, {}
     for path, d in zip(paths_, s45.parts(), strict=True):     # part by part (deviation D1: memory)
-        n60 = d[d["sdc_dist"] <= 60]
-        beyond += int(((d["sdc"] == 1) & ~(d["sdc_dist"] <= 60)).sum())
-        cut.append(d.loc[d["y"] == 1, IDENTITY])
-        thinned.append(s45.thin(d.join(matches(d)))[[*NEAR_FIT, *MATCH_FLAGS]])
-        grad_thin.append(gradient_sums(grad, d))
-        mh["all"].append(mh_segments(d))
-        mh["near_60"].append(mh_segments(n60))
-        mh["neither_mined"].append(mh_segments(d[d["mining"] == "neither"]))
-        mh["near_60_neither_mined"].append(mh_segments(n60[n60["mining"] == "neither"]))
-        h1 = n60[n60["mining"] == "neither"]                      # the rows of H1; post hoc blocks below
-        balance_sums(balance, h1)
-        h1 = bands(h1)
-        for name, keys in EXTRA_STRATA.items():
-            extra[name].append(mh_segments(h1, keys))
+        fit = d.join(matches(d))
+        thinned.append(s45.thin(fit[fit[MATCH_FLAGS].any(axis=1)] if a.d4_only else fit)[[*NEAR_FIT, *MATCH_FLAGS]])
+        h1 = bands(d[(d["sdc_dist"] <= 60) & (d["mining"] == "neither")])                      # the rows of H1
+        if not a.d4_only:
+            older_sums(older, d, h1)
         junction_sums(junction, h1)
         estimator_sums(near_sdc, h1)
         raw, att, rec = companions(path, filters)
         lane_strata_sums(lane_strata, h1)
         follower_size_sums(size, h1, rec)
         records_sums(records, h1, raw, att, rec)
-        x = loss_columns(h1, raw, att, rec, lane_changes(path))
-        rl.collect(loss, x)
+        lfl.collect(same, alike(h1, raw, att, rec, lane_changes(path)))
         attempt_sums(tries, h1, raw, att)
-        attempt_sums(tries_near, h1[x["near"]], raw, att)
         attempt_sums(tries_side, h1, raw, att[ar.side_by_side(att)].reset_index(drop=True))
     fit_rows = pd.concat(thinned, ignore_index=True)
-    res = {"note": sample.describe() + "; post hoc checks of s45", "sdc_rows_beyond_60_m": beyond,
-           "identity": identity(pd.concat(cut, ignore_index=True)),
-           "gradient": gradient_from(grad, pd.concat(grad_thin, ignore_index=True)),
-           "near": near(fit_rows),
-           "within_segment": {k: mh_combine(v, a.boot) for k, v in mh.items()},
-           "post_hoc_h1_extra_strata": extra_strata(extra), "post_hoc_h1_balance": balance_from(balance),
+    res = {"note": sample.describe() + "; post hoc checks of s45",
+           **({} if a.d4_only else older_from(older, fit_rows, a.boot)),
            "post_hoc_h1_junction": {name: odds(ps) for name, ps in junction.items()},
            "post_hoc_h1_estimators": estimators_from(near_sdc, fit_rows),
            "post_hoc_h1_lane_strata": {name: odds(ps, LANE_STRATA[name]) for name, ps in lane_strata.items()},
            "post_hoc_h1_follower_size": follower_size_from(size), "post_hoc_h1_records": records_from(records),
-           "post_hoc_h1_record_loss": rl.result(loss, EXTRA_BOOT),
-           "post_hoc_h1_attempts": {**attempts_from(tries), "near": attempts_from(tries_near),
-                                    "side_by_side": attempts_from(tries_side)}}
+           "post_hoc_h1_like_for_like": lfl.result(same, EXTRA_BOOT),
+           "post_hoc_h1_attempts": {**attempts_from(tries), "side_by_side": attempts_from(tries_side)}}
     with open(out_file, "w") as fh:
         json.dump(sample.stamp(res), fh, indent=1)
     print(json.dumps(res, indent=1))
