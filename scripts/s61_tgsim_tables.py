@@ -3,10 +3,12 @@
     python scripts/s61_tgsim_tables.py [--sites 6a6e-vfvi 7zjf-a4zf ...] [--force]
 
 Reads the released files <data>/external/tgsim/<site>.csv (US DOT, public domain) and writes, per site,
-    <data>/external/tgsim/parquet/<site>.parquet         one row per run, vehicle and 0.1 s step (womdcut.tgsim.COLUMNS)
-    <data>/external/tgsim/parquet/<site>_road.parquet    reference line and lane centrelines of every run
-    <data>/external/tgsim/parquet/<site>_counts.json     rows read, dropped and marked; per run the lanes and how well
-                                                         fixed lanes describe the positions (tgsim.lateral_quality)
+    <fast>/external/tgsim/parquet/<site>.parquet         one row per run, vehicle and 0.1 s step (womdcut.tgsim.COLUMNS)
+    <fast>/external/tgsim/parquet/<site>_road.parquet    reference line and lane centrelines of every run, and how far its
+                                                         positions spread about them
+    <fast>/external/tgsim/parquet/<site>_counts.json     rows read, dropped and marked; per run the lanes, how well fixed
+                                                         lanes describe the positions (tgsim.lateral_quality), the lane
+                                                         spacing and whether the bench may use the run (tgsim.usable)
 Nothing is computed about any vehicle's behaviour. One site at a time in one process, at the lowest priority; a site whose
 three files exist is skipped unless --force is given.
 """
@@ -46,6 +48,7 @@ def build(site: str, force: bool = False) -> dict:
            "runs": [{"run": r.run, "rows": int(per_run.loc[r.run, "rows"]), "vehicles": int(per_run.loc[r.run, "vehicles"]),
                      "seconds": round(float(per_run.loc[r.run, "last"] - per_run.loc[r.run, "first"] + 1) * tgsim.STEP_S, 1),
                      "mirrored": r.mirrored, "quality": tgsim.lateral_quality(table[table["run"] == r.run], r),
+                     "lane_spacing_m": round(r.spacing_m(), 4), "usable": tgsim.usable(r),
                      "lanes": lanes_of(r)} for r in roads],
            "seconds": round(time.perf_counter() - t0, 1)}
     tmp = done.with_name(done.name + ".tmp")
@@ -69,7 +72,8 @@ def main(argv: list[str] | None = None) -> int:
         for q in r["runs"]:
             lanes = ", ".join(f"{v['label']}: {v['offset_m']:+.1f} m [{v['from_m']:.0f}-{v['to_m']:.0f} {v['end']}]" for v in q["lanes"])
             print(f"[{site}] run {q['run']}: {q['rows']} rows, {q['vehicles']} vehicles, {q['seconds']:.0f} s"
-                  f"{', mirrored' if q['mirrored'] else ''}; {q['quality']}; lanes from the right {lanes}", flush=True)
+                  f"{', mirrored' if q['mirrored'] else ''}; {q['quality']}; lane spacing {q['lane_spacing_m']:.2f} m, "
+                  f"{'usable' if q['usable'] else 'NOT usable'}; lanes from the right {lanes}", flush=True)
     return 0
 
 

@@ -15,7 +15,9 @@ deviation ids of its own (womdcut/sample.py is unchanged, and WOMD_SAMPLE has no
     documented deviation with WOMD_ALLOW_DEVIATION=X<n>, a heading `## X<n>` in prereg/DEVIATIONS.md; naming one when the code
     equals the tag is refused;
   - every input of INPUTS has the size and the sha256 of the manifest, and the manifest lists nothing else (problems()).
-A result of a final run is written once; under a deviation its name gets the id (`tgsim_bench.X1.json`).
+A result of a final run is written once; under a deviation its name gets the id (`tgsim_bench.X1.json`). Its provenance names the
+commit the tag points to. In every mode the running checkout must be the one that womdcut.paths names (WOMD_CODE): otherwise
+inputs and results would be those of another checkout.
 
 INPUTS lists what final runs read, as (root, pattern): a path below the root, or a glob pattern such as
 ("fast", "external/nuplan/events/*.parquet") that must match at least one file. Add the tables of another dataset here before
@@ -43,8 +45,8 @@ DEVIATION_ID = re.compile(r"X[1-9][0-9]*")
 
 INPUTS: tuple[tuple[str, str], ...] = (
     # TGSIM: cleaned rows and road geometry of every site (scripts/s61_tgsim_tables.py)
-    *(("data", f"external/tgsim/parquet/{site}{part}.parquet") for site in tgsim.SITES for part in ("", "_road")),
-    # the measurement bench: error model, gaps and distances of WOMD's tracks, and the results it is compared with
+    *(("fast", f"external/tgsim/parquet/{site}{part}.parquet") for site in tgsim.SITES for part in ("", "_road")),
+    # the measurement bench: error model, losses, heights and distances of WOMD's tracks, and the result it is compared with
     ("repo", "results/external/womd_repeatability.json"),
     ("repo", "results/external/dev/vantage_calibration.json"),
     ("repo", "results/confirm/confirmatory.json"),
@@ -166,10 +168,13 @@ def check_frozen() -> None:
 
 
 def name() -> str:
-    """The mode of this run (WOMD_EXTERNAL, default dev); final must pass check_frozen first."""
+    """The mode of this run (WOMD_EXTERNAL, default dev); final must pass check_frozen first. NotFrozen if womdcut.paths names another
+    checkout than the running one."""
     mode = os.environ.get("WOMD_EXTERNAL", "dev")
     if mode not in MODES:
         raise ValueError(f"WOMD_EXTERNAL must be one of {MODES}, not {mode!r}")
+    if paths.CODE.resolve() != sample.REPO.resolve():
+        raise NotFrozen(f"the code runs in {sample.REPO}, but WOMD_CODE names {paths.CODE}: set it to the running checkout")
     if mode == "final":
         check_frozen()
     return mode
@@ -204,15 +209,17 @@ def software_changes() -> list[str]:
 
 
 def provenance() -> dict:
-    """Mode, tag, commit, state of the code, arguments, deviation, sha256 of the manifest, library versions."""
+    """Mode, tag and its commit, commit, state of the code, arguments, deviation, sha256 of the manifest, library versions."""
     mode = name()
-    return {"external": mode, "tag": TAG if mode == "final" else None, "commit": sample._git("rev-parse", "HEAD").stdout.strip(),
+    return {"external": mode, "tag": TAG if mode == "final" else None,
+            "tag_commit": sample._git("rev-list", "-n", "1", TAG).stdout.strip() if mode == "final" else None,
+            "commit": sample._git("rev-parse", "HEAD").stdout.strip(),
             "code_modified_since_commit": sample._git("status", "--porcelain", "--", *sample.CODE).stdout.strip() != "",
             "argv": sys.argv[1:], "deviation": deviation() if mode == "final" else None,
             "manifest_sha256": sample._sha256(manifest_file()), "software": manifest.software(),
             "software_changed_since_freeze": software_changes()}
 
 
-def stamp(result: dict) -> dict:
-    """A script's result with the provenance of its run."""
-    return {**result, "provenance": provenance()}
+def stamp(result: dict, **more) -> dict:
+    """A script's result with the provenance of its run and what the script adds to it."""
+    return {**result, "provenance": {**provenance(), **more}}
