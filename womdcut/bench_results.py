@@ -30,7 +30,12 @@ events: number for the two kinds of follower in the strata used, a mean over the
 Uncertainty: an estimate is an array, its value and then its influences, i.e. what each block of scenes adds to it to
 first order (clogit.fit; of a ratio of sums the block's share in the one minus its share in the other). Those of a
 difference of estimates are the differences of theirs. SE^2 = sum of the squared influences x m / (m - 1) over the m
-blocks that have one. ci95 is estimate +- t SE, t with m - 1 degrees of freedom, on the logarithm for odds ratios and B.
+blocks that have one. For what the statements are about (the odds ratios REFITTED, their B, and `responses`) SE comes
+from refits: the estimate again without each of the m blocks that change it, SE^2 = (m - 1) / m x the sum of the squared
+deviations from their mean, and no interval if it does not exist without one of them. With few blocks the first order
+alone gives less, on the development site up to 10% less for the B of the statements and 20% for H2 and H3. ci95 is
+estimate +- t SE, t with m - 1 degrees of freedom, on the logarithm for odds ratios and B; where a few of the m blocks
+carry most of the variance it is still somewhat too narrow.
 Blocks: (site, run, L seconds of the window's start) for each L in BLOCKS_S; the L with the widest interval is taken and
 named. The sites are taken as they are: no interval covers other roads. The curves behind the weights are taken as given.
 
@@ -75,6 +80,7 @@ COMPANIONS = (("beside_sdc", "attempts"), ("all_followers", "completed"))
 POOLED = ("registered", "beside_sdc_mantel_haenszel")
 ROUNDING = 1e-12
 UNWEIGHTED = {"completed": "completed_unweighted", "attempts": "attempts_unweighted"}
+REFITTED = (REGISTERED, MAIN, (MAIN[0], UNWEIGHTED[MAIN[1]]))      # B of the first two needs all three
 COUNTED = ("rows", "near_rows", "cut_ins", "attempts")
 BLOCKS_S = (60, 120, 180)                 # multiples of the first
 COVERED_M = 100.0
@@ -201,12 +207,37 @@ def estimate(t: dict, pooled: bool, weight: np.ndarray, block: np.ndarray) -> tu
     return out, [int(t["k"][first].sum()), int(t["k"][~first].sum())]
 
 
-def estimates(g: dict, name: str, weight: np.ndarray, block: np.ndarray) -> dict[tuple, tuple]:
-    """(design, outcome, whether the effect is planted) -> estimate() for one setting (gather) and one set of scenes."""
+def influential(e: np.ndarray, code: np.ndarray) -> np.ndarray:
+    """Which blocks of one length (code: blocks()) have an influence on the estimate e (above ROUNDING)."""
+    return np.bincount(code, np.abs(e[1:]) > ROUNDING) > 0
+
+
+def refits(t: dict, pooled: bool, weight: np.ndarray, block: np.ndarray, e: np.ndarray, longer: dict[int, np.ndarray]
+           ) -> dict[int, np.ndarray]:
+    """length -> the value of estimate() without each block of this length; for one without influence that of e, the
+    estimate from all of them."""
+    out, of = {}, block[t["unit"]]
+    for length, code in longer.items():
+        out[length] = np.full(code.max() + 1, e[0])
+        for b in np.flatnonzero(influential(e, code)):
+            out[length][b] = estimate({k: v[code[of] != b] for k, v in t.items()}, pooled, weight, block)[0][0]
+    return out
+
+
+def estimates(g: dict, name: str, weight: np.ndarray, block: np.ndarray, longer: dict[int, np.ndarray] | None = None
+              ) -> dict[tuple, tuple]:
+    """(design, outcome, whether the effect is planted) -> estimate(), and the refits() of those REFITTED if `longer`
+    (blocks()) is given, otherwise None, for one setting (gather) and one set of scenes."""
     out, x = {}, g["rows"][weight[g["rows"]["scene"]] > 0]
+
+    def add(t: dict, design: str, outcome: str, planted: bool) -> None:
+        pooled, refit = design in POOLED, longer and not planted and (design, outcome) in REFITTED
+        e, events = estimate(t, pooled, weight, block)
+        out[(design, outcome, planted)] = e, events, refits(t, pooled, weight, block, e, longer) if refit else None
+
     t = {k: v[weight[g["registered"]["unit"]] > 0] for k, v in g["registered"].items()}
     for planted in (False, True):
-        out[(*REGISTERED, planted)] = estimate({**t, "d": t["planted"] if planted else t["d"]}, True, weight, block)
+        add({**t, "d": t["planted"] if planted else t["d"]}, *REGISTERED, planted)
     control = lfl.lane_control(x)
     lanes = {"lane_control": (np.ones(len(control), bool), control["sdc"].to_numpy() == 1, lfl.instants(control))}
     for q, acc, of in ((x, g["records"][name], designs(x)), (control, g["lane_records"][name], lanes)):
@@ -217,7 +248,7 @@ def estimates(g: dict, name: str, weight: np.ndarray, block: np.ndarray) -> dict
                 for planted in (False, True) if design == MAIN[0] else (False,):
                     counts = np.where(planted & ~ahead, each / PLANTED, each)[i]
                     t = lfl.table(stratum[i], band[i] + BANDS * first[i], first[i], event[i], counts, scene[i])
-                    out[(design, outcome, planted)] = estimate(t, design in POOLED, weight, block)
+                    add(t, design, outcome, planted)
     return out
 
 
@@ -246,13 +277,20 @@ def reach(se: float, m: int) -> float:
     return se * float(student.ppf(0.975, m - 1)) if m > 1 else se
 
 
-def quantity(e: np.ndarray, longer: dict[int, np.ndarray], log: bool = True) -> dict:
+def quantity(e: np.ndarray, longer: dict[int, np.ndarray], log: bool = True, again: dict[int, np.ndarray] | None = None
+             ) -> dict:
     """An estimate with its standard error and interval, on the scale of the errors: the logarithm of what is reported
-    if `log`. longer: blocks(). blocks: how many the standard error comes from, those with an influence (above ROUNDING)."""
+    if `log`. longer: blocks(). again: length -> the estimate without each block (refits()); the standard error then
+    comes from these, and there is none if one of them does not exist. blocks: how many it comes from, those that matter."""
     back, by_length = np.exp if log else np.asarray, {}
     for length, code in longer.items():
-        by, m = np.bincount(code, e[1:]), int(np.count_nonzero(np.bincount(code, np.abs(e[1:]) > ROUNDING)))
-        se = math.sqrt(by @ by * m / (m - 1)) if m > 1 else math.nan if m else 0.0
+        if again:
+            x = again[length][~(np.abs(again[length] - e[0]) <= ROUNDING)]
+            m, square = x.size, np.nan_to_num((x.size - 1) * x.var(), nan=math.inf) if x.size else 0.0
+        else:
+            by, m = np.bincount(code, e[1:]), int(influential(e, code).sum())
+            square = by @ by * m / max(m - 1, 1)
+        se = math.sqrt(square) if m > 1 else math.nan if m else 0.0
         by_length[length] = (reach(se, m), se, m)
     length = max(by_length, key=lambda k: np.nan_to_num(by_length[k][0], nan=-1.0))
     half, se, m = by_length[length]
@@ -266,23 +304,30 @@ def quantity(e: np.ndarray, longer: dict[int, np.ndarray], log: bool = True) -> 
 # ---- odds ratios and statements -------------------------------------------------------------------------
 
 def inflation(e: dict[tuple, tuple], key: Key) -> np.ndarray:
-    """The estimate of ln B; e: (*Key, whether the effect is planted) -> estimate()."""
+    """The estimate of ln B; e: (*Key, whether the effect is planted) -> as estimates() has it."""
     return e[(*key, False)][0] - e[(*truth(key), False)][0]
+
+
+def inflated(e: dict[tuple, tuple], key: Key, longer: dict[int, np.ndarray]) -> dict:
+    """B as a quantity(), from refits if both odds ratios have them."""
+    a, b = (e[(*k, False)][2] for k in (key, truth(key)))
+    return quantity(inflation(e, key), longer, again={k: a[k] - b[k] for k in longer} if a and b else None)
 
 
 def odds_ratios(e: dict[tuple, tuple], n_draws: dict[str, int], longer: dict[int, np.ndarray]) -> dict:
     """setting -> design -> outcome -> odds ratio, events, B, planted_kept (module docstring)."""
     out: dict = {}
     for *key, planted in e:
-        key, (value, events) = tuple(key), e[(*key, False)]
+        key, (value, events, again) = tuple(key), e[(*key, False)]
         q = out.setdefault(key[0], {}).setdefault(key[1], {}).setdefault(key[2], {})
         if planted and key != truth(key):
             added = [e[(*k, True)][0] - e[(*k, False)][0] for k in (key, truth(key))]
             q["planted_kept"] = quantity(ratio(*added), longer, log=False)
         elif not planted:
-            q |= {"odds_ratio": quantity(value, longer), "events": [round(n / n_draws[key[0]], 1) for n in events]}
+            q |= {"odds_ratio": quantity(value, longer, again=again),
+                  "events": [round(n / n_draws[key[0]], 1) for n in events]}
             if key != truth(key):
-                q["B"] = quantity(inflation(e, key), longer)
+                q["B"] = inflated(e, key, longer)
     return out
 
 
@@ -324,7 +369,7 @@ def against_random(alone: dict[tuple, tuple], e: dict[tuple, tuple], longer: dic
             key = (setting, *k)
             if key == truth(key):
                 continue
-            b = [quantity(inflation(q, key), longer) for q in (alone, e)]
+            b = [inflated(q, key, longer) for q in (alone, e)]
             se = [q.get("se_log") for q in b]
             values = [q[(*key, False)][0] for q in (alone, e)]
             out.setdefault(setting, {})["/".join(k)] = {
@@ -351,6 +396,14 @@ def responses(answers: pd.DataFrame, scenes: pd.DataFrame, weight: np.ndarray, b
         m = a.sum() / b.sum() if b.sum() else math.nan
         return np.append(m, (a - m * b) / b.sum()) if b.sum() else np.full(block.max() + 2, math.nan)
 
+    def compare(error: np.ndarray, ok: np.ndarray, own: bool) -> tuple[list[np.ndarray], np.ndarray]:
+        """(the estimates of the mean error by cell from the events `ok`; those of the human followers, where a band
+        without an event drops out, and of the reference)."""
+        by = [mean(error, ok & (cell == c)) for c in range(k + 1)]
+        here = [c for c in range(k) if share[c] and np.isfinite(by[c][0])]
+        human = sum(share[c] * by[c] for c in here) / sum(share[c] for c in here) if here else by[0] * math.nan
+        return by, np.array([human, by[k] if own else np.zeros_like(human)])
+
     out: dict = {"distance_share_in_womd": list(share)}
     for name, m in (("human", ~ref), ("reference", ref)):
         out[name] = {"events": int(m.sum()), "share_not_found": number(mean(lost, m)[0])}
@@ -359,16 +412,15 @@ def responses(answers: pd.DataFrame, scenes: pd.DataFrame, weight: np.ndarray, b
             error = (e[f"{of}_{name}"] - e[f"clean_{name}"]).to_numpy(float)
             ok = np.isfinite(error)
             n = np.bincount(cell[ok], minlength=k + 1)
-            by = [mean(error, ok & (cell == c)) for c in range(k + 1)]
-            here = [c for c in range(k) if n[c] and share[c]]            # a band without an event drops out
-            human = sum(share[c] * by[c] for c in here) / sum(share[c] for c in here) if here else by[0] * math.nan
-            reference = by[k] if of == "own" else np.zeros_like(human)
+            by, (human, reference) = compare(error, ok, of == "own")
+            again = {length: np.array([compare(error, ok & (code[block[scene]] != b), of == "own")[1][:, 0]
+                                       for b in range(code.max() + 1)]).T for length, code in longer.items()}
             out.setdefault(of, {})[name] = {
                 "n_human_by_distance": n[:k].tolist(), "mean_human_by_distance": [number(q[0]) for q in by[:k]],
                 "sd_human": number(np.std(error[ok & ~ref])) if n[:k].any() else None,
-                "human": quantity(human, longer, log=False), "n_reference": int(n[k]),
-                "reference": quantity(reference, longer, log=False),
-                "difference": quantity(reference - human, longer, log=False),
+                "human": quantity(human, longer, False, {q: x[0] for q, x in again.items()}), "n_reference": int(n[k]),
+                "reference": quantity(reference, longer, False, {q: x[1] for q, x in again.items()}),
+                "difference": quantity(reference - human, longer, False, {q: x[1] - x[0] for q, x in again.items()}),
                 hypothesis: number(confirmed[hypothesis]["estimate"])}
     return out
 
@@ -404,7 +456,7 @@ def read_out(rows: Rows, scenes: pd.DataFrame, answers: pd.DataFrame, confirmed:
     for setting in vantage.SETTINGS:
         g = gather(rows(setting), scenes, sets)
         for name, w in sets.items():
-            e[name] |= {(setting, *k): v for k, v in estimates(g, name, w, block).items()}
+            e[name] |= {(setting, *k): v for k, v in estimates(g, name, w, block, longer).items()}
             n = np.round(g["counts"][..., w > 0].sum(axis=-1) / n_draws[setting], 1).tolist()
             counts[name][setting] = {c: dict(zip(rl.GROUPS, q, strict=True)) for c, q in zip(COUNTED, n, strict=True)}
         records[setting] = rl.summary(g["records"]["main"])

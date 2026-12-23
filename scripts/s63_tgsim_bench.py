@@ -36,6 +36,10 @@ WOMD_FAST_ROOT/external/tgsim/bench/<mode>/<key>/ with their sha256. The key is 
 depend on (CODE), of what it reads and of the windows, so a run resumes where it stopped and never mixes versions; a
 chunk is used again only if its tables have the recorded sha256. No chunk is begun later than JOB_S after the start.
 When none is left, womdcut/bench_results.py computes the results, written to tgsim_bench.json.
+
+The final run takes several starts, and every one is refused if the code of its checkout differs from the tag, be it by a
+comment. So it gets a worktree of its own that nobody works in: git worktree add <folder> prereg-v1-external, a link to
+.venv in it, REPO_DIR and WOMD_CODE set to <folder> and WOMD_FAST_ROOT to the folder of the shared tables.
 """
 from __future__ import annotations
 
