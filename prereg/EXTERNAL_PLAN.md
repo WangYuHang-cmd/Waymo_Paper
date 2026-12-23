@@ -37,8 +37,11 @@ Neither dataset tests H1-H5 on an automated vehicle, and neither is presented as
   (16-36 within 40-150 m) and 420 human lane changes there.
 - **WOMD.** Everything of the confirmation part and the validation split (docs/CONFIRMATION.md, docs/VALIDATION.md). The
   repeatability of tracks was estimated on 64 pairs of overlapping development segments
-  (results/external/womd_repeatability.json). TODO-D4: the results of deviation D4 on the confirmation part and the validation split,
-  which were known when this plan was completed.
+  (results/external/womd_repeatability.json). The results of deviations D4 and V2 (docs/LIKE_FOR_LIKE.md) were known when this plan
+  was completed: main comparison 1.33 [1.04, 1.69] on the confirmation part (log odds ratio 0.2816, standard error 0.1236; 154
+  cut-ins ahead of the SDC and 159 ahead of a human beside it) and 1.04 [0.63, 1.72] on the validation split; with junctions 1.02
+  [0.84, 1.23]; the control without the SDC, its lane against other lanes, 1.74 [1.27, 2.39] on the confirmation part, so that part
+  of the main estimate, or all of it, may belong to the lane in which the SDC drives.
 
 ## 3. nuPlan: a human-driven sensor vehicle
 
@@ -66,7 +69,7 @@ to H5 of `scripts/s50_confirmatory.py` and the blocks of deviation D4 exactly.
 **Family** (Holm over the two two-sided tests, level 0.05)
 - **N1**: the odds ratio of nuPlan equals 1. "Difference" if the corrected p < 0.05; "equivalent" if not and the 90% interval lies
   inside 0.80-1.25; "inconclusive" otherwise.
-- **N2**: the odds ratio of nuPlan equals that of the same comparison on WOMD's confirmation part (TODO-D4: value): z-test on the
+- **N2**: the odds ratio of nuPlan equals that of the same comparison on WOMD's confirmation part (1.33, see section 2): z-test on the
   difference of the log odds ratios, independent samples, with the standard error of the result on file.
 
 **Reading, fixed in advance** (WOMD = the same comparison on the confirmation part)
@@ -80,6 +83,13 @@ to H5 of `scripts/s50_confirmatory.py` and the blocks of deviation D4 exactly.
 | N1 different and above 1, N2 different, nuPlan above WOMD | an excess that needs no Waymo vehicle |
 | N1 different and below 1 | fewer cut-ins ahead of the ego than ahead of the cars beside it |
 | N1 inconclusive | undecided; the estimate, its interval and its ratio to WOMD are reported |
+
+**The lane.** On WOMD the control without the SDC came out above 1: among human followers 15 to 40 m ahead of the SDC, those in its
+lane had more cut-ins ahead of them than those in other lanes. The same control on nuPlan is a secondary analysis, reported beside
+N1 whatever it gives, with this reading: if its 95% interval lies above 1, the lane that a recording vehicle drives in is entered more
+often whoever drives there, and N1 "different and above 1" is read as an excess of that lane as well as of the vehicle; if not, nuPlan
+does not show such an effect of the lane, which leaves WOMD's control as it is. The main estimate divided by the control is given
+for both datasets, the two taken as independent.
 
 nuPlan's operators were told to drive "safely, confidently and assertively" (nuPlan web page). An assertive driver may be cut in
 on less than the average human follower, which would hide an effect of look or viewpoint. The cities, roads and label pipelines
