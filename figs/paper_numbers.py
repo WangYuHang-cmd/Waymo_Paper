@@ -80,10 +80,14 @@ Keys are dotted, <subject>.<sample>.<detail>, sample = conf (confirmation part),
                                nu.N1.try, nu.reading.try the same for attempts
   nu.H1 ... nu.H5              H1 to H5 as registered for WOMD, on nuPlan: or | b, ci, nsdc, nhdv; .over or .minus: beside WOMD's; H2 to H4, the
                                second question: also ci90, pholm, decision, reading; H3 with the ego detected like the others, nu.H3.own by its own
-                               track; twice.<distance or direction>.b what detection does to H3's measure (s58), twice.response.b to H2's
+                               track; twice.<distance or direction>.b what detection does to H3's measure (s58), twice.rough.1 ... 9.b by the
+                               roughness of the track, twice.response.b to H2's; check.* the correction on followers with a known answer
+                               (qc/nuplan_detection_check.py): cases, does (what detection does to them), left (what the correction leaves), place (what
+                               one by distance would): min, max; check.rougher the tracks of mini's followers against those of recording cars
   design                       the design of nuPlan's first question on mini (s57): rows.sdc|hdv.<lanes to the kerb>, odds.<lanes> among human
                                followers, alone(.place) D4's comparison if the ego had no effect; simulated studies: se, equivalent (a true 1),
-                               found (a true 1.33); .rare, .streets the two harder cases
+                               found (a true 1.33); .rare, .streets the two harder cases; side.rows.sdc|hdv.<lanes>, side.alone(.place) the
+                               same on WOMD's development subset (qc/external_side_numbers.py)
   nu.apart.<part>              the first question with followers of a car's length (carsize), the boxes put right in time (late), without the
                                segments where recording cars met (nevermet), their drives as one (metasone), without one drive
                                (onedrive.smallest, .largest); nu.speed.<band>, nu.gap.<band>, nu.city.<city>: or, ci, nsdc, nbeside, nelse
@@ -180,6 +184,7 @@ LANE_RATIOS = {"lane": "own", "beyond_the_lane": "beyond", "sdc_vs_beside": "tot
 LANE_VARIANTS = {"covariates": "adj", "own_lane_within_15_m": "own15", "lane_by_distance": "bydist", "never_behind_the_sdc": "fresh",
                  "neighbours_without_possible_cutters": "calm"}
 SEEN_TWICE = "external/nuplan_cars_seen_twice.json"                                                         # s58
+DETECTION, SIDE = "external/nuplan_detection_check.json", "external/side_numbers.json"
 NUPLAN_DESIGN, PLANNED = "external/nuplan_design.json", "along_the_road, lanes by place"                       # s57, the estimator of the plan
 FAR = {"all": "all", "0_15_m": "near", "15_30_m": "m15", "30_45_m": "m30", "45_60_m": "m45", "beyond_60_m": "m60", "same_way": "same", "other_way": "other"}
 APART = {"followers_of_a_cars_length": "carsize", "boxes_late": "late", "drives_that_met_as_one": "metasone", "without_segments_where_cars_met": "nevermet"}
@@ -1035,6 +1040,31 @@ def seen_twice(n: Numbers) -> None:
     n.put("twice.vehicles", x["vehicles"], count)
     n.put("twice.pairs", x["pairs_of_segments"], count)
     n.put("twice.response.b", x["response_seen_minus_own"]["all"]["mean"], fix(3))
+    for k, name in enumerate((q for q in x["seen_minus_own_of_moving_cars"].value if q.startswith("rough_")), 1):
+        n.put(f"twice.rough.{k}.b", x["seen_minus_own_of_moving_cars"][name]["mean"], fix(2))
+
+
+def detection_check(n: Numbers) -> None:
+    """The correction of nuPlan's H3 on followers whose answer is known (qc/nuplan_detection_check.py)."""
+    x = n.file(DETECTION)
+    rougher, cases = x["followers_of_mini"]["rougher"], x["left_over"]
+    n.put("check.rougher.or", rougher["ratio"], fix(2))
+    n.put("check.rougher.ci", rougher["ci95"], interval(2))
+    n.derive("check.cases", len(cases.value), count, "number of the cases of left_over")
+    for k, name in (("does", "detection_does"), ("left", "by_roughness"), ("place", "by_place")):
+        v = [cases[q][name].value for q in cases.value]
+        for end, f in (("min", min), ("max", max)):
+            n.derive(f"check.{k}.{end}", f(v), fix(2), f"{end} of {name} over the cases of left_over")
+
+
+def side_numbers(n: Numbers) -> None:
+    """The lanes of the SDC and of those beside it on WOMD's development subset (qc/external_side_numbers.py)."""
+    x = n.file(SIDE)
+    for name, k in KERB_LANES.items():
+        for g, who in zip(GROUPS, ("sdc", "beside_it"), strict=True):
+            n.put(f"side.rows.{g}.{k}", x["lanes"][name][who], percent())
+    for lanes, k in (("alike", "alone"), ("by_place", "alone.place")):
+        n.put(f"side.{k}", x["without_an_effect_of_the_sdc"][lanes]["beside"], fix(2))
 
 
 def nuplan_design(n: Numbers) -> None:
@@ -1320,6 +1350,8 @@ def build(results: Path = RESULTS) -> Numbers:
     nuplan(n)
     seen_twice(n)
     nuplan_design(n)
+    detection_check(n)
+    side_numbers(n)
     tgsim(n)
     excess(n)
     criterion(n)
