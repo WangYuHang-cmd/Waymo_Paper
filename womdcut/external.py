@@ -51,6 +51,7 @@ INPUTS: tuple[tuple[str, str], ...] = (
     ("repo", "results/external/dev/vantage_calibration.json"),
     ("repo", "results/dev/cutin_checks.json"),
     ("repo", "results/confirm/confirmatory.json"),
+    ("repo", "results/confirm/cutin_checks.D4.json"),
 )
 
 

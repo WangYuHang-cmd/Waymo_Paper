@@ -6,6 +6,7 @@ from __future__ import annotations
 import ast
 import importlib.util
 import json
+import math
 import re
 import shutil
 import sys
@@ -329,8 +330,8 @@ def world(tmp_path, monkeypatch) -> Path:
         table, roads, _ = mini.site(cars(seed=seed), tmp_path, sites[name])
         tgsim.write_tables(name, table, roads, tmp_path / "parquet")
     results = tmp_path / "results"
-    for name in ("confirm/confirmatory.json", "dev/cutin_checks.json"):
-        (results / name).parent.mkdir(parents=True)
+    for name in ("confirm/confirmatory.json", "confirm/cutin_checks.D4.json", "dev/cutin_checks.json"):
+        (results / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(paths.RESULTS / name, results / name)
     monkeypatch.setattr(tgsim, "TABLES", tmp_path / "parquet")
     monkeypatch.setattr(tgsim, "SITES", sites)
@@ -406,6 +407,13 @@ def test_the_final_run_reads_all_sites_and_writes_once(world, monkeypatch) -> No
     assert n["other"] == r["main"]["windows"] and not (world / "results" / "external" / "dev").exists()
     with pytest.raises(FileExistsError, match="written once"):
         s63.main([])
+
+
+def test_the_estimates_of_womd_that_the_statements_are_about() -> None:
+    q = s63.confirmed(*(paths.RESULTS / "confirm" / name for name in ("confirmatory.json", "cutin_checks.D4.json")))
+    assert {name: round(math.exp(q[name]["estimate"]), 3) for name in ("registered", "main")} == {"registered": 1.755, "main": 1.325}
+    assert {name: round(q[name]["se"], 3) for name in ("registered", "main")} == {"registered": 0.071, "main": 0.124}
+    assert {name: round(q[name]["estimate"], 3) for name in ("H2", "H3")} == {"H2": -0.106, "H3": -0.090} and set(q) == {"registered", "main", "H2", "H3"}
 
 
 def test_windows_chunks_and_key(world, monkeypatch) -> None:

@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from scipy.optimize import minimize
+from scipy.stats import t as student
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_like_for_like as d4  # noqa: E402
@@ -23,8 +24,7 @@ from womdcut import record_loss as rl  # noqa: E402
 from womdcut import vantage  # noqa: E402
 
 ONE = dict.fromkeys(vantage.SETTINGS, 1)
-H1 = {"estimate": 0.5, "se": 0.05}
-HYP = {"H1": H1, "H2": {"estimate": -0.1058}, "H3": {"estimate": -0.0903}}
+CONFIRMED = {"registered": {"estimate": 0.5, "se": 0.05}, "main": {"estimate": 0.28, "se": 0.12}, "H2": {"estimate": -0.1058}, "H3": {"estimate": -0.0903}}
 SHARE = [0.5, 0.2, 0.2, 0.1, 0.0]
 WOMD = {"records": {"rows": 1}, "by_place": {"sdc": 2}}
 
@@ -79,7 +79,7 @@ def test_one_draw_with_equal_weights_gives_the_numbers_of_like_for_like(seed: in
     for q in of(stored(x, "womd"))("womd"):
         lfl.collect(acc, q)
     want = lfl.result(acc, 20)
-    got = br.read_out(of(rows), scenes, pd.DataFrame(), HYP, SHARE, WOMD, ONE, "a")["main"]
+    got = br.read_out(of(rows), scenes, pd.DataFrame(), CONFIRMED, SHARE, WOMD, ONE, "a")["main"]
     ors, compared = got["odds_ratios"]["womd"], 0
     assert got["records"]["womd"] == want["records"]["all_rows"] and got["records"]["womd_development"] == {"rows": 1}
     names = {"beside_sdc_mantel_haenszel": ("beside_sdc", "mantel_haenszel"), **{d: (d, "conditional_logit") for d in (
@@ -219,8 +219,8 @@ def test_a_scene_of_weight_two_counts_like_two_scenes() -> None:
     more = pd.Series(times, index=scenes["uid"])
     copies = [pd.concat([d[d["uid"].map(more) > k].assign(uid=lambda q, k=k: q["uid"] + 3000 * k) for k in range(3)], ignore_index=True) for d in (rows, scenes, e)]
     draws = {**ONE, "womd": 2}
-    one = br.read_out(of(rows), scenes.assign(weight=times.astype(float)), e, HYP, SHARE, WOMD, draws, "a")["main"]
-    many = br.read_out(of(copies[0]), copies[1], copies[2], HYP, SHARE, WOMD, draws, "a")["main"]
+    one = br.read_out(of(rows), scenes.assign(weight=times.astype(float)), e, CONFIRMED, SHARE, WOMD, draws, "a")["main"]
+    many = br.read_out(of(copies[0]), copies[1], copies[2], CONFIRMED, SHARE, WOMD, draws, "a")["main"]
     assert many["windows"] == times.sum() == one["sum_of_weights"] and one["windows"] == 12
 
     def numbers(q, path: tuple = ()) -> dict:
@@ -270,7 +270,7 @@ def test_each_design_shows_the_planted_loss_and_the_planted_effect_of_the_place(
     rows = paired(6000, seed=1)
     scenes = scenes_of(rows)
     scenes["weight"] = np.random.default_rng(2).uniform(0.2, 1.0, len(scenes))
-    r = br.read_out(of(rows), scenes, pd.DataFrame(), HYP, SHARE, WOMD, ONE, "a")["main"]
+    r = br.read_out(of(rows), scenes, pd.DataFrame(), CONFIRMED, SHARE, WOMD, ONE, "a")["main"]
     womd, complete = r["odds_ratios"]["womd"], r["odds_ratios"]["complete"]
 
     def near(q: dict, value: float, width: float) -> None:
@@ -292,10 +292,12 @@ def test_each_design_shows_the_planted_loss_and_the_planted_effect_of_the_place(
         kept = womd[design][outcome]["planted_kept"]
         assert abs(kept["value"] - 1) < 3 * kept["se"] + 0.01 and kept["se"] < 0.05, (design, outcome)
     assert "planted_kept" not in womd["behind"]["completed"] and r["records"]["womd"]["still_on_record"]["sdc"]["near"][5] > 0.9
-    s = r["statements"]["womd"]
-    assert s["size"]["share_of_ln_H1"] == pytest.approx(womd["registered"]["completed_unweighted"]["B"]["log"] / 0.5, abs=1e-3)
-    assert s["repair"]["beside_sdc/completed"]["verdict"] in ("the viewpoint's inflation is removed", "not decided")
-    assert r["statements"]["published"]["repair"]["all_followers/completed"]["verdict"] == "the viewpoint's inflation is removed"      # `complete` again
+    s = r["statements"]
+    assert set(s) == {"womd", "published"} and set(s["womd"]) == {"registered", "main"}                # no responses, no H2 and H3
+    left = 0.5 - womd["registered"]["completed_unweighted"]["B"]["log"]
+    assert s["womd"]["registered"]["womd_over_B"]["value"] == pytest.approx(math.exp(left), abs=1e-3)
+    assert s["womd"]["main"]["B"] == womd["beside_sdc"]["completed"]["B"]["value"] and s["womd"]["main"]["not_by_the_viewpoint_alone"]
+    assert s["published"]["registered"]["B_ci95"] == [1.0, 1.0] and s["published"]["registered"]["womd_over_B"]["value"] == pytest.approx(math.exp(0.5), abs=1e-3)  # `complete` again
     json.dumps(r, allow_nan=False)
 
 
@@ -303,12 +305,12 @@ def test_without_a_record_as_long_as_an_event_needs_there_are_no_weighted_result
     rows = pd.concat([stored(d4.some(0), s) for s in ("complete", "womd")], ignore_index=True)
     rows.loc[(rows["setting"] == "womd") & ~rows["y"], ["left", "lost"]] = [0.5, True]           # all others are lost at once ...
     rows.loc[(rows["setting"] == "womd") & rows["y"], ["left", "lost"]] = [1.0, True]            # ... and these before they are done
-    r = br.read_out(of(rows), scenes_of(rows), pd.DataFrame(), HYP, SHARE, WOMD, ONE, "a")["main"]
+    r = br.read_out(of(rows), scenes_of(rows), pd.DataFrame(), CONFIRMED, SHARE, WOMD, ONE, "a")["main"]
     q = r["odds_ratios"]["womd"]
     for design in ("beside_sdc", "beside_sdc_mantel_haenszel"):
         assert q[design]["completed"]["odds_ratio"] == {"value": None} and q[design]["completed"]["B"] == {"value": None}
         assert q[design]["completed_unweighted"]["odds_ratio"]["value"] > 0
-    assert r["statements"]["womd"] is None
+    assert r["statements"]["womd"]["main"] is None and r["statements"]["womd"]["registered"]["B"] > 0
     json.dumps(r, allow_nan=False)
 
 
@@ -352,10 +354,10 @@ def test_blocks_lie_in_each_other_and_the_length_with_the_largest_error_is_taken
     q = br.quantity(np.append(0.2, infl), longer)
     assert q["block_s"] == 180 and q["se_log"] == pytest.approx(math.sqrt(4 * 0.09 * 4 / 3), abs=1e-5)
     assert q["value"] == pytest.approx(math.exp(0.2), abs=1e-4)
-    assert q["ci95"] == pytest.approx([math.exp(0.2 - 1.96 * q["se_log"]), math.exp(0.2 + 1.96 * q["se_log"])], abs=1e-3)
+    assert q["blocks"] == 4 and q["ci95"] == pytest.approx([math.exp(0.2 + z * student.ppf(0.975, 3) * q["se_log"]) for z in (-1, 1)], abs=1e-3)
     some = np.where(np.arange(12) < 4, infl, 0.0)                                             # m: the blocks that hold any
     assert br.quantity(np.append(0.2, some), {60: longer[60]}, log=False)["se"] == pytest.approx(math.sqrt(4 * 0.01 * 4 / 3), abs=1e-5)
-    assert br.quantity(np.zeros(13), longer) == {"value": 1.0, "log": 0.0, "se_log": 0.0, "ci95": [1.0, 1.0], "block_s": 60}
+    assert br.quantity(np.zeros(13), longer) == {"value": 1.0, "log": 0.0, "se_log": 0.0, "ci95": [1.0, 1.0], "block_s": 60, "blocks": 0}
     assert br.quantity(np.full(13, np.nan), longer) == {"value": None}
     assert br.quantity(np.append(0.0, np.arange(12) == 3), longer) == {"value": 1.0}                    # one block tells nothing
     assert br.ratio(np.array([2.0, 0.1, 0.0]), np.array([4.0, 0.0, 0.2])).tolist() == pytest.approx([0.5, 0.1 / 4, -2 * 0.2 / 4 ** 2])
@@ -364,35 +366,42 @@ def test_blocks_lie_in_each_other_and_the_length_with_the_largest_error_is_taken
 # ---- statements, random windows, coverage, responses ------------------------------------------------------
 
 def test_the_statements_by_hand() -> None:
-    def ors(b_registered: float, se: float, repair: list[float], kept: float) -> dict:
-        def one(ci: list[float]) -> dict:
-            return {"B": {"value": 1.0, "log": 0.0, "se_log": 0.01, "ci95": ci}, "planted_kept": {"value": kept, "ci95": [kept, kept]}}
-        q = {"registered": {"completed_unweighted": {**one([1, 1]), "B": {"value": 1.0, "log": math.log(b_registered), "se_log": se, "ci95": [1, 1]}}}}
-        for d, k in (br.MAIN, *br.COMPANIONS):
-            q.setdefault(d, {})[k] = one(repair)
-        return {"womd": q, "published": {}}
+    def b(value: float, se: float, ci: tuple[float, float], blocks: int = 31) -> dict:
+        return {"B": {"value": value, "log": math.log(value), "se_log": se, "ci95": list(ci), "block_s": 60, "blocks": blocks}}
 
-    s = br.statements(ors(1.1, 0.03, [0.95, 1.05], 0.95), {"estimate": math.log(1.667), "se": 0.04})
-    assert s["published"] is None
-    size = s["womd"]["size"]
-    assert size["H1_over_B"] == pytest.approx(1.667 / 1.1, abs=1e-4) and size["share_of_ln_H1"] == pytest.approx(math.log(1.1) / math.log(1.667), abs=1e-4)
-    assert size["H1_over_B_ci95"] == pytest.approx([1.667 / 1.1 * math.exp(-0.098), 1.667 / 1.1 * math.exp(0.098)], abs=1e-3)
-    assert size["lower_limit_above_1"] and size["lower_limit_above_1.25"] and all(q["inside"] for q in s["womd"]["power"].values())
-    for limits, verdict in (([0.95, 1.05], "the viewpoint's inflation is removed"), ([0.80, 1.05], "not decided"),
-                            ([1.02, 1.09], "the viewpoint's inflation is removed"), ([1.02, 1.2], "the viewpoint's inflation is not removed")):
-        q = br.statements(ors(1.1, 0.03, limits, 0.85), H1)["womd"]
-        assert {v["verdict"] for v in q["repair"].values()} == {verdict}
-        assert list(q["repair"]) == ["beside_sdc/completed", "beside_sdc/attempts", "all_followers/completed"]
-        assert list(q["power"]) == ["registered/completed_unweighted", "beside_sdc/completed"] and not any(v["inside"] for v in q["power"].values())
-    assert not br.statements(ors(1.5, 0.03, [1, 1], 1.0), H1)["womd"]["size"]["lower_limit_above_1.25"]
+    def ors(registered: dict, main: dict) -> dict:
+        return {"registered": {"completed_unweighted": registered}, "beside_sdc": {"completed": main}}
+
+    h1, d4_main = {"estimate": math.log(1.755), "se": 0.0712}, {"estimate": math.log(1.325), "se": 0.1236}
+    womd = {"registered": h1, "main": d4_main, "H2": {"estimate": -0.106}, "H3": {"estimate": -0.090}}
+    s = br.statements({"womd": ors(b(1.1, 0.03, (1.03, 1.17)), b(0.93, 0.08, (0.79, 1.09))), "published": ors(b(1.6, 0.1, (1.3, 1.96)), {"B": {"value": 1.0}})}, womd)
+    q, half = s["womd"]["registered"], student.ppf(0.975, 30) * math.hypot(0.0712, 0.03)
+    assert q["womd"] == pytest.approx(1.755) and q["B"] == 1.1 and q["womd_over_B"]["value"] == pytest.approx(1.755 / 1.1, abs=1e-4)
+    assert q["womd_over_B"]["ci95"] == pytest.approx([1.755 / 1.1 * math.exp(-half), 1.755 / 1.1 * math.exp(half)], abs=1e-4)
+    assert q["not_by_the_viewpoint_alone"] and s["womd"]["main"]["not_by_the_viewpoint_alone"]
+    assert not s["published"]["registered"]["not_by_the_viewpoint_alone"]                              # 1.10 [0.86, 1.41]
+    assert s["published"]["main"] is None and set(s) == {"womd", "published"}                           # no interval, no statement
+
+    for upper, shown in ((1.32, True), (1.325, False), (1.5, False)):                                   # the limit, not the estimate
+        main = br.statements({"womd": ors(b(1.1, 0.03, (1.03, 1.17)), b(1.0, 0.1, (0.7, upper)))}, womd)["womd"]["main"]
+        assert main["not_by_the_viewpoint_alone"] is shown
+
+    def made(h2: tuple[float, float], h3: dict) -> dict:
+        return {"own": {"response": {"difference": {"value": sum(h2) / 2, "se": 0.01, "ci95": list(h2)}}, "f_min_after": {"difference": h3}}}
+
+    for limits, shown in (((-0.02, 0.01), True), ((-0.105, 0.01), True), ((-0.107, 0.01), False), ((-0.3, -0.2), False), ((0.2, 0.3), True)):
+        s = br.statements({}, womd, made(limits, {"value": 0.0}))
+        assert s["H2"]["not_by_the_viewpoint_alone"] is shown and s["H3"] is None and s["H2"]["womd"] == -0.106
+    turned = br.statements({}, {**womd, "H2": {"estimate": 0.106}}, made((-0.3, 0.105), {"value": 0.0}))["H2"]
+    assert turned["not_by_the_viewpoint_alone"] and s["womd"] == {"registered": None, "main": None}
 
 
 def test_random_windows_beside_the_weighted_design_and_the_covered_ones() -> None:
     rows = paired(1500, seed=4)
     alone = np.arange(1500) % 3 == 0
     scenes = scenes_of(rows).assign(random=alone, weight=np.where(alone, np.linspace(0.3, 0.9, 1500), 0.2), cover_ahead=np.linspace(60, 160, 1500), cover_behind=200.0)
-    r = br.read_out(of(rows), scenes, pd.DataFrame(), HYP, SHARE, WOMD, ONE, "a")["main"]
-    by_hand = br.read_out(of(rows[rows["uid"] % 3 == 0]), scenes[alone].assign(weight=1.0), pd.DataFrame(), HYP, SHARE, WOMD, ONE, "a")["main"]
+    r = br.read_out(of(rows), scenes, pd.DataFrame(), CONFIRMED, SHARE, WOMD, ONE, "a")["main"]
+    by_hand = br.read_out(of(rows[rows["uid"] % 3 == 0]), scenes[alone].assign(weight=1.0), pd.DataFrame(), CONFIRMED, SHARE, WOMD, ONE, "a")["main"]
     assert "registered/completed_unweighted" not in r["random_windows"]["complete"]
     q = r["random_windows"]["womd"]["registered/completed_unweighted"]
     b = [x["odds_ratios"]["womd"]["registered"]["completed_unweighted"]["B"] for x in (by_hand, r)]
@@ -417,14 +426,14 @@ def test_errors_of_the_responses_are_weighted_with_the_distances_of_womd() -> No
     e.loc[200:209, "seen_response"] = np.nan
     e = pd.concat([e, e.assign(uid=40)])                                                       # a scene without weight
     weight = np.where(np.arange(41) < 40, 0.5, 0.0)
-    r = br.responses(e, scenes, weight, *br.blocks(scenes), SHARE, HYP)
+    r = br.responses(e, scenes, weight, *br.blocks(scenes), SHARE, CONFIRMED)
     assert r["human"] == {"events": 1800, "share_not_found": 0.25} and r["reference"]["events"] == 200
     for m, h in br.HYPOTHESES.items():
         seen, own = r["seen"][m], r["own"][m]
         assert seen["mean_human_by_distance"] == pytest.approx([0.1, 0.0, -0.2, 0.4, 1.0], abs=1e-4) and seen["human"]["value"] == pytest.approx(0.05, abs=1e-4)
         assert seen["difference"]["value"] == pytest.approx(-0.05, abs=1e-4) and seen["difference"]["ci95"] == pytest.approx([-0.05, -0.05], abs=1e-3)
         assert own["reference"]["value"] == pytest.approx(0.3, abs=1e-4) and own["difference"]["value"] == pytest.approx(0.2, abs=1e-4)
-        assert own["n_reference"] == 150 and seen[h] == HYP[h]["estimate"]
+        assert own["n_reference"] == 150 and seen[h] == CONFIRMED[h]["estimate"]
     assert sum(r["seen"]["response"]["n_human_by_distance"]) == 1790
 
 
@@ -434,7 +443,7 @@ def test_the_error_of_a_mean_response_is_that_of_a_weighted_mean_over_blocks() -
     e = pd.DataFrame({"uid": rng.integers(0, 200, n), "distance": 5.0, "sdc": False, "found": True, **{f"{of}_{m}": 0.0 for of in ("clean", "seen", "own") for m in br.HYPOTHESES}})
     e["seen_response"] = rng.normal(size=n) + rng.normal(size=200)[e["uid"]]
     weight = rng.uniform(0.2, 1.0, 200)
-    r = br.responses(e, scenes, weight, *br.blocks(scenes), [1.0, 0, 0, 0, 0], HYP)["seen"]["response"]["human"]
+    r = br.responses(e, scenes, weight, *br.blocks(scenes), [1.0, 0, 0, 0, 0], CONFIRMED)["seen"]["response"]["human"]
     w = weight[e["uid"]]
     without = np.array([np.average(e["seen_response"][e["uid"] != u], weights=w[e["uid"] != u]) for u in range(200)])
     assert r["value"] == pytest.approx(np.average(e["seen_response"], weights=w), abs=1e-4)
@@ -445,14 +454,14 @@ def test_the_main_result_is_that_of_the_unseen_sites() -> None:
     rows = paired(600, seed=6)
     scenes = scenes_of(rows).assign(site=np.repeat(["a", "b", "c"], 200))
     e = pd.DataFrame({"uid": [1, 250], "distance": 20.0, "sdc": [False, True], "found": True, **{f"{q}_{m}": 0.1 for q in ("clean", "seen", "own") for m in br.HYPOTHESES}})
-    r = br.read_out(of(rows), scenes, e, HYP, SHARE, WOMD, ONE, "a")
+    r = br.read_out(of(rows), scenes, e, CONFIRMED, SHARE, WOMD, ONE, "a")
     assert r["main"]["sites"] == ["b", "c"] and r["main"]["windows"] == 400 and list(r["other_sets"]) == ["all_sites", "a", "b", "c"]
     assert r["other_sets"]["all_sites"]["windows"] == 600 and r["other_sets"]["b"]["windows"] == 200
     assert r["main"]["responses"]["reference"]["events"] == 1 and r["main"]["responses"]["human"]["events"] == 0
     only = (scenes["site"] != "a").to_numpy()
-    want = br.read_out(of(rows[rows["uid"] >= 200]), scenes[only], e.iloc[1:], HYP, SHARE, WOMD, ONE, "z")["main"]
+    want = br.read_out(of(rows[rows["uid"] >= 200]), scenes[only], e.iloc[1:], CONFIRMED, SHARE, WOMD, ONE, "z")["main"]
     assert {k: v for k, v in r["main"].items() if k != "responses"} == {k: v for k, v in want.items() if k != "responses"}
-    alone = br.read_out(of(rows[rows["uid"] < 200]), scenes[~only], e.iloc[:1], HYP, SHARE, WOMD, ONE, "a")
+    alone = br.read_out(of(rows[rows["uid"] < 200]), scenes[~only], e.iloc[:1], CONFIRMED, SHARE, WOMD, ONE, "a")
     assert alone["main"]["sites"] == ["a"] and "other_sets" not in alone and alone["main"]["odds_ratios"] == r["other_sets"]["a"]["odds_ratios"]
     assert set(br.headlines(r)) == {"windows", "statements", "B"}
     json.dumps(r, allow_nan=False)

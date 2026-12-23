@@ -428,6 +428,18 @@ def run_key(tables: list[Path], windows: pd.DataFrame) -> str:
     return h.hexdigest()[:16]
 
 
+def confirmed(hypotheses: Path, checks: Path) -> dict[str, dict]:
+    """Name of a statement (womdcut/bench_results.py) -> the estimate of WOMD's confirmation part that it is about.
+    hypotheses: the result of s50 (H2, H3); checks: that of s46 under deviation D4 (H1 as registered for the followers
+    that drive with the SDC outside junctions, and the main comparison)."""
+    d4 = json.loads(checks.read_text())["post_hoc_h1_like_for_like"]
+    ratios = {"registered": d4["steps"]["registered"]["outside_junctions"]["with_sdc"],
+              "main": d4["designs"]["outside_junctions"]["beside_sdc"]["completed"]["conditional_logit"]}
+    of = json.loads(hypotheses.read_text())["hypotheses"]
+    return {**{name: {"estimate": q["log_odds_ratio"], "se": q["se"]} for name, q in ratios.items()},
+            **{name: {"estimate": of[name]["estimate"]} for name in bench_results.HYPOTHESES.values()}}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--workers", type=int, default=2)
@@ -437,8 +449,9 @@ def main(argv: list[str] | None = None) -> int:
     until = time.time() + JOB_S
     sites = [tgsim.DEV_SITE] if mode == "dev" else list(tgsim.SITES)
     files = [f(site) for site in sites for f in (tgsim.table_path, tgsim.road_path)]
-    confirmed, d4 = paths.RESULTS / "confirm" / "confirmatory.json", paths.RESULTS / "dev" / "cutin_checks.json"
-    external.require([vantage.MODEL, vantage.CALIBRATION, confirmed, d4, *files])
+    of_womd = [paths.RESULTS / name for name in ("confirm/confirmatory.json", "confirm/cutin_checks.D4.json")]
+    d4 = paths.RESULTS / "dev" / "cutin_checks.json"
+    external.require([vantage.MODEL, vantage.CALIBRATION, *of_womd, d4, *files])
     ingest.lower_priority()
     runs, windows = draw_windows(sites)
     folder = paths.FAST / "external" / "tgsim" / "bench" / mode / run_key(files, windows)
@@ -464,9 +477,9 @@ def main(argv: list[str] | None = None) -> int:
         return (x[x["setting"] == setting] for x in table("rows") if len(x))
 
     scenes, answers = (joined(list(table(name))) for name in ("scenes", "responses"))
-    hypotheses, calibration, checks = (json.loads(p.read_text()) for p in (confirmed, vantage.CALIBRATION, d4))
+    calibration, checks = (json.loads(p.read_text()) for p in (vantage.CALIBRATION, d4))
     womd = {what: checks["post_hoc_h1_like_for_like"][what]["outside_junctions"] for what in ("records", "by_place")}
-    result = bench_results.read_out(rows, scenes, answers, hypotheses["hypotheses"],
+    result = bench_results.read_out(rows, scenes, answers, confirmed(*of_womd),
                                     calibration["human_followers_in_womd"]["share_by_distance"], womd, DRAWS,
                                     tgsim.DEV_SITE)
     result = {"note": external.describe(), "runs": runs, "draws": DRAWS, **result,

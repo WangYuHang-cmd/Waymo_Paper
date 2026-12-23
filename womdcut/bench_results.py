@@ -23,22 +23,26 @@ off, after the weights if the outcome has them. For `complete` itself: what the 
 the film ends a record.
 planted_kept (`registered` and `beside_sdc`): a lane change or attempt that is not ahead of the reference in `complete`
 counts 1 / PLANTED in every setting, which multiplies the true odds ratio by PLANTED; [ln OR(planted) - ln OR] in the
-setting / the same in `complete` without weights.
+setting / the same in `complete` without weights. It tells whether events are credited to the right follower, not how
+small an effect these data could show.
 events: number for the two kinds of follower in the strata used, a mean over the draws.
 
 Uncertainty: an estimate is an array, its value and then its influences, i.e. what each block of scenes adds to it to
 first order (clogit.fit; of a ratio of sums the block's share in the one minus its share in the other). Those of a
 difference of estimates are the differences of theirs. SE^2 = sum of the squared influences x m / (m - 1) over the m
-blocks that have one. Blocks: (site, run, L seconds of the window's start) for each L in BLOCKS_S; the L with the
-largest standard error is taken and named. ci95 is estimate +- 1.96 SE, on the logarithm for odds ratios and B. The
-curves behind the weights are taken as given.
+blocks that have one. ci95 is estimate +- t SE, t with m - 1 degrees of freedom, on the logarithm for odds ratios and B.
+Blocks: (site, run, L seconds of the window's start) for each L in BLOCKS_S; the L with the widest interval is taken and
+named. The sites are taken as they are: no interval covers other roads. The curves behind the weights are taken as given.
 
-statements (settings STATED), evaluated literally from ci95:
-  size      ln B(registered) / ln OR(H1), and H1 / B with its interval, B and H1 (confirmation part) being independent
-  repair    B of MAIN with its interval inside EQUAL: the viewpoint's inflation is removed; else, if it holds 1: not
-            decided; else: it is not removed. The same for COMPANIONS; all_followers: whether the weights suffice
-            without choosing the followers
-  power     planted_kept lies in EQUAL, for REGISTERED and MAIN
+statements: does the viewpoint alone produce what WOMD's confirmation part shows? Evaluated literally from ci95, for the
+settings STATED; the first decides, the second is a harsher case shown beside it. "not_by_the_viewpoint_alone" is true if
+  registered   the estimate of H1 as registered, among the followers that drive with the SDC outside junctions (TGSIM has
+               no others), over B of REGISTERED has its lower limit above 1; the two are independent
+  main         the upper limit of B of MAIN lies below the odds ratio of the main comparison; that odds ratio over B, with
+               its interval, is shown beside it
+  H2, H3       the difference "SDC - human" that measurement creates (responses, `own`) has an interval that ends before the
+               estimate, seen from 0 (the setting `womd` only)
+False means: not shown.
 counts: rows and events by kind of follower, a mean over the draws, every window once. records: record_loss.summary by
 setting, every row with the weight of its scene; by_place: like_for_like.by_place, the units being the blocks of the
 longest L, rows and events summed over the draws; both beside those of WOMD's development subset.
@@ -57,19 +61,19 @@ from collections.abc import Callable, Iterable
 
 import numpy as np
 import pandas as pd
+from scipy.stats import t as student
 
 from womdcut import clogit, vantage
 from womdcut import like_for_like as lfl
 from womdcut import record_loss as rl
 
 PLANTED = 1.67
-EQUAL = (0.90, 1.10)
-NEGLIGIBLE = 1.25
-STATED = ("womd", "published")
+STATED = ("womd", "published")            # the first decides
 REGISTERED = ("registered", "completed_unweighted")
 MAIN = ("beside_sdc", "completed")
 COMPANIONS = (("beside_sdc", "attempts"), ("all_followers", "completed"))
 POOLED = ("registered", "beside_sdc_mantel_haenszel")
+ROUNDING = 1e-12
 UNWEIGHTED = {"completed": "completed_unweighted", "attempts": "attempts_unweighted"}
 COUNTED = ("rows", "near_rows", "cut_ins", "attempts")
 BLOCKS_S = (60, 120, 180)                 # multiples of the first
@@ -77,7 +81,6 @@ COVERED_M = 100.0
 DISTANCES = (15.0, 30.0, 45.0, 60.0)      # m, bands of the followers' distance in `responses`, as in the calibration
 HYPOTHESES = {"response": "H2", "f_min_after": "H3"}
 BANDS = lfl.BANDS
-Z = 1.959964
 
 Rows = Callable[[str], Iterable[pd.DataFrame]]      # setting -> its rows (table `rows`) part by part, scenes whole
 Key = tuple[str, str, str]                          # setting, design, outcome
@@ -238,19 +241,26 @@ def number(v: float, digits: int = 4) -> float | None:
     return round(float(v), digits) if np.isfinite(v) else None
 
 
+def reach(se: float, m: int) -> float:
+    """Half the width of a 95% interval whose standard error comes from m blocks."""
+    return se * float(student.ppf(0.975, m - 1)) if m > 1 else se
+
+
 def quantity(e: np.ndarray, longer: dict[int, np.ndarray], log: bool = True) -> dict:
     """An estimate with its standard error and interval, on the scale of the errors: the logarithm of what is reported
-    if `log`. longer: blocks()."""
-    back, se = np.exp if log else np.asarray, {}
+    if `log`. longer: blocks(). blocks: how many the standard error comes from, those with an influence (above ROUNDING)."""
+    back, by_length = np.exp if log else np.asarray, {}
     for length, code in longer.items():
-        by, m = np.bincount(code, e[1:]), np.count_nonzero(np.bincount(code, e[1:] != 0))
-        se[length] = math.sqrt(by @ by * m / (m - 1)) if m > 1 else math.nan if m else 0.0
-    length = max(se, key=lambda k: np.nan_to_num(se[k], nan=-1.0))
-    if not np.isfinite([e[0], se[length]]).all():
+        by, m = np.bincount(code, e[1:]), int(np.count_nonzero(np.bincount(code, np.abs(e[1:]) > ROUNDING)))
+        se = math.sqrt(by @ by * m / (m - 1)) if m > 1 else math.nan if m else 0.0
+        by_length[length] = (reach(se, m), se, m)
+    length = max(by_length, key=lambda k: np.nan_to_num(by_length[k][0], nan=-1.0))
+    half, se, m = by_length[length]
+    if not np.isfinite([e[0], se]).all():
         return {"value": number(back(e[0]))}
-    scale = {"log": number(e[0], 5), "se_log": number(se[length], 5)} if log else {"se": number(se[length], 5)}
-    return {"value": number(back(e[0])), **scale, "ci95": [number(back(e[0] + q * se[length])) for q in (-Z, Z)],
-            "block_s": length}
+    scale = {"log": number(e[0], 5), "se_log": number(se, 5)} if log else {"se": number(se, 5)}
+    return {"value": number(back(e[0])), **scale, "ci95": [number(back(e[0] + q)) for q in (-half, half)],
+            "block_s": length, "blocks": m}
 
 
 # ---- odds ratios and statements -------------------------------------------------------------------------
@@ -276,36 +286,32 @@ def odds_ratios(e: dict[tuple, tuple], n_draws: dict[str, int], longer: dict[int
     return out
 
 
-def verdict(lo: float, hi: float) -> str:
-    if EQUAL[0] <= lo and hi <= EQUAL[1]:
-        return "the viewpoint's inflation is removed"
-    return "not decided" if lo <= 1.0 <= hi else "the viewpoint's inflation is not removed"
+def over(womd: dict, b: dict) -> dict:
+    """An odds ratio of WOMD (estimate: its logarithm, se) divided by B, a quantity(), the two being independent."""
+    left, half = womd["estimate"] - b["log"], reach(math.hypot(womd["se"], b["se_log"]), b["blocks"])
+    return {"value": number(math.exp(left)), "ci95": [number(math.exp(left + q)) for q in (-half, half)]}
 
 
-def statements(o: dict, h1: dict) -> dict:
-    """The statements of the plan (module docstring) from odds_ratios()."""
+def statements(o: dict, confirmed: dict, answers: dict | None = None) -> dict:
+    """The statements of the plan (module docstring); None where events or blocks are too few for an interval. o:
+    odds_ratios(); confirmed: name of the statement -> the estimate of WOMD's confirmation part that it is about
+    (estimate and se; the logarithm of an odds ratio); answers: responses()."""
     out: dict = {}
-    log_h1, se_h1 = float(h1["estimate"]), float(h1["se"])
     for setting in STATED:
-        of = {k: o.get(setting, {}).get(k[0], {}).get(k[1], {}) for k in (REGISTERED, MAIN, *COMPANIONS)}
-        needed = [q.get("B", {}) for q in of.values()] + [of[k].get("planted_kept", {}) for k in (REGISTERED, MAIN)]
-        if not all("ci95" in q for q in needed):
-            out[setting] = None                  # too few events or blocks for an interval
-            continue
-        b = of[REGISTERED]["B"]
-        share = b["log"] / log_h1
-        se_share = math.hypot(b["se_log"], share * se_h1) / log_h1
-        left, se_left = log_h1 - b["log"], math.hypot(se_h1, b["se_log"])
-        limits = [round(math.exp(left + q * se_left), 4) for q in (-Z, Z)]
-        out[setting] = {
-            "size": {"share_of_ln_H1": round(share, 4), "ci95": [round(share + q * se_share, 4) for q in (-Z, Z)],
-                     "H1_over_B": round(math.exp(left), 4), "H1_over_B_ci95": limits,
-                     "lower_limit_above_1": limits[0] > 1.0, f"lower_limit_above_{NEGLIGIBLE}": limits[0] > NEGLIGIBLE},
-            "repair": {"/".join(k): {"B": of[k]["B"]["value"], "ci95": of[k]["B"]["ci95"],
-                                     "verdict": verdict(*of[k]["B"]["ci95"])} for k in (MAIN, *COMPANIONS)},
-            "power": {"/".join(k): {**{c: of[k]["planted_kept"][c] for c in ("value", "ci95")},
-                                    "inside": EQUAL[0] <= of[k]["planted_kept"]["value"] <= EQUAL[1]}
-                      for k in (REGISTERED, MAIN)}}
+        for name, (design, outcome) in (("registered", REGISTERED), ("main", MAIN)):
+            b, here = o.get(setting, {}).get(design, {}).get(outcome, {}).get("B", {}), out.setdefault(setting, {})
+            if "ci95" not in b:
+                here[name] = None
+                continue
+            q = {"womd": number(math.exp(confirmed[name]["estimate"])), "B": b["value"], "B_ci95": b["ci95"],
+                 "womd_over_B": over(confirmed[name], b)}
+            alone = q["womd_over_B"]["ci95"][0] <= 1.0 if name == "registered" else b["ci95"][1] >= q["womd"]
+            here[name] = {**q, "not_by_the_viewpoint_alone": not alone}
+    for name, hypothesis in HYPOTHESES.items() if answers else ():
+        made, shown = answers["own"][name]["difference"], confirmed[hypothesis]["estimate"]
+        out[hypothesis] = None if "ci95" not in made else {
+            "womd": number(shown), "made_by_measurement": made["value"], "ci95": made["ci95"],
+            "not_by_the_viewpoint_alone": made["ci95"][0] > shown if shown < 0 else made["ci95"][1] < shown}
     return out
 
 
@@ -332,7 +338,7 @@ def against_random(alone: dict[tuple, tuple], e: dict[tuple, tuple], longer: dic
 # ---- responses, coverage ----------------------------------------------------------------------------------
 
 def responses(answers: pd.DataFrame, scenes: pd.DataFrame, weight: np.ndarray, block: np.ndarray,
-              longer: dict[int, np.ndarray], share: list[float], hypotheses: dict) -> dict:
+              longer: dict[int, np.ndarray], share: list[float], confirmed: dict) -> dict:
     """responses (module docstring). answers: the table `responses`; share: distances of WOMD's human followers."""
     scene = pd.Index(scenes["uid"]).get_indexer(answers["uid"])
     e, scene = answers[weight[scene] > 0], scene[weight[scene] > 0]
@@ -363,7 +369,7 @@ def responses(answers: pd.DataFrame, scenes: pd.DataFrame, weight: np.ndarray, b
                 "human": quantity(human, longer, log=False), "n_reference": int(n[k]),
                 "reference": quantity(reference, longer, log=False),
                 "difference": quantity(reference - human, longer, log=False),
-                hypothesis: number(hypotheses[hypothesis]["estimate"])}
+                hypothesis: number(confirmed[hypothesis]["estimate"])}
     return out
 
 
@@ -379,11 +385,11 @@ def coverage(scenes: pd.DataFrame, use: np.ndarray) -> tuple[dict, np.ndarray]:
 
 # ---- all results ------------------------------------------------------------------------------------------
 
-def read_out(rows: Rows, scenes: pd.DataFrame, answers: pd.DataFrame, hypotheses: dict, share: list[float],
+def read_out(rows: Rows, scenes: pd.DataFrame, answers: pd.DataFrame, confirmed: dict, share: list[float],
              womd: dict[str, dict], n_draws: dict[str, int], dev_site: str) -> dict:
     """All results. `main`: the sites that nobody has looked at in full, or the development site if it is the only one;
-    with several sites also the odds ratios of all sites and of each. answers: the table `responses`; hypotheses: those
-    of the confirmation part; share: distances of WOMD's human followers; womd: `records` and `by_place` of WOMD's
+    with several sites also the odds ratios of all sites and of each, without statements. answers: the table `responses`;
+    confirmed: statements(); share: distances of WOMD's human followers; womd: `records` and `by_place` of WOMD's
     development subset; n_draws: setting -> draws."""
     scenes = scenes.sort_values("uid").reset_index(drop=True)
     weight, unseen = scenes["weight"].to_numpy(float), (scenes["site"] != dev_site).to_numpy()
@@ -405,18 +411,18 @@ def read_out(rows: Rows, scenes: pd.DataFrame, answers: pd.DataFrame, hypotheses
         places[setting] = by_place(g, "main", sets["main"], longer[BLOCKS_S[-1]][block])
 
     def result(name: str) -> dict:
-        used, table = scenes[sets[name] > 0], odds_ratios(e[name], n_draws, longer)
+        used = scenes[sets[name] > 0]
         return {"sites": sorted(used["site"].unique()), "windows": len(used),
                 "cars": len(used.drop_duplicates(["site", "run", "vehicle"])),
                 "sum_of_weights": round(float(sets[name].sum()), 1),
                 "blocks": {str(k): int(np.unique(code[block[used.index]]).size) for k, code in longer.items()},
-                "statements": statements(table, hypotheses["H1"]), "odds_ratios": table, "counts": counts[name]}
+                "odds_ratios": odds_ratios(e[name], n_draws, longer), "counts": counts[name]}
 
-    main = {**result("main"), "records": records, "by_place": places, "coverage": covered,
-            "well_covered_windows": result("well_covered_windows"),
-            "random_windows": against_random(e["random_windows"], e["main"], longer)}
-    if len(answers):
-        main["responses"] = responses(answers, scenes, sets["main"], block, longer, share, hypotheses)
+    main = result("main")
+    errors = {"responses": responses(answers, scenes, sets["main"], block, longer, share, confirmed)} if len(answers) else {}
+    main = {"statements": statements(main["odds_ratios"], confirmed, errors.get("responses")), **main, "records": records,
+            "by_place": places, "coverage": covered, "well_covered_windows": result("well_covered_windows"),
+            "random_windows": against_random(e["random_windows"], e["main"], longer), **errors}
     return {"main": main, **({"other_sets": {name: result(name) for name in others}} if others else {})}
 
 
