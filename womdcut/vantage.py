@@ -1,8 +1,8 @@
 """A scene as a recording vehicle in the place of the reference track would see it (prereg/EXTERNAL_PLAN.md, section 4).
 
-TGSIM films every vehicle from outside, by one method. A data-collection vehicle knows its own track exactly and has every
-other one from its sensors: up to a range, with errors that grow with distance, with stretches in which a vehicle is not
-found, with vehicles hidden behind others. This module applies that viewpoint to a scene of womdcut/tgsim.py.
+TGSIM films every vehicle from outside, by one method. A data-collection vehicle knows its own track exactly and has
+every other one from its sensors: up to a range, with errors that grow with distance, with stretches in which a vehicle
+is not found, with vehicles hidden behind others. This module applies that viewpoint to a scene of womdcut/tgsim.py.
 
     p = Viewpoint(s, read_inputs());  p.view(SETTINGS[name], k) -> ScenarioArrays       draw k of the random parts
     degrade(s, setting, inputs, k)                                                      the same for a single view
@@ -15,49 +15,49 @@ published  V1, V2, missed boxes as often as published at most (V3b), vehicles hi
 The reference track keeps its states bit for bit. To every other vehicle apply, in this order,
 
 V1  Range: a state farther than tgsim.RECORD_M from the reference (box centres, true positions) is missing.
-V2  Errors of position and length, independent between vehicles, from error_model in results/external/womd_repeatability.json,
-    level `published` (parts_sd_m, sd_length_m). Along and across the vehicle's heading the error is a sum of
-    four independent Gaussian parts: white noise; fast and slow, first-order autoregressive with t_fast_s and t_slow_s;
-    drift, white noise through two first-order filters in series, autocorrelation (1 + lag/T) exp(-lag/T), T =
-    drift_time_constant_s. Every part is stationary from the first step on, is drawn with unit variance and multiplied by its
-    SD, which is interpolated linearly in the true distance to the reference between the mean distances of the bands
-    (constant beyond the first and the last). The box length gets one unit normal draw per vehicle times sd_length_m,
-    interpolated in the same way; the centre does not move with it (in the pairs of WOMD tracks a box that is 1 m too long
-    has its centre displaced by much less than 0.5 m). Heading, width, height and the released speed stay as they are;
-    womdcut.kinematics derives speeds from the positions.
-V3a The losses of WOMD's tracks (Losses, measured by qc/vantage_calibration.py): episodes that begin at random, independently
-    of each other, at rates per second that depend on the distance (interpolated as in V2). gap: 1-4 missing steps; back: the
-    vehicle is missing for longer and comes back; gone: it is not seen again; late: it is first seen here, and was not
-    before. The lengths of gaps and breaks are drawn from those measured in the vehicle's distance band. Gaps and breaks may
-    have begun before the scene; gone and late happen within the range only. late mirrors gone in time, so that the number of
-    vehicles on record does not fall during a scene.
-V3b Missed boxes: an alternating renewal process per vehicle on the 0.1 s grid. An absence ends at each step with probability
-    STEP_S / ABSENT_MEAN_S (geometric lengths, the discrete form of exponential ones); between absences one begins with the
-    probability that makes the stationary share of missing steps p(distance): the upper bound of p_absent_bounds,
-    interpolated as in V2. The process starts in its stationary state. p_absent_bounds is the share of labelled vehicle
-    boxes with at least one lidar point that the auto-labeller misses.
-V4  Occlusion: the sensor is on the roof, SENSOR_M above the centre of the reference box. Every vehicle has one height per
-    draw, from those WOMD's development tracks have for its length (Heights). A box hides, behind it, everything below the
-    line from the sensor over its top. The visible share of a box is the part of its area (direction as seen from the
-    sensor x height) that no box in front of it hides, evaluated on RAYS rays spread evenly over its directions; below
-    VISIBLE_MIN the state is missing. "In front": the ray meets it first. True positions
-    and boxes count, also of vehicles that are missing for another reason. The box of the reference hides nothing, and a box
-    that contains the sensor (an error of the data) neither blocks nor is hidden.
-V5  Identity: a vehicle whose states are missing for longer than ID_GAP_S, for whatever reason, comes back as a new track. A
-    vehicle without any state left is dropped. `complete` has neither.
+V2  Errors of position and length, independent between vehicles, from error_model in
+    results/external/womd_repeatability.json, level `published` (parts_sd_m, sd_length_m). Along and across the
+    vehicle's heading the error is a sum of four independent Gaussian parts: white noise; fast and slow, first-order
+    autoregressive with t_fast_s and t_slow_s; drift, white noise through two first-order filters in series,
+    autocorrelation (1 + lag/T) exp(-lag/T), T = drift_time_constant_s. Every part is stationary from the first step on,
+    is drawn with unit variance and multiplied by its SD, which is interpolated linearly in the true distance to the
+    reference between the mean distances of the bands (constant beyond the first and the last). The box length gets one
+    unit normal draw per vehicle times sd_length_m, interpolated in the same way; the centre does not move with it (in
+    the pairs of WOMD tracks a box that is 1 m too long has its centre displaced by much less than 0.5 m). Heading,
+    width, height and the released speed stay as they are; womdcut.kinematics derives speeds from the positions.
+V3a The losses of WOMD's tracks (Losses, measured by qc/vantage_calibration.py): episodes that begin at random,
+    independently of each other, at rates per second that depend on the distance (interpolated as in V2). gap: 1-4
+    missing steps; back: the vehicle is missing for longer and comes back; gone: it is not seen again; late: it is first
+    seen here, and was not before. The lengths of gaps and breaks are drawn from those measured in the vehicle's
+    distance band. Gaps and breaks may have begun before the scene; gone and late happen within the range only. late
+    mirrors gone in time, so that the number of vehicles on record does not fall during a scene.
+V3b Missed boxes: an alternating renewal process per vehicle on the 0.1 s grid. An absence ends at each step with
+    probability STEP_S / ABSENT_MEAN_S (geometric lengths, the discrete form of exponential ones); between absences one
+    begins with the probability that makes the stationary share of missing steps p(distance): the upper bound of
+    p_absent_bounds, interpolated as in V2. The process starts in its stationary state. p_absent_bounds is the share of
+    labelled vehicle boxes with at least one lidar point that the auto-labeller misses.
+V4  Occlusion: the sensor is on the roof, SENSOR_M above the centre of the reference box. Every vehicle has one height
+    per draw, from those WOMD's development tracks have for its length (Heights). A box hides, behind it, everything
+    below the line from the sensor over its top. The visible share of a box is the part of its area (direction as seen
+    from the sensor x height) that no box in front of it hides, evaluated on RAYS rays spread evenly over its
+    directions; below VISIBLE_MIN the state is missing. "In front": the ray meets it first. True positions and boxes
+    count, also of vehicles that are missing for another reason. The box of the reference hides nothing, and a box that
+    contains the sensor (an error of the data) neither blocks nor is hidden.
+V5  Identity: a vehicle whose states are missing for longer than ID_GAP_S, for whatever reason, comes back as a new
+    track. A vehicle without any state left is dropped. `complete` has neither.
 
 ABSENT_MEAN_S and ID_GAP_S follow from the gaps in WOMD's tracks (qc/vantage_calibration.py). SENSOR_M: the translation
 of the roof lidar in the calibration matrix of a Waymo vehicle, as printed in a public tutorial of the Open Dataset
 (https://deepdatamininglearning.readthedocs.io/en/latest/WaymoV2_Tutorial.html); the SDC's box is 2.33 m high in WOMD.
 
-Output. Tracks: first the first piece of every vehicle in the order of the input, then the later pieces. object_id of piece
-k (0, 1, ...) = number of the vehicle + k * ID_STEP; source_id() gives the vehicle back. The entries of `extra` that
-tgsim.scene writes are carried over to the pieces (masks False and lane -1 where a state is missing); extra["vantage"] holds
-arrays [N, T] over the tracks of the INPUT: in_range (present and within the range, the reference left out), absent (V3) and
-occluded (V4) of those states. The map and the timestamps are those of the input, not copies.
+Output. Tracks: first the first piece of every vehicle in the order of the input, then the later pieces. object_id of
+piece k (0, 1, ...) = number of the vehicle + k * ID_STEP; source_id() gives the vehicle back. The entries of `extra`
+that tgsim.scene writes are carried over to the pieces (masks False and lane -1 where a state is missing);
+extra["vantage"] holds arrays [N, T] over the tracks of the INPUT: in_range (present and within the range, the reference
+left out), absent (V3) and occluded (V4) of those states. The map and the timestamps are those of the input, not copies.
 
-Randomness: every random part has a generator of its own, seeded with (scenario_id, number of the draw, part), and draws the same
-numbers in every setting: two settings that share a part share its outcome.
+Randomness: every random part has a generator of its own, seeded with (scenario_id, number of the draw, part), and draws
+the same numbers in every setting: two settings that share a part share its outcome.
 """
 from __future__ import annotations
 
@@ -83,7 +83,7 @@ ID_GAP_S = 0.4          # s, longest gap after which a vehicle keeps its track (
 SENSOR_M = 2.18         # m, height of the roof lidar above the road (V4)
 VISIBLE_MIN = 0.2       # share of a box that must be visible (V4)
 RAYS = 24               # per box and step (V4)
-MAX_PAIRS = 1_000_000   # pairs of boxes and steps in one scene (V4); about 1 GB. Scenes of the study have fewer than a tenth of it
+MAX_PAIRS = 1_000_000   # pairs of boxes and steps in one scene (V4), about 1 GB; the study's scenes have a tenth of it
 ID_STEP = 1_000_000     # object_id of piece k = vehicle + k * ID_STEP
 STEP_S = tgsim.STEP_S
 GAP_STEPS = round(ID_GAP_S / STEP_S)     # longest gap in steps
@@ -106,8 +106,9 @@ class Setting:
         return self.errors or self.losses or self.missed or self.hidden
 
 
-SETTINGS = {q.name: q for q in (Setting("complete", limited=False), Setting("range"), Setting("womd", errors=True, losses=True),
-                                Setting("published", errors=True, missed=True, hidden=True))}
+SETTINGS = {q.name: q for q in (
+    Setting("complete", limited=False), Setting("range"), Setting("womd", errors=True, losses=True),
+    Setting("published", errors=True, missed=True, hidden=True))}
 
 
 # ---- what the settings are made of ----------------------------------------------------------------
@@ -167,12 +168,12 @@ def read_model(path: Path = MODEL) -> ErrorModel:
     """The error model written by qc/womd_repeatability.py."""
     m = json.loads(Path(path).read_text())["error_model"]
     bands = list(m["bands"].values())
-    b = [q["published"] for q in bands]
+    b, times = [q["published"] for q in bands], m["time_structure"]
     return ErrorModel(
         distance=np.array([q["mean_distance_m"] for q in bands]),
         sd={ax: {p: np.array([q["parts_sd_m"][ax][p] for q in b]) for p in PARTS} for ax in AXES},
         sd_length=np.array([q["sd_length_m"] for q in b]), p_absent=np.array([max(q["p_absent_bounds"]) for q in b]),
-        tau={ax: {"fast": m["time_structure"][ax]["t_fast_s"], "slow": m["time_structure"][ax]["t_slow_s"], "drift": m["drift_time_constant_s"]}
+        tau={ax: {"fast": times[ax]["t_fast_s"], "slow": times[ax]["t_slow_s"], "drift": m["drift_time_constant_s"]}
              for ax in AXES})
 
 
@@ -211,12 +212,13 @@ def unit_process(rng: np.random.Generator, n: int, steps: int, part: str, tau: f
     return z if part == "white" else z @ _factor(steps, part, float(tau)).T
 
 
-def errors(distance: np.ndarray, heading: np.ndarray, model: ErrorModel, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
-    """(error of the box centre [N, T, 2] in the axes of the scene, error of the box length [N, T]), m (V2). distance [N, T]: m
-    from the reference; heading [N, T]: rad."""
+def errors(distance: np.ndarray, heading: np.ndarray, model: ErrorModel, rng: np.random.Generator
+           ) -> tuple[np.ndarray, np.ndarray]:
+    """(error of the box centre [N, T, 2] in the axes of the scene, error of the box length [N, T]), m (V2). distance
+    [N, T]: m from the reference; heading [N, T]: rad."""
     n, steps = distance.shape
-    e = {ax: sum(_between(distance, model.distance, model.sd[ax][part]) * unit_process(rng, n, steps, part, model.tau[ax].get(part))
-                 for part in PARTS) for ax in AXES}
+    e = {ax: sum(_between(distance, model.distance, model.sd[ax][part])
+                 * unit_process(rng, n, steps, part, model.tau[ax].get(part)) for part in PARTS) for ax in AXES}
     length = rng.standard_normal((n, 1)) * _between(distance, model.distance, model.sd_length)
     c, s = np.cos(heading), np.sin(heading)
     return np.stack([e["along"] * c - e["across"] * s, e["along"] * s + e["across"] * c], axis=-1), length
@@ -236,10 +238,11 @@ def absences(distance: np.ndarray, model: ErrorModel, rng: np.random.Generator) 
 
 
 def track_losses(distance: np.ndarray, reachable: np.ndarray, q: Losses, rng: np.random.Generator) -> np.ndarray:
-    """[N, T] True where a vehicle is not on record (V3a). distance [N, T]: m from the reference, a number at every step;
-    reachable [N, T]: within the range."""
+    """[N, T] True where a vehicle is not on record (V3a). distance [N, T]: m from the reference, a number at every
+    step; reachable [N, T]: within the range."""
     n, steps = distance.shape
-    before = np.concatenate([np.repeat(distance[:, :1], BREAK_STEPS, axis=1), distance], axis=1)      # breaks that began before the scene
+    # with the time before the scene, in which breaks may have begun
+    before = np.concatenate([np.repeat(distance[:, :1], BREAK_STEPS, axis=1), distance], axis=1)
     out = np.zeros((n, steps), dtype=bool)
     for kind in ("gap", "back"):
         i, k = np.nonzero(rng.random(before.shape) < STEP_S * _between(before, q.distance, q.per_second[kind]))
@@ -252,7 +255,8 @@ def track_losses(distance: np.ndarray, reachable: np.ndarray, q: Losses, rng: np
         np.add.at(change, (i, k), 1)
         np.add.at(change, (i, np.minimum(k + missing, before.shape[1])), -1)
         out |= np.cumsum(change, axis=1)[:, BREAK_STEPS:-1] > 0
-    gone, late = (reachable & (rng.random((n, steps)) < STEP_S * _between(distance, q.distance, q.per_second[kind])) for kind in ("gone", "late"))
+    gone, late = (reachable & (rng.random((n, steps)) < STEP_S * _between(distance, q.distance, q.per_second[kind]))
+                  for kind in ("gone", "late"))
     out |= np.maximum.accumulate(gone, axis=1)                                     # from the step of the event on
     out[:, :-1] |= np.maximum.accumulate(late[:, ::-1], axis=1)[:, ::-1][:, 1:]    # before it
     return out
@@ -261,11 +265,11 @@ def track_losses(distance: np.ndarray, reachable: np.ndarray, q: Losses, rng: np
 # ---- occlusion ----------------------------------------------------------------------------------
 
 class Sight:
-    """What stands in front of what, as seen from the origin of `away` (V4): everything about the rays that does not depend on
-    the heights of the vehicles.
+    """What stands in front of what, as seen from the origin of `away` (V4): everything about the rays that does not
+    depend on the heights of the vehicles.
 
-    away [N, T, 2]: box centres relative to the sensor, m; heading, length, width [N, T]; boxes [N, T]: boxes that can hide others
-    (leave the reference out); targets [N, T]: boxes, among them, whose visible share is asked for."""
+    away [N, T, 2]: box centres relative to the sensor, m; heading, length, width [N, T]; boxes [N, T]: boxes that can
+    hide others (leave the reference out); targets [N, T]: boxes, among them, whose visible share is asked for."""
 
     def __init__(self, away: np.ndarray, heading: np.ndarray, length: np.ndarray, width: np.ndarray, boxes: np.ndarray,
                  targets: np.ndarray) -> None:
@@ -275,16 +279,18 @@ class Sight:
         with np.errstate(invalid="ignore"):                          # NaN where a vehicle has no state
             inside = (np.abs(x * c + y * s) < hl) & (np.abs(y * c - x * s) < hw)
             bearing = np.arctan2(y, x)
-            corner = np.stack([wrap_angle(np.arctan2(y + a * hl * s + b * hw * c, x + a * hl * c - b * hw * s) - bearing)
-                               for a, b in ((1, 1), (1, -1), (-1, -1), (-1, 1))])
-        # a convex box that does not contain the sensor covers less than pi, so it lies within pi of the direction of its centre
+            corner = np.stack([
+                wrap_angle(np.arctan2(y + a * hl * s + b * hw * c, x + a * hl * c - b * hw * s) - bearing)
+                for a, b in ((1, 1), (1, -1), (-1, -1), (-1, 1))])
+        # a convex box without the sensor in it covers less than pi, so it lies within pi of the direction of its centre
         lo, hi = corner.min(axis=0), corner.max(axis=0)
         mid, half = bearing + 0.5 * (lo + hi), 0.5 * (hi - lo)
         boxes, targets = boxes & ~inside, targets & boxes & ~inside
         distance, reach = np.hypot(x, y), np.hypot(hl, hw)
-        with np.errstate(invalid="ignore"):                          # [target, blocker, T]: they share directions, and the blocker
-            shared = np.abs(wrap_angle(mid[None] - mid[:, None])) < half[None] + half[:, None]        # can be the nearer one
-            shared &= boxes[None] & targets[:, None] & (distance[None] - reach[None] < distance[:, None] + reach[:, None])
+        with np.errstate(invalid="ignore"):     # [target, blocker, T]: they share directions, the blocker can be nearer
+            shared = np.abs(wrap_angle(mid[None] - mid[:, None])) < half[None] + half[:, None]
+            shared &= boxes[None] & targets[:, None]
+            shared &= distance[None] - reach[None] < distance[:, None] + reach[:, None]
         shared[np.arange(len(shared)), np.arange(len(shared))] = False
         i, t, j = np.nonzero(np.moveaxis(shared, 1, 2))              # sorted by target and step
         del shared
@@ -294,8 +300,8 @@ class Sight:
         ray = np.cos(angle).astype(np.float32), np.sin(angle).astype(np.float32)
 
         def crossed(k: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-            """[pairs, RAYS] distances from the sensor at which the rays enter and leave the boxes k at the steps t; a ray that
-            misses its box leaves it before it enters it."""
+            """[pairs, RAYS] distances from the sensor at which the rays enter and leave the boxes k at the steps t; a
+            ray that misses its box leaves it before it enters it."""
             at_x, at_y, cos, sin, long, wide = (v[k, t][:, None].astype(np.float32) for v in (x, y, c, s, hl, hw))
             enter, leave = np.float32(-np.inf), np.float32(np.inf)
             for centre, along, size in ((at_x * cos + at_y * sin, ray[0] * cos + ray[1] * sin, long),
@@ -311,12 +317,13 @@ class Sight:
         some = front.any(axis=1)
         self.j, self.key = j[some], (i * self.shape[1] + t)[some]
         near, far, at, front = near[some], far[some], at[some], front[some]
-        # height at the target of the line over the nearest and over the farthest point of the blocker's top, as a multiple of
-        # (height of the blocker - height of the sensor); 0 where nothing is hidden
+        # height at the target of the line over the nearest and over the farthest point of the blocker's top, as a
+        # multiple of (height of the blocker - height of the sensor); 0 where nothing is hidden
         self.front = front
         self.over_near = np.where(front, at / np.where(front, near, 1.0), 0.0)
         self.over_far = np.where(front, at / np.where(front, np.minimum(far, at), 1.0), 0.0)
-        self.first = np.flatnonzero(np.append(True, self.key[1:] != self.key[:-1])) if self.key.size else np.zeros(0, int)
+        new = np.append(True, self.key[1:] != self.key[:-1]) if self.key.size else np.zeros(0, bool)
+        self.first = np.flatnonzero(new)
 
     def visible(self, height: np.ndarray) -> np.ndarray:
         """[N, T] visible share of every target; 1 for all other boxes. height [N]: m."""
@@ -324,7 +331,7 @@ class Sight:
         if self.first.size == 0:
             return share
         target = self.key[self.first]
-        above = (height - SENSOR_M)[self.j][:, None]                 # the highest line runs over the far edge of a lower box
+        above = (height - SENSOR_M)[self.j][:, None]         # the highest line runs over the far edge of a lower box
         top = np.where(self.front, SENSOR_M + above * np.where(above < 0.0, self.over_far, self.over_near), 0.0)
         open_ = 1.0 - np.maximum.reduceat(top, self.first, axis=0) / height[target // self.shape[1]][:, None]
         share.flat[target] = np.clip(open_, 0.0, 1.0).mean(axis=1)
@@ -334,11 +341,11 @@ class Sight:
 # ---- scenes -------------------------------------------------------------------------------------
 
 def pieces(valid: np.ndarray, id_gap_s: float) -> np.ndarray:
-    """[N, T] number (0, 1, ...) of the track piece of every step (V5): it grows at the first state after more than `id_gap_s`
-    of missing steps between two states."""
+    """[N, T] number (0, 1, ...) of the track piece of every step (V5): it grows at the first state after more than
+    `id_gap_s` of missing steps between two states."""
     steps = np.arange(valid.shape[1])
     last = np.maximum.accumulate(np.where(valid, steps, -1), axis=1)
-    before = np.concatenate([np.full((valid.shape[0], 1), -1), last[:, :-1]], axis=1)     # the last state before each step
+    before = np.concatenate([np.full((valid.shape[0], 1), -1), last[:, :-1]], axis=1)      # last state before each step
     missing = (steps - before - 1) * STEP_S
     return np.cumsum(valid & (before >= 0) & (missing > id_gap_s + 1e-9), axis=1)
 
@@ -349,7 +356,8 @@ def source_id(object_id: np.ndarray) -> np.ndarray:
 
 
 def _filled(distance: np.ndarray) -> np.ndarray:
-    """`distance` [N, T] with missing steps (NaN) interpolated in time, the nearest value before the first and after the last."""
+    """`distance` [N, T] with missing steps (NaN) interpolated in time, the nearest value before the first and after the
+    last."""
     out = distance.copy()
     steps = np.arange(distance.shape[1])
     for i in np.flatnonzero(~np.isfinite(distance).all(axis=1)):
@@ -363,8 +371,8 @@ def _masked(value: np.ndarray, keep: np.ndarray, empty) -> np.ndarray:
 
 
 class Viewpoint:
-    """A scene of womdcut/tgsim.py and its reference track; holds what all views of the scene share. The scene is not changed.
-    ValueError if the reference has a missing state or the steps are not 0.1 s."""
+    """A scene of womdcut/tgsim.py and its reference track; holds what all views of the scene share. The scene is not
+    changed. ValueError if the reference has a missing state or the steps are not 0.1 s."""
 
     def __init__(self, s: ScenarioArrays, inputs: Inputs) -> None:
         self.s, self.inputs, ref = s, inputs, int(s.sdc_track_index)
@@ -402,7 +410,8 @@ class Viewpoint:
         if not setting.limited:
             return replace(s, extra={**s.extra, "vantage": seen})
         if setting.losses:
-            absent |= track_losses(self.filled, self.filled <= tgsim.RECORD_M, self.inputs.losses, generator(s.scenario_id, draw, "losses"))
+            absent |= track_losses(self.filled, self.filled <= tgsim.RECORD_M, self.inputs.losses,
+                                   generator(s.scenario_id, draw, "losses"))
         if setting.missed:
             absent |= absences(self.filled, self.inputs.model, generator(s.scenario_id, draw, "absences"))
         if setting.hidden:
@@ -414,7 +423,8 @@ class Viewpoint:
 
         xyz, size = s.xyz, s.size
         if setting.errors:
-            shift, longer = errors(self.filled, np.nan_to_num(self.heading), self.inputs.model, generator(s.scenario_id, draw, "errors"))
+            shift, longer = errors(self.filled, np.nan_to_num(self.heading), self.inputs.model,
+                                   generator(s.scenario_id, draw, "errors"))
             moved = valid & self.others[:, None]
             xyz, size = xyz.copy(), size.copy()
             xyz[moved, :2] = (self.xy[moved] + shift[moved]).astype(np.float32)
@@ -424,14 +434,14 @@ class Viewpoint:
         piece, src = np.nonzero([(valid & (number == k)).any(axis=1) for k in range(int(number.max(initial=0)) + 1)])
         keep = valid[src] & (number[src] == piece[:, None])
         size = _masked(size[src], keep, np.nan)
-        extra = {k: (_masked(v[src], keep, -1 if k == "lane" else False) if v.ndim == 2 else v[src]) for k, v in s.extra.items()
-                 if k in (*tgsim.MASKS, "lane", "large", "automated")}
+        extra = {k: (_masked(v[src], keep, -1 if k == "lane" else False) if v.ndim == 2 else v[src])
+                 for k, v in s.extra.items() if k in (*tgsim.MASKS, "lane", "large", "automated")}
         return replace(
             s, sdc_track_index=int(np.flatnonzero(src == ref)[0]),
-            object_id=(s.object_id[src].astype(np.int64) + ID_STEP * piece).astype(np.int32), object_type=s.object_type[src], valid=keep,
-            xyz=_masked(xyz[src], keep, np.nan), size=size, heading=_masked(s.heading[src], keep, np.nan),
-            vel=_masked(s.vel[src], keep, np.nan), fp_dims=fp_dims_series(size, keep, np.ones(src.size, dtype=bool)),
-            extra={**extra, "vantage": seen})
+            object_id=(s.object_id[src].astype(np.int64) + ID_STEP * piece).astype(np.int32),
+            object_type=s.object_type[src], valid=keep, xyz=_masked(xyz[src], keep, np.nan), size=size,
+            heading=_masked(s.heading[src], keep, np.nan), vel=_masked(s.vel[src], keep, np.nan),
+            fp_dims=fp_dims_series(size, keep, np.ones(src.size, dtype=bool)), extra={**extra, "vantage": seen})
 
 
 def degrade(s: ScenarioArrays, setting: Setting, inputs: Inputs, draw: int = 0) -> ScenarioArrays:

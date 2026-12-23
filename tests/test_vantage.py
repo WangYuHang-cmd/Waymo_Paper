@@ -1,7 +1,8 @@
-"""womdcut.vantage: size, course in time and independence of the errors; range; losses with WOMD's rates; missed boxes; occlusion with
-heights against brute-force rays, also through a whole scene; identity after gaps; the untouched reference track; random parts that
-the settings share. References that do not come from the module: the totals, the autocorrelation and the errors of the smoothed
-quantities that qc/womd_repeatability.py wrote, and first hits of rays."""
+"""womdcut.vantage: size, course in time and independence of the errors; range; losses with WOMD's rates; missed boxes;
+occlusion with heights against brute-force rays, also through a whole scene; identity after gaps; the untouched
+reference track; random parts that the settings share. References that do not come from the module: the totals, the
+autocorrelation and the errors of the smoothed quantities that qc/womd_repeatability.py wrote, and first hits of
+rays."""
 from __future__ import annotations
 
 import json
@@ -31,8 +32,9 @@ FLAT = vantage.Heights(np.zeros(0), np.array([[1.5]]))            # every vehicl
 
 
 def scene_of(away, heading=0.0, length=5.0, width=2.0, *, valid=None, large=False, name: str = "mini/1/7/0") -> ScenarioArrays:
-    """Vehicles at `away` ([N, 2] or [N, T, 2], m from the reference, axes of the scene), numbers 100, 101, ...; the reference
-    (number 7) drives with 20 m/s along x and is the LAST track, so that a mix-up of index and position shows."""
+    """Vehicles at `away` ([N, 2] or [N, T, 2], m from the reference, axes of the scene), numbers 100, 101, ...; the
+    reference (number 7) drives with 20 m/s along x and is the LAST track, so that a mix-up of index and position
+    shows."""
     away = np.asarray(away, dtype=float)
     if away.ndim == 2:
         away = np.repeat(away[:, None], T, axis=1)
@@ -94,7 +96,8 @@ def with_losses(**what) -> vantage.Inputs:
 
 @pytest.mark.parametrize("band", [0, 2, 4])
 def test_errors_have_the_size_and_the_course_in_time_of_the_error_model(band) -> None:
-    """Total SD and autocorrelation after 1 s as qc/womd_repeatability.py wrote them, along and across the vehicle's own axis."""
+    """Total SD and autocorrelation after 1 s as qc/womd_repeatability.py wrote them, along and across the vehicle's own
+    axis."""
     want, n = BANDS[band]["published"], 2500
     away, heading = ring(n, BANDS[band]["mean_distance_m"])
     s = scene_of(away, heading)
@@ -135,8 +138,8 @@ def test_each_axis_has_its_own_time_constants_and_sizes() -> None:
 
 
 def test_smoothed_speeds_and_accelerations_get_the_errors_of_the_table() -> None:
-    """Through womdcut.kinematics, as every measure of the analyses: smoothed_error_sd, computed there from the filters. The
-    lateral velocity is the wide-kernel one, which sets the onset of a lane change."""
+    """Through womdcut.kinematics, as every measure of the analyses: smoothed_error_sd, computed there from the filters.
+    The lateral velocity is the wide-kernel one, which sets the onset of a lane change."""
     band = BANDS[1]
     away, _ = ring(500, band["mean_distance_m"], seed=2)
     s = scene_of(away)
@@ -259,7 +262,8 @@ def test_absences_have_the_share_of_the_distance_and_the_mean_length() -> None:
 # ---- occlusion ----------------------------------------------------------------------------------
 
 def crossings(away, heading, length, width, angles) -> tuple[np.ndarray, np.ndarray]:
-    """[N, rays] distances at which each ray from the origin enters and leaves each box (inf and -inf: never), edge by edge."""
+    """[N, rays] distances at which each ray from the origin enters and leaves each box (inf and -inf: never), edge by
+    edge."""
     near, far = np.full((len(away), angles.size), np.inf), np.full((len(away), angles.size), -np.inf)
     ray = np.stack([np.cos(angles), np.sin(angles)], axis=1)
     for i, ((x, y), h, le, w) in enumerate(zip(away, heading, length, width, strict=True)):
@@ -277,9 +281,9 @@ def crossings(away, heading, length, width, angles) -> tuple[np.ndarray, np.ndar
 
 
 def ray_share(away, heading, length, width, height=None, rays: int = 20_000) -> np.ndarray:
-    """[N] visible share of every box: over the rays of a fan that meet it and, on each, 50 heights of its nearer side. Such a point is
-    hidden if at one of 30 places along the ray inside a nearer box the line from the sensor to it is not above the top of
-    that box (height None: if there is a nearer box)."""
+    """[N] visible share of every box: over the rays of a fan that meet it and, on each, 50 heights of its nearer side.
+    Such a point is hidden if at one of 30 places along the ray inside a nearer box the line from the sensor to it is
+    not above the top of that box (height None: if there is a nearer box)."""
     near, far = crossings(away, heading, length, width, np.linspace(-np.pi, np.pi, rays, endpoint=False) + 1e-5)
     out = []
     for i in range(len(away)):
@@ -302,8 +306,8 @@ def ray_share(away, heading, length, width, height=None, rays: int = 20_000) -> 
 
 
 def layout(rng: np.random.Generator, lanes: bool, room: float = 0.0) -> tuple[np.ndarray, ...]:
-    """Boxes that neither overlap nor contain the origin, also if each moves by up to `room` (m, free positions only): free positions
-    and headings, or lanes beside the sensor's lane."""
+    """Boxes that neither overlap nor contain the origin, also if each moves by up to `room` (m, free positions only):
+    free positions and headings, or lanes beside the sensor's lane."""
     keep: list[tuple] = []
     for _ in range(300):
         le = rng.choice([4.5, 5.0, 12.0, 20.0])
@@ -322,7 +326,8 @@ def layout(rng: np.random.Generator, lanes: bool, room: float = 0.0) -> tuple[np
 
 
 def share_of(away, heading, length, width, height=None) -> np.ndarray:
-    """Visible shares by vantage.Sight; height None: all boxes are 10 m high, so that each hides everything behind it."""
+    """Visible shares by vantage.Sight; height None: all boxes are 10 m high, so that each hides everything behind
+    it."""
     every = np.ones((len(away), 1), bool)
     sight = vantage.Sight(*(np.asarray(v, dtype=float)[:, None] for v in (away, heading, length, width)), every, every)
     return sight.visible(np.full(len(away), 10.0) if height is None else np.asarray(height, dtype=float))[:, 0]
@@ -355,8 +360,8 @@ def test_who_hides_whom(other, length, want) -> None:
 
 
 def test_a_car_hides_a_car_behind_it_up_to_one_and_a_half_times_its_own_distance(monkeypatch) -> None:
-    """Sensor at 2.1 m, all cars 1.5 m high: less than 20% of a car is seen until it is 1.5 times as far as the far end of the car
-    in front of it (the checker's value of version 1, by hand: 2.1 - 0.6 x 1.5 = 1.2 = 80% of 1.5)."""
+    """Sensor at 2.1 m, all cars 1.5 m high: less than 20% of a car is seen until it is 1.5 times as far as the far end
+    of the car in front of it (the checker's value of version 1, by hand: 2.1 - 0.6 x 1.5 = 1.2 = 80% of 1.5)."""
     monkeypatch.setattr(vantage, "SENSOR_M", 2.1)
     for x, hidden in ((26.5, True), (28.7, True), (29.7, False), (40.0, False)):           # rear end; the far end in front is at 19.2 m
         away = np.array([[x + 2.4, 0.0], [16.8, 0.0]])
@@ -388,8 +393,9 @@ def test_a_box_around_the_sensor_neither_hides_nor_is_hidden() -> None:
 
 
 def test_a_scene_loses_the_states_that_rays_do_not_reach() -> None:
-    """Through view(), at several steps of moving vehicles with their own headings and sizes, some of them missing for another reason and
-    some beyond the range: these hide what is behind them all the same. A state beyond the range is missing, not hidden."""
+    """Through view(), at several steps of moving vehicles with their own headings and sizes, some of them missing for
+    another reason and some beyond the range: these hide what is behind them all the same. A state beyond the range is
+    missing, not hidden."""
     rng = np.random.default_rng(5)
     away, heading, length, width = layout(rng, lanes=False, room=4.0)
     n, turn = len(away), rng.uniform(-np.pi, np.pi, len(away))

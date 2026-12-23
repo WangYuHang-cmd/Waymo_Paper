@@ -1,5 +1,5 @@
-"""womdcut.window_design: the weights make every car count once whatever is drawn around, by enumeration of all starts and by many
-draws; entries ahead of the right follower; the limits of the design."""
+"""womdcut.window_design: the weights make every car count once whatever is drawn around, by enumeration of all starts
+and by many draws; entries ahead of the right follower; the limits of the design."""
 from __future__ import annotations
 
 import sys
@@ -24,8 +24,8 @@ def around_of(starts: np.ndarray, steps: list[int]) -> list[np.ndarray]:
 
 @pytest.mark.parametrize("steps", [[], [230], [230, 260], [230, 230, 231], [90, 600]])
 def test_the_expected_weighted_sum_over_the_draws_is_the_mean_over_all_starts(steps) -> None:
-    """All starts of a car in two stretches, any quantity f of a window: the sum over the draws D1 and D2, each start with its
-    probability, of weight x f is the mean of f."""
+    """All starts of a car in two stretches, any quantity f of a window: the sum over the draws D1 and D2, each start
+    with its probability, of weight x f is the mean of f."""
     starts = np.concatenate([np.arange(20, 75), np.arange(110, 300)])
     around, f = around_of(starts, steps), np.random.default_rng(1).normal(size=300)
     expected = sum(np.sum(wd.weights(starts, around, q) * f[q]) / q.size for q in (starts, *around))
@@ -35,7 +35,8 @@ def test_the_expected_weighted_sum_over_the_draws_is_the_mean_over_all_starts(st
 
 
 def test_many_draws_of_a_car_have_the_mean_of_all_its_starts() -> None:
-    """Through draw_car, with the merging of equal starts: what depends on a cut-in is estimated without bias and more precisely."""
+    """Through draw_car, with the merging of equal starts: what depends on a cut-in is estimated without bias and more
+    precisely."""
     starts, steps, rng = np.arange(0, 400), np.array([230, 390]), np.random.default_rng(2)
     f = np.isin(np.arange(400), wd.starts_around(starts, 230)) + 0.2 * np.sin(np.arange(400) / 30)
     designed, plain = [], []

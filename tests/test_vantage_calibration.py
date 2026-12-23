@@ -1,5 +1,6 @@
-"""qc/vantage_calibration.py: gaps, ends, returns and late beginnings of tracks counted by hand on small scenes, the rates that
-womdcut.vantage reads, and the rule for the mean length of an absence against absences drawn with a known one."""
+"""qc/vantage_calibration.py: gaps, ends, returns and late beginnings of tracks counted by hand on small scenes, the
+rates that womdcut.vantage reads, and the rule for the mean length of an absence against absences drawn with a known
+one."""
 from __future__ import annotations
 
 import importlib.util

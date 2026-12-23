@@ -1,6 +1,7 @@
-"""womdcut.bench_results: the estimates equal those of womdcut.like_for_like for one draw and equal weights, and plain loops for several
-draws and unequal ones; in scenes with a planted loss of records and a planted effect of the followers' place, each design shows
-what it should; blocks are drawn as a whole; statements, responses and coverage by hand."""
+"""womdcut.bench_results: the estimates equal those of womdcut.like_for_like for one draw and equal weights, and plain
+loops for several draws and unequal ones; in scenes with a planted loss of records and a planted effect of the
+followers' place, each design shows what it should; blocks are drawn as a whole; statements, responses and coverage by
+hand."""
 from __future__ import annotations
 
 import json
@@ -24,7 +25,8 @@ H1 = {"estimate": 0.5, "se": 0.05}
 
 
 def stored(x: pd.DataFrame, setting: str, draw: int = 0) -> pd.DataFrame:
-    """Rows of record_loss.columns() as the table `rows` of the bench, every event with the follower that its row names."""
+    """Rows of record_loss.columns() as the table `rows` of the bench, every event with the follower that its row
+    names."""
     ahead = x["sdc"].to_numpy() == 1
     flags = {c: x[c].to_numpy(bool) for c in ("sdc", "y", "near", "inside", "lost")}
     return x.assign(**flags, band=x["gb"] * lfl.SPEEDS + x["vb"], cut_in_ahead=ahead, attempt_ahead=ahead, setting=setting, draw=draw)
@@ -151,9 +153,10 @@ BEHIND_SEEN = 0.6                       # share of the lane changes that `womd` 
 
 
 def paired(n_scenes: int, seed: int, true_or: float = 1.0) -> pd.DataFrame:
-    """Scenes as `complete` shows them (every lane change to its end; equal odds ahead of all human followers, times `true_or` ahead of
-    the reference) and as `womd` does: records end at rates that depend on the kind of follower (d4.LOSS up to the line, d4.AFTER from
-    there on), and ahead of the followers behind the reference part of the lane changes is not found."""
+    """Scenes as `complete` shows them (every lane change to its end; equal odds ahead of all human followers, times
+    `true_or` ahead of the reference) and as `womd` does: records end at rates that depend on the kind of follower
+    (d4.LOSS up to the line, d4.AFTER from there on), and ahead of the followers behind the reference part of the lane
+    changes is not found."""
     rng = np.random.default_rng(seed)
     n = 40 * n_scenes
     group = np.tile([0, 1, 2, 2], 10 * n_scenes)                       # the reference; beside; behind; ahead of it
