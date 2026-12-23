@@ -161,15 +161,16 @@ def test_the_events_and_measures_of_the_responses_are_those_of_s43_and_s44(
     monkeypatch.setattr(store, "read_index", lambda split: None)
     monkeypatch.setattr(store, "load_scenario", lambda uid, index, with_map: clean.s)
     want = s44.measure(ev).set_index("object_id")
-    got = s63.responses(clean, mine, clean).set_index(mine["cutter"])
+    got = s63.responses(clean, mine, clean).set_index("cutter")
     distance = {r["object_id"]: r["sdc_dist_lag_x"] for r in rows}
     assert got["found"].all() and got["sdc"].sum() >= 1 and got.loc[88, "distance"] == 0
-    for v in want.index:
+    assert set(got.index) == {v for v in want.index if distance[v] <= tgsim.RECORD_M} and len(got) >= 2
+    for v in got.index:
         for m in s63.MEASURES:
             for of in ("clean", "seen", "own"):                                      # the same track, the same times
                 assert got.loc[v, f"{of}_{m}"] == pytest.approx(want.loc[v, m], nan_ok=True, abs=1e-12)
         assert got.loc[v, "distance"] == pytest.approx(distance[v], abs=1e-9)
-    assert np.isfinite(want["response"]).any() and np.isfinite(want["f_min_after"]).any()
+    assert np.isfinite(got["clean_response"]).any() and np.isfinite(got["clean_f_min_after"]).any()
 
 
 def test_a_planted_acceleration_of_the_follower_is_the_error_of_its_response(clean, graph) -> None:

@@ -5127,13 +5127,13 @@
    "60-100 m": 0.231
   },
   "how_to_apply": [
-   "The errors go on every vehicle except the pseudo-SDC, which keeps its exact pose; draws are independent between vehicles. Add them to the raw positions, before womdcut.kinematics: the errors of speed, acceleration, lateral velocity and lane association then follow (smoothed_error_sd gives their size).",
-   "Along and across the heading, sum the parts of parts_sd_m: white noise; fast and slow, first-order autoregressive with t_fast_s and t_slow_s; drift, white noise through two first-order filters in series, autocorrelation (1 + tau/T) exp(-tau/T) with T = drift_time_constant_s. Generate every part with unit variance and multiply it by its SD, interpolated linearly in the distance to the pseudo-SDC between the mean_distance_m of the bands: a step at a band border would be a false jump.",
-   "Simpler, at the level repeatability only: one first-order autoregressive process per axis with sd_along_m, sd_across_m and correlation_time_s. It overstates the errors of the smoothed quantities by the factors in single_process_error_over_model.",
-   "Box length: one error per vehicle with SD sd_length_m, and the centre moved by half of it away from the pseudo-SDC, because the box end that faces the SDC is the more repeatable one (box_ends_separate_moving).",
-   "Absence: drop whole stretches of a vehicle with a probability inside p_absent_bounds of its band, as follower and leader too: a missed follower hands its place to the next vehicle, while the pseudo-SDC is never missed. Drop every vehicle beyond the range of WOMD (distance_from_sdc_m_quantiles_50_90_99_100).",
-   "p_lane_change_missed_upper is the plan's upper bound for lane changes missed although the vehicle is present. The overlapping segments give no support for such misses (lane_changes): report it as a separate worst case.",
-   "Run the three levels. A pre-set statement on what measurement can explain should rest on the level published and be repeated under stress; under repeatability alone the test would be too easy to pass."
+   "womdcut/vantage.py applies the level published (V1, V2 and V3b of its docstring); tests/test_vantage.py compares it with the numbers of this file. Use it rather than the table by hand.",
+   "The errors go on every vehicle except the pseudo-SDC, which keeps its exact pose; draws are independent between vehicles. They are added to the raw positions, before womdcut.kinematics: the errors of speed, acceleration, lateral velocity and lane association then follow. smoothed_error_sd gives their size inside a track; in its first and last three steps they are two to four times larger.",
+   "Along and across the heading, the parts of parts_sd_m are summed: white noise; fast and slow, first-order autoregressive with t_fast_s and t_slow_s; drift, white noise through two first-order filters in series, autocorrelation (1 + tau/T) exp(-tau/T) with T = drift_time_constant_s. Every part has unit variance from the first step on (a drift that starts at zero has 28% of its SD after 2.5 s) and is multiplied by its SD, interpolated linearly in the true distance to the pseudo-SDC between the mean_distance_m of the bands, constant beyond the first and last.",
+   "Box length: one draw per vehicle times sd_length_m. The centre stays: parts_sd_m holds the whole error of the position. Heading, width and height are left without errors.",
+   "Absence: p_absent_bounds is a share of time, interpolated like the SDs. How long an absence lasts is not published; vantage.ABSENT_MEAN_S follows from the gaps in WOMD's tracks. An absent follower hands its place to the next vehicle; the pseudo-SDC is never absent. Vehicles farther than tgsim.RECORD_M (78 m) are not seen.",
+   "The level published reproduces the published mean error, not its spread (SD 0.14 m against 0.27 m); the level stress covers the spread. Under repeatability alone a statement on what measurement can explain would be too easy to reach.",
+   "p_lane_change_missed_upper is an upper bound for lane changes missed although the vehicle is present. The overlapping segments give no support for such misses (lane_changes); the bench does not use it."
   ],
   "reasoning": [
    "The plan takes the errors from vehicles 'tracked independently in two overlapping WOMD segments'. The pairs do not offer that: all rest on the same sensor data, most even on the same labelling, and the two label sets agree on the presence of the vehicles frame by frame. The repeatability is therefore a lower bound for the position error and says nothing about missed vehicles.",
@@ -5214,6 +5214,7 @@
    "statsmodels": "0.15.0",
    "patsy": "1.0.3",
    "pyarrow": "23.0.1"
-  }
+  },
+  "text_revised_after_the_run": "error_model.how_to_apply; every number is that of the run"
  }
 }

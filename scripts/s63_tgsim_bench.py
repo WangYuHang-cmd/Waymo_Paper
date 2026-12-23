@@ -24,10 +24,11 @@ Truth     every cut-in and every attempt of a setting is looked up in `complete`
           have keeps the follower of its row.
 Responses for every lane change of `complete` with one human-driven follower at onset and crossing, or the reference as
           follower (the events of s43 and s44: outside junctions, onset observed, gap at onset 0-40 m; cutter not the
-          reference; no marked row from the first to the last instant that s44 reads): the follower's `response` (H2)
-          and `f_min_after` (H3) of s44 from the clean track (clean); from its track in the first draw of `womd` at the
-          same t_on and t_x (seen); and from there at the t_on and t_x of the lane change as that view shows it, if it
-          shows it with the same follower (own).
+          reference; no marked row from the first to the last instant that s44 reads), the follower within
+          tgsim.RECORD_M of the reference at the crossing: its `response` (H2) and `f_min_after` (H3) of s44 from the
+          clean track (clean); from its track in the first draw of `womd` at the same t_on and t_x (seen); and from
+          there at the t_on and t_x of the lane change as that view shows it, if it shows it with the same follower
+          (own).
 
 Scenes are computed in chunks by worker processes; their tables (TABLES) are stored under
 WOMD_FAST_ROOT/external/tgsim/bench/<mode>/<key>/ with their sha256. The key is a hash of the code of the scenes, of
@@ -80,7 +81,7 @@ SEED = 20261221
 MAX_CARS = 2500                    # per site
 SCENE_M = 150.0                    # m: a cutter 60 m from the reference, its follower 60 m behind it, and some room
 CHUNK = 24                         # windows per task
-JOB_S = 480.0
+JOB_S = 300.0
 MARKS_FROM, MARKS_TO = -1.0, 6.0   # s about the instant of a row
 MATCH_S = 2.0                      # s between the times of one lane change in two views
 DRAWS = {name: 5 if q.random else 1 for name, q in vantage.SETTINGS.items()}
@@ -265,13 +266,16 @@ def responses(clean: View, events: pd.DataFrame, v: View) -> pd.DataFrame:
     for r, j in zip(events.itertuples(), same_change(events, theirs, "t_x"), strict=True):
         apart = np.hypot(*(clean.k.pos[r.follower_track] - clean.k.pos[ref]).T)
         ok = np.isfinite(apart)
+        distance = float(np.interp(r.t_x, t[ok], apart[ok]))
+        if distance > tgsim.RECORD_M:
+            continue
         found = j >= 0 and theirs["follower"].iloc[j] == r.follower
         own = theirs.iloc[j][["follower_track", "t_on", "t_x"]] if found else (-1, 0.0, 0.0)
         measured = {"clean": follower_measures(clean.k, t, r.follower_track, r.t_on, r.t_x),
                     "seen": follower_measures(v.k, t, track_at(v.s, r.follower, r.t_x), r.t_on, r.t_x),
                     "own": follower_measures(v.k, t, *own)}
-        out.append({"sdc": r.follower_track == ref, "distance": float(np.interp(r.t_x, t[ok], apart[ok])),
-                    "found": bool(found), **{f"{of}_{m}": x for of, q in measured.items() for m, x in q.items()}})
+        out.append({"cutter": r.cutter, "sdc": r.follower_track == ref, "distance": distance, "found": bool(found),
+                    **{f"{of}_{m}": x for of, q in measured.items() for m, x in q.items()}})
     return pd.DataFrame(out)
 
 
@@ -394,8 +398,9 @@ def run_key(tables: list[Path], windows: pd.DataFrame) -> str:
     """Hash of the code of the scenes (CODE), of the numbers of vantage.read_inputs, of TGSIM's tables and of the
     windows."""
     h = hashlib.sha256()
-    model, calibration = json.loads(vantage.MODEL.read_text()), json.loads(vantage.CALIBRATION.read_text())
-    numbers = [model["error_model"], calibration["womd_losses"], calibration["heights"]]
+    model, calibration = (json.loads(p.read_text()) for p in (vantage.MODEL, vantage.CALIBRATION))
+    numbers = [*(model["error_model"][k] for k in ("bands", "time_structure", "drift_time_constant_s")),
+               calibration["womd_losses"], calibration["heights"]]
     for part in (*(code_of(paths.CODE / rel) for rel in CODE), json.dumps(numbers, sort_keys=True),
                  *(manifest._sha256(p) for p in tables), windows.to_csv(index=False)):
         h.update(part.encode())
