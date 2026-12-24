@@ -174,7 +174,7 @@ def as_on_file(log: float) -> dict:
 def test_a_run_that_does_not_repeat_d4_shows_nothing(monkeypatch, tmp_path, capsys) -> None:
     s54 = script("s54_lane_match")
     main, control = ({o: {"log_odds_ratio": v} for o in lm.OUTCOMES} for v in (0.25, 0.5))
-    res = {"main": main, "lane": {"ahead_15_40_m": {"place": {"sdc_vs_others": control}}}}
+    res = {"main": main, "d4s_control": control}
 
     def file(a: float, b: float) -> dict:
         return {"designs": {"outside_junctions": {"beside_sdc": {o: as_on_file(a) for o in lm.OUTCOMES}}}, "lane_control": {"outside_junctions": {o: as_on_file(b) for o in lm.OUTCOMES}}}
@@ -182,6 +182,7 @@ def test_a_run_that_does_not_repeat_d4_shows_nothing(monkeypatch, tmp_path, caps
     assert s54.differs(res, file(0.25 + 1e-8, 0.5)) == []
     assert len(s54.differs(res, file(0.26, 0.5))) == 3 and all("main" in v for v in s54.differs(res, file(0.26, 0.5)))
     assert all("control" in v for v in s54.differs(res, file(0.25, 0.51))) and len(s54.differs(res, file(0.25, 0.51))) == 3
+    assert len(s54.differs({**res, "main": {o: {"log_odds_ratio": None} for o in lm.OUTCOMES}}, file(0.25, 0.5))) == 3
 
     class S45:
         _paths = staticmethod(lambda: ([], [("dev", "==", True)]))
@@ -192,7 +193,7 @@ def test_a_run_that_does_not_repeat_d4_shows_nothing(monkeypatch, tmp_path, caps
 
     (tmp_path / "results" / "dev").mkdir(parents=True)
     (tmp_path / "results" / "dev" / "cutin_checks.json").write_text(json.dumps({"post_hoc_h1_like_for_like": file(0.26, 0.5)}))
-    for name, value in {"_script": lambda name: S46, "lanes_to_the_kerb": lambda acc: {}}.items():
+    for name, value in {"_script": lambda name: S46, "lanes_to_the_kerb": lambda acc: {}, "d4s_control": lambda acc: control}.items():
         monkeypatch.setattr(s54, name, value)
     monkeypatch.setattr(s54.store, "read_index", lambda split: None)
     monkeypatch.setattr(s54.lane_match, "estimates", lambda acc: res)

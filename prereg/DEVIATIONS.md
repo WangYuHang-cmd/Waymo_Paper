@@ -387,6 +387,15 @@ files named above and this text) with `WOMD_SAMPLE=confirm WOMD_ALLOW_DEVIATION=
 sample only from a script that is in the tag, and `s54` is not, so `s46` hands over to it. `s54` prints and writes nothing unless its main comparison and
 its control 15 to 40 m ahead equal those of `cutin_checks.D4.json`. A run that ends without its file has shown nothing and may be repeated.
 
+**Note, 2026-12-23, after the first start.** The first start (commit b882c06, 23:05 to 23:23) ended at this check, without a file. It showed one line:
+the main comparison was as on file, the control was not, for none of the three outcomes. The fault is in the check, which compared two different
+things. This analysis leaves out a follower whose lane goes on from both, here one that is less than 1.5 m aside of the SDC's heading and less than 1.5 m
+aside of a vehicle beside it. D4's control has no such rule and counts it in the SDC's lane. On the development subset there is no such row 15 to 40 m
+ahead at an instant with an event (0 of 322), so the rehearsal could not show the difference; 15 to 45 m behind the SDC there are 4 of 657, and there D4's
+function and D4's rule applied to the rows of this analysis agree to 1e-7, while leaving the 4 rows out gives other values. `s54` now repeats D4's
+control by D4's own rule for the check, and writes it with the number of such rows (`d4s_control`). A test holds this case. No estimate, variant or
+reading of this analysis is changed. The run is made again with the check corrected; V3 had not been started.
+
 ## V3
 
 2026-12-23. The analysis of D5 on the validation split, run once from the main branch by `scripts/s46_dev_cutin_checks.py` with `WOMD_SAMPLE=validation
