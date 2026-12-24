@@ -196,7 +196,7 @@ def by_refits(c: beside.Comparison, name: str, cluster: pd.Series) -> float:
     of, whole = c.rows["uid"].map(cluster).to_numpy(), np.ones(len(c.rows), dtype=bool)
 
     def off(keep: np.ndarray) -> float:
-        with_speeds, without = (beside.fit(c.counted(name, "completed", among=keep, speeds=s), beside.ESTIMATORS[name][1])["log_odds_ratio"] for s in (True, False))
+        with_speeds, without = (beside.fit(c.counted(name, "completed", among=keep, held=s), beside.ESTIMATORS[name][1])["log_odds_ratio"] for s in ("speeds", ""))
         return with_speeds - without
 
     d = np.array([off(of != u) for u in cluster.unique()]) - off(whole)
@@ -216,9 +216,9 @@ def test_the_speeds_of_the_follower_and_the_cutter_held() -> None:
     for name in ("beside, lanes", BY_PLACE):
         without, r = c.odds(name), c.at_equal_speeds(name)
         assert without["log_odds_ratio"] > 0.2 and near(r, 1.0, 0.2), (name, without, r)
-        assert r["events_in_those_strata"] == without["events_in_those_strata"] and "speeds" not in without
+        assert r["events_in_those_strata"] == without["events_in_those_strata"] and "held" not in without and list(r["held"]) == list(beside.PACE)
         for k, want in zip(beside.PACE, (-0.30, -0.10, 0.05), strict=True):
-            assert abs(r["speeds"][k]["log_odds_ratio"] - want) < 3 * r["speeds"][k]["se"] < 0.2, (k, r["speeds"][k])
+            assert abs(r["held"][k]["log_odds_ratio"] - want) < 3 * r["held"][k]["se"] < 0.2, (k, r["held"][k])
         change = r["above_the_one_without"]
         assert change["log"] == pytest.approx(r["log_odds_ratio"] - without["log_odds_ratio"]) and 0 < change["se"] < 0.7 * r["se"] and change["log"] < -4 * change["se"]
         assert list(change["se_over"]) == ["cluster"] and change["se"] == pytest.approx(by_refits(c, name, drive), rel=0.1)
@@ -226,6 +226,26 @@ def test_the_speeds_of_the_follower_and_the_cutter_held() -> None:
     c = comparison(world(1.4, 1500, seed=11), cluster=drive, stretch=pd.Series(np.arange(4000) // 7 % 30, index=np.arange(4000)))
     change = c.at_equal_speeds("beside, lanes")["above_the_one_without"]
     assert abs(change["log"]) < 3 * change["se"] and change["se"] == max(change["se_over"].values()) and list(change["se_over"]) == ["cluster", "stretches"]
+
+
+def test_the_room_ahead_of_the_follower_held() -> None:
+    """The reference vehicle is no slower, but has more room ahead of it, and drivers move in more readily where there is more, whoever drives there."""
+    rows, x, records = world(1.0, 4000, seed=8)
+    rng, n, drive = np.random.default_rng(10), len(x), pd.Series(np.arange(4000) % 40, index=np.arange(4000))
+    v_c, v_f, free = rng.uniform(8.0, 15.0, n), rng.uniform(7.0, 16.0, n), rng.uniform(15.0, 60.0, n) + 30.0 * (x["sdc"] == 1).to_numpy()
+    odds = np.exp(0.15 * free / 10)
+    stays = rng.random(n) < odds / odds.max()                                                 # the other cut-ins and attempts of world() never happen
+    x = x.assign(v_c=v_c, y=np.where(stays, x["y"], 0), **{k: np.where(stays, x[k], np.nan) for k in ("need", "line", "touch", "reach")})
+    c = comparison((rows.assign(v_f=v_f, has_lead=1, lead_gap=free - rows["lag_gap"] - 4.0), x, records), cluster=drive)           # the cutters are 4 m long
+    assert c.rows["gap"].between(15.0, 90.0).all() and c.rows["gap"].nunique() > 1000
+    for name in ("beside, lanes", BY_PLACE):
+        without, speeds, r = c.odds(name), c.at_equal_speeds(name), c.at_equal_speeds(name, room=True)
+        assert min(without["log_odds_ratio"], speeds["log_odds_ratio"]) > 0.25 and near(r, 1.0, 0.25), (name, without, speeds, r)
+        assert list(r["held"]) == [*beside.PACE, *beside.ROOM] and r["held"]["room_free"]["log_odds_ratio"] is None                     # nobody is free here
+        change = r["above_the_one_without"]
+        assert change["log"] == pytest.approx(r["log_odds_ratio"] - without["log_odds_ratio"]) and change["log"] < -3 * change["se"] < 0
+    far = beside.driven(pd.DataFrame({"speed": [10.0, 40.0], "v_c": [12.2, 41.0], "gap": [0.4, 99.7]}))
+    assert {k: v.tolist() for k, v in far.items()} == {"follower_faster": [0, 0], "follower_slower": [-2.0, -1.0], "cutter": [12, 35], "room": [0, 10], "room_log": [0, np.log(100.0)], "room_free": [0, 1]}
 
 
 def test_by_band_and_without_one_unit() -> None:
@@ -353,3 +373,17 @@ def test_s46_hands_over_what_the_tags_do_not_have(monkeypatch, named: str, to: s
         with pytest.raises(RuntimeError, match="s46 itself"):
             s46.main([])
         assert called == []
+
+
+def test_the_codes_of_the_rows_stay_within_64_bits() -> None:
+    """counted() joins what tells the rows apart into one integer, which must not overflow: it numbers what occurs, whatever the lanes and days are called."""
+    rows, instants = 100_000_000, 500_000
+    assert rows * beside.KINDS * instants < 2 ** 63
+    c = comparison(world(1.3, 300, seed=4))
+    event, weight, _ = c.outcomes["attempts"]
+    x, big = c.rows.assign(day=c.rows["uid"] % 5), 10 ** 15
+    for held in beside.HELD:
+        one, two = (beside.counted(d, event, weight, "other_days", held) for d in (x, x.assign(lane=x["lane"] * big + 7, day=x["day"] * big)))
+        assert np.array_equal(one["lane"] * big + 7, two["lane"]) and np.array_equal(one["day"] * big, two["day"]) and len(one["n"]) > 500
+        assert all(np.array_equal(one[k], two[k]) for k in one if k not in ("lane", "day")) and one["n"].sum() == two["n"].sum()
+        assert set(one) - {"stratum", "kind", "unit", "n", "k", "d", "lane", "day"} == set(beside.HELD[held])

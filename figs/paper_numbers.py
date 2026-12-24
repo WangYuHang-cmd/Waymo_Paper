@@ -76,6 +76,7 @@ Keys are dotted, <subject>.<sample>.<detail>, sample = conf (confirmation part),
                                beside it (other); the human followers 15 to 60 m ahead in its lane (own) and in a neighbour's (other); less
   lsim.<traffic>.<estimate>    simulated traffic in which nobody knows the SDC (s56): main, control, own, beyond, total, and behind.own, ... with
                                the followers behind it; speed the SDC's against everybody's; lsim.se.least|most the errors of those shown
+  hsim.<traffic>.<estimate>.<held>   the same traffic with none, speed, room, or both held constant (s66): main, place, own, beyond, total
   kept.S.<follower>.t1 ... t6  share of the cutters of H1's rows still on record; .near those expected to stay within 60 m; .line after
                                they touched the line, and n; follower = sdc, beside, along, other
   weight.S.<follower>          mean, max of a cut-in's weight outside junctions (.try: an attempt's); need, median length of record it takes
@@ -111,7 +112,8 @@ Keys are dotted, <subject>.<sample>.<detail>, sample = conf (confirmation part),
   nu.apart.<part>              the first question with followers of a car's length (carsize), the boxes put right in time (late), without the
                                segments where recording cars met (nevermet), errors over the drives, theirs as one (metasone), without
                                one day of a vehicle or one stretch of road (oneday., onestretch.smallest, .largest); nu.speed.<band>,
-                               nu.gap.<band>, nu.city.<city>: or, ci, nsdc, nbeside, nelse
+                               nu.gap.<band>, nu.city.<city>: or, ci, nsdc, nbeside, nelse; nu.pace(.without|.beside)(.try) with the speeds of
+                               follower and cutter held, nu.manner(...) with these and the room ahead of the follower: also .change.or, .change.ci
   nu.drives.speed|room|headway how the ego drives against those beside it: sdc, hdv, diff, ci; nu.n.*, nu.rows|hours|onsets|rate|completion.*
   tg.<setting>.<design>        TGSIM (s63): ordinary cars in the place of the SDC, everyone else recorded as such a car would see
                                them; setting = complete, range, womd, published; design = registered, beside, every, notlane,
@@ -225,7 +227,7 @@ KERB = {"beside": "beside", "beside, lanes": "beside.lanes", "along_the_road": "
         "along_the_road, lanes by place": "along.byplace", "along_the_road, lanes by place and other days": "along.days"}                       # womdcut/beside.py, ESTIMATORS
 KERB_LANES = {"none": "none", "one": "one", "two": "two", "three_or_more": "more"}
 KERB_EVENTS = {"sdc": "nsdc", "human_beside_sdc": "nbeside", "human_elsewhere": "nelse"}
-YARDSTICK, LANE_SIMULATION = "dev/lane_yardstick.json", "dev/lane_simulation.json"          # s55, s56
+YARDSTICK, LANE_SIMULATION, SLOWER = "dev/lane_yardstick.json", "dev/lane_simulation.json", "dev/slower_simulation.json"          # s55, s56, s66
 YARD = {"the_sdc": "sdc", "every_human_driver": "human", "beside_the_sdc": "beside", "with_a_cutter": "cutter"}
 TRAFFIC = {"ordinary": "ordinary", "sought_after": "sought", "10_percent_slower": "slower10", "20_percent_slower": "slower20", "longer_headway": "headway",
            "never_changes_lanes": "stays", "slower_longer_headway_never_changes_lanes": "allthree", "in_the_lane_most_entered": "busiest"}
@@ -1103,7 +1105,7 @@ def events_by_place(n: Numbers, key: str, r: Node) -> None:
 
 
 def at_equal_speeds(n: Numbers, key: str, r: Node) -> None:
-    """womdcut/beside.py, at_equal_speeds(): the odds ratio with the speeds held, and its ratio to the one without them."""
+    """womdcut/beside.py, at_equal_speeds(): the odds ratio with the speeds held, or these and the room ahead, and its ratio to the one without them."""
     events_by_place(n, key, r)
     by = r["above_the_one_without"]
     if shown(r) and by.value is not None and by["se"].value:
@@ -1139,6 +1141,16 @@ def lane_background(n: Numbers) -> None:
         for along, a in (("ahead", ""), ("ahead_and_behind", "behind.")):
             for ratio, r in LANE_RATIOS.items():
                 n.put(f"lsim.{k}.{a}{r}", q[f"{along}.{ratio}"]["odds_ratio"], fix(2))
+
+
+def slower_vehicle(n: Numbers) -> None:
+    """What is left of the odds ratio of a slower SDC in simulated traffic at equal speeds, and with equal room ahead of the followers (s66)."""
+    of = {"added": "main", "by_place": "place", "lane": "own", "beyond_the_lane": "beyond", "sdc_vs_beside": "total"}
+    for name in n.file(SLOWER)["cases"].value:
+        q, k = n.file(SLOWER)["cases"][name], TRAFFIC[name]
+        for rows, r in of.items():
+            for held, h in {"nothing": "none", "speeds": "speed", "room": "room", "speeds_and_room": "both"}.items():
+                n.put(f"hsim.{k}.{r}.{h}", q[rows][held]["odds_ratio"], fix(2))
 
 
 def main_comparison(x: Node) -> Node:
@@ -1270,8 +1282,9 @@ def nuplan(n: Numbers) -> None:
         if "other_days" in q:                                                       # the covariate of the cut-ins of other days
             n.put(f"nu.days{o}.power", q["other_days"]["power"], fix(2))
             n.put(f"nu.days{o}.gain", q["other_days"]["gain"], fix(1))
-        for name, k in {PLANNED: "", WITHOUT_DAYS: ".without", "beside": ".beside"}.items() if "at_equal_speeds" in apart else ():
-            at_equal_speeds(n, f"nu.pace{k}{o}", apart["at_equal_speeds"][outcome][name])
+        for held, key in {"at_equal_speeds": "pace", "at_equal_speeds_and_room": "manner"}.items():
+            for name, k in {PLANNED: "", WITHOUT_DAYS: ".without", "beside": ".beside"}.items() if held in apart else ():
+                at_equal_speeds(n, f"nu.{key}{k}{o}", apart[held][outcome][name])
     if apart["drives_that_met_as_one"].value is not None:
         for city in apart["drives_that_met_as_one"]["by_city"].value:
             for name, k, fmt in (("clusters", "clusters", count), ("share_of_the_largest", "largest", percent())):
@@ -1511,6 +1524,7 @@ def build(results: Path = RESULTS) -> Numbers:
     junctions(n)
     simulation(n)
     lane_background(n)
+    slower_vehicle(n)
     conference(n)
     return n
 

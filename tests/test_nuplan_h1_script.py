@@ -150,10 +150,12 @@ def test_the_versions_of_the_first_question(comparison, result):
     assert late["log_odds_ratio"] != whole["log_odds_ratio"] and abs(late["log_odds_ratio"] - whole["log_odds_ratio"]) < 0.3 * whole["se"]
     assert late["events_in_those_strata"] == whole["events_in_those_strata"]
     for o in s62.ANSWERS:                                                       # the ego is no slower than the others here
-        for name, r in out["at_equal_speeds"][o].items():
-            by = r["above_the_one_without"]
-            assert by["log"] == pytest.approx(r["log_odds_ratio"] - comparison.odds(name, o)["log_odds_ratio"]) and set(by["se_over"]) == {"cluster", "stretches"} and by["se"] > 0
-    assert list(out["at_equal_speeds"]["completed"]) == [how, s62.nh.WITHOUT_DAYS, "beside"]
+        for block, held in (("at_equal_speeds", "speeds"), ("at_equal_speeds_and_room", "speeds_and_room")):
+            for name, r in out[block][o].items():
+                by = r["above_the_one_without"]
+                assert by["log"] == pytest.approx(r["log_odds_ratio"] - comparison.odds(name, o)["log_odds_ratio"]) and set(by["se_over"]) == {"cluster", "stretches"} and by["se"] > 0
+                assert list(r["held"]) == list(beside.HELD[held])
+            assert list(out[block][o]) == [how, s62.nh.WITHOUT_DAYS, "beside"]
     assert set(out["by_band"]) == {"cutter_speed", "lag_gap"} and out["without_one_day_of_a_vehicle"]["units"] == whole["units_with_one"] and out["without_one_stretch"]["units"] == 60 and set(out["lanes"]) == {"rows", "sdc", "hdv"}
 
 

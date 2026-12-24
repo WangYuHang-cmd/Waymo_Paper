@@ -34,18 +34,20 @@
  },
  "without_an_effect_of_the_sdc": {
   "alike": {
-   "beside": 0.9926,
+   "beside": 0.9942,
    "beside, lanes": 1.0,
    "along_the_road": 0.9908,
    "along_the_road, lanes": 1.0,
-   "along_the_road, lanes by place": 1.0
+   "along_the_road, lanes by place": 1.0,
+   "along_the_road, lanes by place and other days": 1.0
   },
   "by_place": {
-   "beside": 1.0433,
+   "beside": 1.0467,
    "beside, lanes": 1.0,
    "along_the_road": 1.0416,
    "along_the_road, lanes": 1.0504,
-   "along_the_road, lanes by place": 1.0
+   "along_the_road, lanes by place": 1.0,
+   "along_the_road, lanes by place and other days": 1.0
   }
  },
  "late_boxes": {
@@ -62,8 +64,8 @@
   "external": "dev",
   "tag": null,
   "tag_commit": null,
-  "commit": "c4bb43722e311fd7bc55a8ce1e78e14cd3dc8928",
-  "code_modified_since_commit": true,
+  "commit": "99ba8a0a09c059fedff7e7353cebab1251b08767",
+  "code_modified_since_commit": false,
   "argv": [],
   "deviation": null,
   "manifest_sha256": null,

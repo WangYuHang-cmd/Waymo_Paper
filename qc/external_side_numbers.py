@@ -79,7 +79,8 @@ def main() -> int:
             shifted[t] = shifted[t] + late(p.h1, t)
     d = pd.concat(rows, ignore_index=True)
     segment = pd.factorize(d["uid"])[0]
-    d = d.assign(now=segment.astype(np.int64) * 10_000 + d["step"].to_numpy(), unit=segment, street=0, day=segment,                # no two segments share a map
+    # No two segments share a map, so no other day tells of a lane, whatever `day` is.
+    d = d.assign(now=segment.astype(np.int64) * 10_000 + d["step"].to_numpy(), unit=segment, street=0, day=0,
                  lane=pd.MultiIndex.from_arrays([segment, d["lane"]]).factorize()[0]).sort_values("now", kind="stable").reset_index(drop=True)
     both = beside.at_both(d[lfl.followers(d, "beside_sdc")])
     out = {"note": "WOMD development subset, outside junctions", "instants_with_both": int(both["now"].nunique()), "segments": int(both["uid"].nunique()),
