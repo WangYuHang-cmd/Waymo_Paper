@@ -77,6 +77,7 @@ PLACE_BINS = (-30.0, -15.0, 15.0, 30.0)                                 # m alon
 HERE, FARTHEST = 2, 4                                                   # the bin at the SDC itself and the one 30 to 60 m ahead
 LINKS, REACH = 4, 100.0                                                 # how far a lane is followed: links, m beyond its end
 UNTOLD = -1
+OF_RATIO = {"lane": (1,), "beyond_the_lane": (0,), "sdc_vs_beside": (0, 1), "lane_30_60_m": (1, 2)}     # the coefficients of `together` whose sum is the log of a ratio
 PARTS = 50                                                              # parts of the segments for the jackknife
 
 
@@ -294,9 +295,10 @@ def compare(main: pd.DataFrame, lane: pd.DataFrame, way: str, against: tuple[int
     return fit(blocks), blocks[1]
 
 
-def together(d: pd.DataFrame, weigh: dict, along: tuple[str, ...], way: str, outcome: str, variant: str | None = None) -> dict:
+def together(d: pd.DataFrame, weigh: dict, along: tuple[str, ...], way: str, outcome: str, variant: str | None = None, models: dict[str, tuple[str, ...]] | None = None) -> dict:
     """The three ratios of the followers of the main comparison and those of the ranges `along` in one model: an effect of the SDC, of the
-    lane and of the place along the road, and H1's bands, within the instant. variant: one of VARIANTS."""
+    lane and of the place along the road, and H1's bands, within the instant. variant: one of VARIANTS. models: name -> columns of d that are held
+    constant as well, every row by itself and on the same rows for all: the three ratios by name, and the fits under `fits` (womdcut.other_trips)."""
     way = NO_CUTTERS if variant == "neighbours_without_possible_cutters" else way
     use = [0, *(SOURCES.index(a) for a in along), *([SOURCES.index(OWN_NEAR)] if variant == "own_lane_within_15_m" else [])]
     keep = np.isin(d["source"], use) & (d[way] != UNTOLD).to_numpy()
@@ -312,10 +314,10 @@ def together(d: pd.DataFrame, weigh: dict, along: tuple[str, ...], way: str, out
     lane, at, places = d[way].to_numpy(np.int64), np.digitize(d["lon"].to_numpy(float), PLACE_BINS, right=True), len(PLACE_BINS) + 1
     cell = (lane * places + np.where(source == 0, HERE, at)) * 2 + (d["sdc"] == 1).to_numpy()
     kind, now, unit = cell * lfl.BANDS + d["band"].to_numpy(np.int64), d["segment"].to_numpy(np.int64) * 10_000 + d["step"].to_numpy(np.int64), d["unit"].to_numpy(np.int64)
-    if variant == "covariates":                                              # every row by itself
+    if variant == "covariates" or models is not None:                        # every row by itself
         i = np.flatnonzero(risk)[lfl.useful(now[risk], cell[risk], event[risk])]
         t = {"stratum": now[i], "kind": kind[i], "unit": unit[i], "n": np.ones(len(i)), "k": event[i].astype(float), "d": (event * w)[i]}
-        more = list(d.iloc[i][list(lfl.COVARIATES)].to_numpy(float).T)
+        more = list(d.iloc[i][list(lfl.COVARIATES)].to_numpy(float).T) if models is None else []
     else:
         t, more = lfl.table(now[risk], kind[risk], cell[risk], event[risk], w[risk], unit[risk]), []
     cell = t["kind"] // lfl.BANDS
@@ -327,12 +329,21 @@ def together(d: pd.DataFrame, weigh: dict, along: tuple[str, ...], way: str, out
     if variant == "lane_by_distance":
         far = names["own"] & (at == FARTHEST)
         ratios, needs, more = [*ratios, "lane_30_60_m"], [*needs, far, names["own"] & ~far], [far, *more]
-    if not all(t["k"][m].sum() > 0 for m in needs):
-        return {**out, **{k: {"log_odds_ratio": None} for k in ratios}}
-    r = clogit.fit(np.column_stack([is_sdc, lane == 0, *more, *lfl.band_columns(t["kind"] % lfl.BANDS)]).astype(float), t["n"], t["d"], t["stratum"], t["unit"])
-    b, v, good = r["beta"], r["cov"], r["converged"]
-    what = {"lane": (1,), "beyond_the_lane": (0,), "sdc_vs_beside": (0, 1), "lane_30_60_m": (1, 2)}
-    return {**out, **{k: odds(b[list(what[k])].sum(), v[np.ix_(what[k], what[k])].sum(), good) for k in ratios}}
+    enough = all(t["k"][m].sum() > 0 for m in needs)
+
+    def solve(held: tuple[str, ...]) -> tuple[dict | None, dict]:
+        if not enough:
+            return None, {k: {"log_odds_ratio": None} for k in ratios}
+        x = np.column_stack([is_sdc, lane == 0, *more, *(d.iloc[i][k] for k in held), *lfl.band_columns(t["kind"] % lfl.BANDS)]).astype(float)
+        r = clogit.fit(x, t["n"], t["d"], t["stratum"], t["unit"], each=models is not None)
+        if models is not None:
+            r |= {"x": x, "stratum": t["stratum"], "rows": d.index[i]}
+        return r, {k: odds(r["beta"][list(OF_RATIO[k])].sum(), r["cov"][np.ix_(OF_RATIO[k], OF_RATIO[k])].sum(), r["converged"]) for k in ratios}
+
+    if models is None:
+        return {**out, **solve(())[1]}
+    found = {name: solve(held) for name, held in models.items()}
+    return {**out, **{name: q for name, (_, q) in found.items()}, "fits": {name: r for name, (r, _) in found.items()}}
 
 
 def frames(acc: dict, cluster: pd.Series | None = None) -> dict[str, pd.DataFrame]:

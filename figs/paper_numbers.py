@@ -63,9 +63,11 @@ Keys are dotted, <subject>.<sample>.<detail>, sample = conf (confirmation part),
                                and street.S.<k>.ci, the interval over them: k = H1..H5, main (D4's comparison), place (by place), own, beyond,
                                total (D5); .try attempts
   left.S.<rows>.<held>         what is left of the excess ahead of the SDC (womdcut/other_trips.py), with the larger of the errors over segments and over
-                               these stretches: rows = main, place; held = none, lane (the SDC's lane ahead and behind), habit, speed, both, classes:
-                               or, ci, and against `lane` .change.or, .change.ci; .ahead, a human follower ahead in the SDC's lane; .try attempts;
-                               left.S.case.<held>, the letter of the reading (.ahead for the lane)
+                               these stretches: rows = main, place, and own, beyond, total (D5's ratios); held = none, lane (main and place: the SDC's
+                               lane ahead and behind), habit, speed, both, classes: or, ci, and .change.or, .change.ci against `lane` (D5: `none`);
+                               .try attempts; left.S.place.<held>.with|without, the SDC with a human beside it, and with none; held = lane, both;
+                               left.S.case.main|place|own.<held>, the letter of the reading
+  shared.S.share|median        segments of the confirmation part on a stretch of 250 m that also holds segments of the development subset, and of how many
   habit.S.sdc|beside|else      the lane on other trips: share (of the trips past the place in the lane), others (median number of trips), none (share of
                                rows without one); habit.S.slope.or, .ci, habit.S.class0..3, how well it tells the lane of the SDC
   yard.sdc|human|beside|cutter   D4's control with others in the place of the SDC (s55, development subset): the SDC itself, every human
@@ -201,6 +203,7 @@ PLACES = {"behind_more_than_45_m": "back45", "behind_30_45_m": "back30", "behind
           "in_the_sdcs_lane_within_15_m": "own", "ahead_15_30_m": "front15", "ahead_30_45_m": "front30", "ahead_more_than_45_m": "front45"}
 STREETS = {**{h: h for h in HYPOTHESES}, "added": "main", "by_place": "place", "lane": "own", "beyond_the_lane": "beyond", "sdc_vs_beside": "total"}      # deviation D6 (s65)
 HELD = {"nothing": "none", "own_lane": "lane", "habit": "habit", "speeds": "speed", "habit_and_speeds": "both", "habit_in_classes": "classes"}
+APART = {"apart": "lane", "habit_and_speeds_apart": "both"}            # by_place with the SDC apart by whether somebody is beside it
 CHANGED = {"habit": "by_habit", "speeds": "by_speeds", "habit_and_speeds": "by_both", "habit_in_classes": "by_classes"}
 LANE_ALONG = {"ahead": "", "ahead_and_behind": "both."}              # deviation D5 (womdcut/lane_match.py)
 LANE_WAYS = {"map": "", "place": ".place"}
@@ -973,6 +976,9 @@ def streets(n: Numbers, s: str) -> None:
     n.put(f"street.{s}.n", q["units"], count)
     n.put(f"street.{s}.others", q["others_on_the_unit_of_a_segment"], fix(0))
     n.put(f"street.{s}.largest", q["largest"], count)
+    if (q := f["streets_of_the_development_subset"]).value is not None:
+        n.put(f"shared.{s}.share", q[unit]["share"], percent())
+        n.put(f"shared.{s}.median", q[unit]["median"], fix(0))
     q = f["over"][unit]
     for name, k in STREETS.items():
         for outcome in ("",) if name in HYPOTHESES else ("completed", "attempts"):
@@ -998,7 +1004,7 @@ def streets(n: Numbers, s: str) -> None:
 
 
 def left(n: Numbers, s: str, x: Node, units: tuple[str, str]) -> None:
-    """womdcut/other_trips.py: every model with the larger of its errors over the two units, for the SDC and for the human followers ahead in its lane."""
+    """womdcut/other_trips.py: every model with the larger of its errors over the two units: D4's main comparison and by place, and D5's ratios."""
     def put(key: str, over: list[Node], log: str) -> None:
         if any(r.value is None or r[log].value is None for r in over):
             return
@@ -1007,19 +1013,24 @@ def left(n: Numbers, s: str, x: Node, units: tuple[str, str]) -> None:
         n.derive(f"{key}.or", math.exp(b), fix(2), f"exp of {source}")
         n.derive(f"{key}.ci", [math.exp(b - Z95 * se), math.exp(b + Z95 * se)], interval(2), f"95% interval of {source}")
 
+    ratios = [("added", "main", "sdc"), ("by_place", "place", "sdc"), *(("lane", k, name) for name, k in LANE_RATIOS.items())]
     for outcome in ("completed", "attempts"):
-        for rows, r in {"added": "main", "by_place": "place"}.items():
+        for rows, r, of in ratios:
             models = [x["over"][u][outcome][rows] for u in units]
-            for of, k in {"sdc": "", "own_ahead": ".ahead"}.items():
-                for held, h in HELD.items():
-                    if of in models[0][held]:
-                        key = f"left.{s}.{r}.{h}{k}{OUTCOMES[outcome]}"
-                        put(key, [m[held][of] for m in models], "log_odds_ratio")
-                        if held in CHANGED:
-                            put(f"{key}.change", [m[CHANGED[held]][of] for m in models], "log")
-    for of, k in {"sdc": "", "own_ahead": ".ahead"}.items():
-        for held in x["case"][of].value:
-            n.put(f"left.{s}.case.{HELD[held]}{k}", x["case"][of][held], str)
+            for held, h in HELD.items():
+                if held in models[0]:
+                    key = f"left.{s}.{r}.{h}{OUTCOMES[outcome]}"
+                    put(key, [m[held][of] for m in models], "log_odds_ratio")
+                    if held in CHANGED:
+                        put(f"{key}.change", [m[CHANGED[held]][of] for m in models], "log")
+        models = [x["over"][u][outcome]["by_place"] for u in units]
+        for held, h in APART.items():
+            for of, k in {"sdc": "with", "sdc_where_nobody_is_beside_it": "without"}.items():
+                if of in models[0][held]:
+                    put(f"left.{s}.place.{h}.{k}{OUTCOMES[outcome]}", [m[held][of] for m in models], "log_odds_ratio")
+    for rows, r in {"added": "main", "by_place": "place", "lane": "own"}.items():
+        for held in x["case"][rows].value:
+            n.put(f"left.{s}.case.{r}.{HELD[held]}", x["case"][rows][held]["case"], str)
 
 
 def shown(r: Node) -> bool:

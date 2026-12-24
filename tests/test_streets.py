@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from test_like_for_like import run, world
-from test_other_trips import trips
+from test_other_trips import in_d5, trips
 from test_other_trips import world as of_trips
 
 from womdcut import like_for_like as lfl
@@ -102,7 +102,8 @@ def on_file(se: float = 0.1, before: float = 0.1) -> tuple[dict, dict, dict]:
     odds = {"log_odds_ratio": 0.3, "se": se}
     lane = {"main": {o: odds for o in ("completed", "attempts")}, "lanes_to_the_kerb": {o: {"along_the_road": odds} for o in ("completed", "attempts")},
             "together": {"ahead": {"map": {o: {k: odds for k in ("lane", "beyond_the_lane", "sdc_vs_beside")} for o in ("completed", "attempts")}}}}
-    first = {o: {k: {"nothing": {"sdc": {**odds, "se": before}}} for k in ("added", "by_place")} for o in ("completed", "attempts")}
+    again = {**odds, "se": before}
+    first = {o: {**{k: {"nothing": {"sdc": again}} for k in ("added", "by_place")}, "lane": {"nothing": {k: again for k in ("lane", "beyond_the_lane", "sdc_vs_beside")}}} for o in ("completed", "attempts")}
     return {h: {"estimate": 0.2, "se": se} for h in ("H1", "H2", "H3", "H4", "H5")}, lane, first
 
 
@@ -110,7 +111,7 @@ def test_errors_over_segments_must_be_those_on_file():
     s = s65()
     assert s.differs(one_result(), *on_file()) == []
     assert set(s.differs(one_result(0.1001), *on_file())) == {"H1", "H2", "H3", "H4", "H5"} | {f"{k} ({o})" for k in ("added", "by_place", *s.LANE) for o in s.OUTCOMES}
-    assert s.differs(one_result(), *on_file(before=0.1001)) == [f"{k} ({o})" for o in s.OUTCOMES for k in ("added", "by_place")]
+    assert s.differs(one_result(), *on_file(before=0.1001)) == [f"{k} ({o})" for o in s.OUTCOMES for k in ("added", "by_place", *s.LANE)]
     none = one_result()
     none["alike"]["completed"]["lane"] = {"log_odds_ratio": None}
     assert s.differs(none, *on_file()) == ["lane (completed)"]
@@ -160,6 +161,12 @@ def test_a_segment_that_was_not_linked_is_an_error(tmp_path, monkeypatch):
     assert [v.nunique() for v in u.values()] == [3, 3, 3, 3, 2] and s.of_the_streets(u["street_1000_m"], np.array([1, 2, 3])) == {"units": 2, "others_on_the_unit_of_a_segment": 0.67, "largest": 2}
     with pytest.raises(SystemExit, match="1 segments are not"):
         s.units("x", np.array([1, 2, 4]))
+    assert s.SPLIT == "training_20s"                                                   # segments 1 and 3 of the confirmation part, 2 of the development subset
+    d.to_parquet(s.link_file(s.SPLIT))
+    shared = s.shared_streets(pd.DataFrame({"uid": [3, 2, 1], "dev": [False, True, False]}))
+    assert shared == {**{f"street_{c}_m": {"share": 0.0, "median": 0.0} for c in (100, 250, 500)}, "street_1000_m": {"share": 0.5, "median": 0.5}}
+    monkeypatch.setattr(s, "SPLIT", "validation_seg")
+    assert s.shared_streets(None) is None
 
 
 # ---- the same script: the excess ahead of the SDC at equal speeds ----------------------------------------------
@@ -218,11 +225,13 @@ def test_what_is_left_at_equal_habit_and_speeds_over_both_units():
     s, w = s65(), of_trips(1.0, 1200, seed=8, liked=0.6, slower=0.1)
     c, uid = trips(w), np.arange(1200)
     unit = {"segment": pd.Series(uid, index=uid), "street_250_m": pd.Series(uid // 5, index=uid)}
-    r = s.explained(c, unit)
-    assert set(r["over"]) == set(unit) and set(r["over"]["segment"]) == set(s.OUTCOMES) and set(r["over"]["segment"]["completed"]) == {"added", "by_place"}
-    read = [r["over"][k]["completed"]["by_place"] for k in unit]
-    assert r["case"]["sdc"] == {m: s.other_trips.case(read, m) for m in ("habit", "speeds", "habit_and_speeds")} and set(r["case"]) == {"sdc", "own_ahead"} and read[0]["habit"]["sdc"]["se"] != read[1]["habit"]["sdc"]["se"]
-    assert read[0]["habit"]["sdc"]["log_odds_ratio"] == read[1]["habit"]["sdc"]["log_odds_ratio"] < read[0]["nothing"]["sdc"]["log_odds_ratio"]
+    lane, weigh = in_d5(w, c)
+    r = s.explained(c, unit, {"segment": lane, "street_250_m": lane.assign(unit=lane["uid"] // 5)}, weigh)
+    assert set(r["over"]) == set(unit) and set(r["over"]["segment"]) == set(s.OUTCOMES) and set(r["over"]["segment"]["completed"]) == {"added", "by_place", "lane"} == set(r["case"])
+    for rows, of in (("added", "sdc"), ("by_place", "sdc"), ("lane", "lane")):
+        read = [r["over"][k]["completed"][rows] for k in unit]
+        assert r["case"][rows] == {m: s.other_trips.case(read, m, of) for m in ("habit", "speeds", "habit_and_speeds")} and read[0]["habit"][of]["se"] != read[1]["habit"][of]["se"]
+        assert read[0]["habit"][of]["log_odds_ratio"] == read[1]["habit"][of]["log_odds_ratio"] < read[0]["nothing"][of]["log_odds_ratio"]
     assert r["habits"]["sdc"]["share_in_the_lane"] > r["habits"]["human_beside_sdc"]["share_in_the_lane"] + 0.1
 
 

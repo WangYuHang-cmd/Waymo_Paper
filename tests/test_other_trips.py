@@ -9,6 +9,7 @@ import pytest
 from test_beside import count, near
 
 from womdcut import beside, clogit
+from womdcut import lane_match as lm
 from womdcut import like_for_like as lfl
 from womdcut import other_trips as ot
 from womdcut import record_loss as rl
@@ -64,9 +65,68 @@ def trips(w: dict, parts: int = 1) -> ot.Trips:
     return ot.Trips(by_beside, w["path"], w["table"], w["drive"])
 
 
+def letter(r: dict, model: str, of: str = "sdc") -> str:
+    return ot.case([r, r], model, of)["case"]
+
+
 @pytest.fixture(scope="module")
 def liked() -> ot.Trips:
     return trips(world(1.0, 6000, seed=1, liked=0.5))
+
+
+def in_d5(w: dict, c: ot.Trips) -> tuple[pd.DataFrame, dict]:
+    """The rows of D5's model of the lane with what is held, and their curves: of the two followers farther ahead (both at 30 m here, so that the place does not
+    tell the lane) one is in the SDC's lane, the other in that of the human beside the SDC or in a third."""
+    x = w["x"].assign(follower_id=w["rows"]["follower_id"], speed=w["rows"]["v_f"], lane=w["lane"], step=(w["x"]["t"] * 10).round().astype(int), lon=w["x"]["lon"].clip(upper=30.0))
+    beside_it = x[x["follower_id"] == 101].set_index(["uid", "step"])["lane"]
+    code = x.assign(code=np.where(x["follower_id"] == 102, 0, np.where(x["lane"] == beside_it.reindex(pd.MultiIndex.from_frame(x[["uid", "step"]])).to_numpy(), 1, 2)))
+    code = code.set_index(["uid", "step", "follower_id"])["code"]
+    g = x[x["follower_id"].isin((100, 101))].groupby(["uid", "follower_id"])
+    records = pd.DataFrame({"grid_t": g["t"].agg(list), "place_lon": g["lon"].agg(list), "place_lat": g["lat"].agg(list)}).reset_index().rename(columns={"follower_id": "object_id"})
+    records = records.assign(is_sdc=records["object_id"] == 100, with_sdc=[np.ones(INSTANTS, int)] * len(records))
+    acc: dict = {}
+    lm.collect(acc, x, records, lambda rows, _: code.reindex(pd.MultiIndex.from_frame(rows[["uid", "step", "follower_id"]])).to_numpy())
+    return c.held(lm.frames(acc)["together"]), {k: lm.curves(acc["records"], k) for k in lm.SOURCES}
+
+
+def test_the_habit_and_the_speeds_in_the_model_of_the_lane(liked) -> None:
+    rows, weigh = in_d5(world(1.0, 6000, seed=1, liked=0.5), liked)
+    r, old = ot.lane_models(rows, weigh, "completed"), lm.together(rows, weigh, lm.ALONG["ahead"], "map", "completed")
+    for k in ot.RATIOS:                                                                          # nothing held: D5's own numbers
+        assert r["nothing"][k]["log_odds_ratio"] == pytest.approx(old[k]["log_odds_ratio"], abs=1e-8) and r["nothing"][k]["se"] == pytest.approx(old[k]["se"], rel=1e-6)
+        assert near(r["habit"][k], 1.0, 0.15)
+    assert r["nothing"]["lane"]["log_odds_ratio"] > 0.3 and letter(r, "habit", "lane") == "b" and letter(r, "speeds", "lane") == "a"
+    left = liked.remains_in_the_lane(rows, weigh, draws=20)
+    assert set(left) == set(ot.RATIOS) and left["lane"]["log_without_the_habit"] > 0.3 and abs(left["lane"]["share_that_stays"]) < 0.2
+
+    w = world(1.4, 6000, seed=2, draws_in=1.6, slower=0.1)
+    r = ot.lane_models(*in_d5(w, trips(w)), "completed")
+    assert near(r["habit_and_speeds"]["lane"], 1.6, 0.15) and near(r["habit_and_speeds"]["sdc_vs_beside"], 1.4, 0.15) and near(r["habit_and_speeds"]["beyond_the_lane"], 1.4 / 1.6, 0.15)
+    assert letter(r, "habit", "lane") == "a" and r["by_speeds"]["sdc_vs_beside"]["log"] < -0.1 and abs(r["by_speeds"]["lane"]["log"]) < 0.05
+
+
+def test_the_change_of_a_ratio_of_the_lane_has_the_error_of_complete_refits() -> None:
+    w = world(1.0, 400, seed=6, liked=0.5)
+    rows, weigh = in_d5(w, trips(w))
+    got, unit = ot.lane_models(rows, weigh, "attempts"), rows["unit"].to_numpy()
+    kept = rows.loc[lm.together(rows, weigh, lm.ALONG["ahead"], "map", "attempts", models={"nothing": ()})["fits"]["nothing"]["rows"], "unit"].to_numpy()
+    logs = [ot.lane_models(rows[unit != u], weigh, "attempts") for u in np.unique(kept)]
+    n = len(logs)
+    for k in ot.RATIOS:
+        off = np.array([r["habit"][k]["log_odds_ratio"] - r["nothing"][k]["log_odds_ratio"] for r in logs]) - got["by_habit"][k]["log"]
+        assert got["by_habit"][k]["se"] == pytest.approx(math.sqrt((n - 1) / n * np.square(off).sum()), rel=0.06), k
+
+
+def test_where_nobody_is_beside_the_sdc() -> None:
+    w = world(1.5, 6000, seed=9, liked=0.3)
+    x = w["x"]
+    i = ~((x["group"] == 1) & (x["uid"] % 2 == 0)).to_numpy()                                   # in half of the segments
+    r = trips({**w, "x": x[i], "rows": w["rows"][i]}).models("by_place", "attempts")
+    for name in ("apart", "habit_and_speeds_apart"):
+        assert (near(r[name]["sdc"], 1.5, 0.15) and near(r[name]["sdc_where_nobody_is_beside_it"], 1.5, 0.15)) == (name != "apart"), name             # the lanes are liked
+        a, b = r[name]["sdc"]["log_odds_ratio"], r[name]["sdc_where_nobody_is_beside_it"]["log_odds_ratio"]
+        assert b - a == pytest.approx(r[name]["sdc_alone"]["log_odds_ratio"], abs=1e-9)
+    assert "sdc_alone" not in trips(w).models("added", "attempts")["apart"]                      # somebody is beside it at every instant that counts there
 
 
 def test_the_habit_takes_out_a_liking_for_the_lanes_that_the_sdc_takes(liked) -> None:
@@ -77,14 +137,14 @@ def test_the_habit_takes_out_a_liking_for_the_lanes_that_the_sdc_takes(liked) ->
         odds = [r["habit_in_classes"][k]["log_odds_ratio"] for k in ot.CLASSES]                    # four classes do nearly as much as the slope
         assert near(r["habit_in_classes"]["sdc"], 1.0, 0.25) and 0.1 < odds[0] < odds[1] < odds[2] and r["by_classes"]["sdc"]["log"] < 0.7 * r["by_habit"]["sdc"]["log"]
     assert r["own_lane"]["own_ahead"]["log_odds_ratio"] > 0.3 and near(r["habit"]["own_ahead"], 1.0, 0.15) and r["by_habit"]["own_ahead"]["log"] < -0.25
-    assert ot.case([r, r], "habit") == ot.case([r, r], "habit", "own_ahead") == "b" and ot.case([r, r], "speeds") == ot.case([r, r], "speeds", "own_ahead") == "a"
-    assert ot.case([r, r], "habit", "own_behind") == "c"                                          # nobody is there
+    assert letter(r, "habit") == letter(r, "habit", "own_ahead") == "b" and letter(r, "speeds") == letter(r, "speeds", "own_ahead") == "a"
+    assert letter(r, "habit", "own_behind") == "c"                                                # nobody is there
 
 
 def test_an_effect_of_the_sdc_is_not_taken_for_its_lane() -> None:
     r = trips(world(1.4, 6000, seed=2, draws_in=1.6)).models("by_place", "completed")
     assert near(r["nothing"]["sdc"], 1.4) and near(r["habit"]["sdc"], 1.4, 0.15) and near(r["habit"]["own_ahead"], 1.6, 0.15) and near(r["habit"]["habit"], 1.0, 0.15)
-    assert ot.case([r, r], "habit") == ot.case([r, r], "habit", "own_ahead") == "a"
+    assert letter(r, "habit") == letter(r, "habit", "own_ahead") == "a"
 
 
 def test_the_speeds_and_both() -> None:
@@ -188,14 +248,14 @@ def test_the_habit_tells_the_lane_of_the_sdc(liked) -> None:
 
 def test_what_a_liking_leaves_in_the_odds_ratio(liked) -> None:
     r = liked.remains(draws=20)
-    assert r["draws"] == 20 and r["log_without_the_habit"] > 0.4 and -0.1 < r["share_that_stays"] < 0.2 and r["se"]["habit"] < 0.03
+    assert r["draws"] == 20 and r["log_without_the_habit"] > 0.4 and -0.1 < r["share_that_stays"] < 0.2 and r["se"]["with_it"] < 0.03
 
 
 def test_no_event_gives_no_number() -> None:
     w = world(1.0, 20, seed=7)
     c = trips({**w, "x": w["x"].assign(y=0, need=np.nan, line=np.nan)})               # attempts alone
     r = c.models("by_place", "completed")
-    assert r["habit"]["sdc"]["log_odds_ratio"] is None and r["by_habit"]["sdc"] is None and ot.case([r, r], "habit") == "c"
+    assert r["habit"]["sdc"]["log_odds_ratio"] is None and r["by_habit"]["sdc"] is None and ot.case([r, r], "habit") == {"case": "c", "above_1_as_it_is": None}
     assert c.models("by_place", "attempts")["habit"]["sdc"]["log_odds_ratio"] is not None
 
 
@@ -203,10 +263,14 @@ def test_the_case_goes_by_the_larger_of_two_errors() -> None:
     def r(log: float, se: float, change: float, of: float) -> dict:
         return {m: {"sdc": {"log_odds_ratio": log, "se": se}} for m in ("habit", "habit_and_speeds")} | {k: {"sdc": {"log": change, "se": of}} for k in ("by_habit", "by_both")}
 
+    def read(m: str, *over: dict) -> tuple[str, bool]:
+        q = ot.case(list(over), m)
+        return q["case"], q["above_1_as_it_is"]
+
     for m in ("habit", "habit_and_speeds"):
-        assert ot.case([r(0.3, 0.1, -0.1, 0.02), r(0.3, 0.12, -0.1, 0.03)], m) == "a"
-        assert ot.case([r(0.27, 0.12, -0.05, 0.02)], m) == "a" and ot.case([r(0.27, 0.12, -0.1, 0.02)], m) == "b"      # 0.27 - 0.235 = 0.035: more than half of 0.05, not of 0.1
-        assert ot.case([r(0.3, 0.1, -0.1, 0.02), r(0.3, 0.16, -0.1, 0.03)], m) == "b" and ot.case([r(0.1, 0.1, -0.1, 0.02), r(0.1, 0.1, -0.1, 0.06)], m) == "c"
+        assert read(m, r(0.3, 0.1, -0.1, 0.02), r(0.3, 0.12, -0.1, 0.03)) == ("a", True) and read(m, r(0.3, 0.1, 0.1, 0.02)) == ("a", True)
+        assert read(m, r(0.27, 0.12, -0.05, 0.02)) == ("a", True) and read(m, r(0.27, 0.12, -0.1, 0.02)) == ("b", True)      # 0.27 - 0.235 = 0.035: more than half of 0.05, not of 0.1
+        assert read(m, r(0.3, 0.1, -0.1, 0.02), r(0.3, 0.16, -0.1, 0.03)) == ("b", False) and read(m, r(0.1, 0.1, -0.1, 0.02), r(0.1, 0.1, -0.1, 0.06)) == ("c", False)
 
 
 def test_the_rows_are_those_of_the_estimators_on_file(liked) -> None:
