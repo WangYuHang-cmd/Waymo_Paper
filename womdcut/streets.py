@@ -9,8 +9,7 @@ Read are the maps and the SDC's own path and heading: no other vehicle, no lane 
 
     table(split)               uid, frame, x_m, y_m, heading of every scenario of the split in the store
     stretches(table, cell_m)   uid -> the number of its stretch of street
-    lane_table(split, table)   uid, lane, road_lane: the lanes outside junctions near the SDC's path by their number on the map of the segment, and a number
-                               that is the same in every segment that shows the lane
+    path_table(split, table)   uid, step, x_cm, y_cm, heading: the SDC's path in common coordinates (womdcut.other_trips)
 
 A segment whose map has too few lanes to be told has a frame, and so a stretch, of its own.
 """
@@ -22,14 +21,13 @@ import numpy as np
 import pandas as pd
 
 from womdcut import store
+from womdcut.opportunity import STEP_EVERY
 from womdcut.scenario import KIND_LANE, LANE_FREEWAY, LANE_SURFACE_STREET, ScenarioArrays
 
 LEAST = 5                 # lanes of different shapes that two segments must show at one shift
 POINTS = 20               # points of a lane, 0.5 m apart, from which on its shape counts: shorter ones look alike
 SHIFT = 60                # cm, half the width of the square within which shifts are taken as one, and a little
 SAME = 100                # cm, within which a lane of a shape is one that is known already
-REACH = 80.0              # m: lanes that pass closer than this to the SDC's path (a cutter of H1's rows is at most 60 m from the SDC)
-ONE_LANE = 50             # cm: the starts of one lane, and its ends, lie closer than this to each other in the segments that show it
 MIX = np.array([1000003, 998244353, 1000000007, 2147483647, 6700417], dtype=np.uint64)
 
 
@@ -133,56 +131,20 @@ def table(split: str) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=["uid", "frame", "x_m", "y_m", "heading"])
 
 
-def lanes_near(s: ScenarioArrays) -> np.ndarray:
-    """[lanes, 5], int64: the number on the map of each lane outside junctions that passes within REACH of the SDC's path, and where it starts and ends (x, y,
-    x, y in cm)."""
-    m, i = s.map, s.sdc_track_index
-    if m is None:
-        return np.zeros((0, 5), dtype=np.int64)
-    lanes = np.flatnonzero((m.kind == KIND_LANE) & np.isin(m.subtype, (LANE_FREEWAY, LANE_SURFACE_STREET)) & ~m.interpolating & (m.n_pts >= 2))
-    if not len(lanes):
-        return np.zeros((0, 5), dtype=np.int64)
-    first, n, p = m.pt_start[lanes], m.n_pts[lanes], m.points[:, :2].astype(np.float64)
-    thin = [np.append(np.arange(a, a + k, 4), a + k - 1) for a, k in zip(first, n, strict=True)]        # a point every 2 m, and the last
-    path = s.xyz[i, s.valid[i], :2].astype(np.float64)[::5]
-    away = np.sqrt(((p[np.concatenate(thin)][:, None] - path[None]) ** 2).sum(-1).min(1))
-    close = np.minimum.reduceat(away, np.cumsum([0, *map(len, thin[:-1])])) <= REACH
-    ends = np.column_stack([p[first], p[first + n - 1]]) + np.tile(s.origin[:2], 2)
-    return np.column_stack([m.feat_id[lanes], np.rint(ends * 100).astype(np.int64)])[close]
-
-
-def same_lanes(frame: np.ndarray, ends: np.ndarray) -> np.ndarray:
-    """A number for each row of ends [rows, 4] (common coordinates in cm): the same for rows of one frame whose starts and whose ends form chains with steps of
-    at most ONE_LANE in either coordinate."""
-    code = np.unique(frame, return_inverse=True)[1].astype(np.int32)
-    for v in (*ends.T, *ends.T):                                                           # twice: a later coordinate can part what an earlier one had joined
-        order = np.lexsort((v, code))
-        new = np.append(True, (np.diff(v[order]) > ONE_LANE) | (np.diff(code[order]) != 0)) if len(v) else np.zeros(0, dtype=bool)
-        code[order] = np.cumsum(new, dtype=np.int32) - 1
-    return code.astype(np.int64)
-
-
-def lane_rows(split: str, d: pd.DataFrame, parts: list[int]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """uid [rows], lane [rows] and ends [rows, 4] (int32, common coordinates in cm) of the lanes_near() every scenario of these parts of `split`; d: its table()."""
-    at, uid, lane, ends = d.set_index("uid"), [], [], []
-    for part in parts:
-        for s in store.read_part(split, part):
-            own, there, q = place_of(s), at.loc[int(s.uid)], lanes_near(s)
-            uid.append(np.full(len(q), int(s.uid), dtype=np.int64))
-            lane.append(q[:, 0])
-            ends.append((q[:, 1:] + np.tile(np.rint([there["x_m"] * 100 - own[0], there["y_m"] * 100 - own[1]]).astype(np.int64), 2)).astype(np.int32))
-    uid = np.concatenate(uid)                                                              # one after the other: a split has millions of rows
-    lane = np.concatenate(lane)
-    return uid, lane, np.concatenate(ends)
-
-
-def numbered(d: pd.DataFrame, uid: np.ndarray, lane: np.ndarray, ends: np.ndarray) -> pd.DataFrame:
-    return pd.DataFrame({"uid": uid, "lane": lane, "road_lane": same_lanes(d.set_index("uid")["frame"].reindex(uid).to_numpy(), ends)})
-
-
-def lane_table(split: str, d: pd.DataFrame) -> pd.DataFrame:
-    """uid, lane and road_lane (see above) of every scenario of `split`; d: its table()."""
-    return numbered(d, *lane_rows(split, d, store.list_parts(split)))
+def path_table(split: str, d: pd.DataFrame, parts: list[int] | None = None) -> pd.DataFrame:
+    """uid, step (0.1 s), x_cm, y_cm (common coordinates of its frame) and heading of the SDC at the instants of the opportunity rows (every STEP_EVERY frames, with
+    the time that the file gives for the frame) in every scenario of `split`, or of these parts of it; d: its table()."""
+    at, out = d.set_index("uid"), []
+    for part in store.list_parts(split) if parts is None else parts:
+        for s in store.read_part(split, part, with_map=False):
+            i, own, there = s.sdc_track_index, place_of(s), at.loc[int(s.uid)]
+            step = np.rint(s.timestamps.astype(np.float64) * 10).astype(np.int64)
+            on = np.arange(0, len(step), STEP_EVERY)
+            on = on[s.valid[i, on]]
+            xy = (s.xyz[i, on, :2].astype(np.float64) + s.origin[:2]) * 100 + [there["x_m"] * 100 - own[0], there["y_m"] * 100 - own[1]]
+            out.append(pd.DataFrame({"uid": np.full(len(on), int(s.uid), dtype=np.int64), "step": step[on].astype(np.int16), "x_cm": np.rint(xy[:, 0]).astype(np.int32),
+                                     "y_cm": np.rint(xy[:, 1]).astype(np.int32), "heading": s.heading[i, on].astype(np.float32)}))
+    return pd.concat(out, ignore_index=True)
 
 
 def stretches(d: pd.DataFrame, cell_m: float) -> pd.Series:

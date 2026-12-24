@@ -2,30 +2,28 @@
 
 The comparisons of followers that are recorded alike (womdcut.like_for_like) set the SDC against human followers at the same instant. These drive in
 other lanes, and drivers may like the lane that the SDC keeps to, whoever drives in it. WOMD's vehicles pass the same streets on many trips, and
-womdcut.streets gives a lane of the map one number in all segments that show it. So the lanes that the SDC takes on OTHER trips are known.
+womdcut.streets brings the segments into common coordinates. So it is known where the SDC drives at the place of a follower on OTHER trips.
 
 ROWS      those of womdcut.beside: near rows outside junctions of the SDC and of the human followers that drive with it, at the instants with a cut-in or
           an attempt ahead of one of them. `added`: the SDC and those beside it. `by_place`: all, with their place along the road.
 HELD      what is held constant beside the bands of H1 (and the place):
-            habit     how often the SDC is in the lane of the follower on other trips, log((S + 1) / (H + 1)): S counts the segments of other drives
-                      (womdcut.drives) in which the SDC is in this lane while a human follower is beside it, H those in which a human follower is in this
-                      lane beside the SDC. Places alone are counted, no cut-in. Whatever drivers like about the lanes themselves, whether they are
-                      liked more where the SDC drives is told by this number alone, as with a propensity score: at equal habit the SDC is in one
-                      lane rather than in its neighbour for reasons of the trip. The number is known with an error, so a part of such a liking stays
-                      (remains()).
-            own_lane  in `by_place` with the habit: a human follower farther along the road in the lane in which the SDC is now (by the distance across its
-                      heading, as in D4's control). If the SDC draws drivers into its lane ahead of these followers too, this is not taken for the lane.
+            habit     how often the SDC is in the lane of the follower when it passes there on other trips, log((S + 1) / (T + LANES)): T counts the segments of
+                      other drives (womdcut.drives) whose path passes the follower's place in the direction of the SDC, at most ROAD m aside of it, S those
+                      whose path is at most HALF m aside. Of two lanes at one place the difference of the two is the log odds that the SDC takes the one rather
+                      than the other, a propensity score: whatever drivers like about the lanes themselves, at equal habit the SDC is in one of them rather
+                      than in the other for reasons of the trip. Only the SDC's own path is read for it, no other vehicle and no cut-in. It is known
+                      with an error, and nothing is known where no other trip passes, so a part of such a liking stays (remains()).
+            own_lane  in `by_place`: a human follower farther along the road in the lane in which the SDC is now (by the distance across its heading, as in D4's
+                      control). If the SDC draws drivers into its lane ahead of these followers too, this is not taken for a habit.
             speeds    the follower's less the cutter's, with one slope above 0 and one below, and the cutter's (womdcut.beside, SPEEDS HELD)
 MODELS    `nothing`, `own_lane`, `habit` (with own_lane), `speeds` (with own_lane), `habit_and_speeds`
 Each gives the odds ratio of the SDC against the human followers beside it and, for `by_place`, of a human follower in the SDC's lane against one in another
 lane at the same place. The difference of the log of two models, fitted to the same rows, has the standard error of the one-step jackknife (clogit.moves).
 
-    acc = {}
-    for each part of whole scenarios:   collect(acc, rows, x)               beside womdcut.beside.collect(near, rows, x, ...)
-    c = Trips(near, acc, lanes, drive, cluster)      lanes: streets.lane_table; drive: uid -> its drive; cluster: uid -> unit of the standard errors
-        .models(rows, outcome)      MODELS, and the change that the habit and the speeds make
-        .habits()                   how the SDC and those beside it are spread over the habit, and on how many other trips their lanes were seen
-        .remains(draws)             how much of a liking for the SDC's lanes the habit leaves in the odds ratio: simulated cut-ins on the rows
+    c = Trips(near, path, table, drive)      near: of womdcut.beside.collect; path, table: of womdcut.streets, for all segments of the split; drive: uid -> its drive
+        .models(rows, outcome, cluster)      MODELS, and the change that the habit and the speeds make; cluster: uid -> unit of the standard errors
+        .habits()                            how the SDC and those beside it are spread over the habit, and on how many other trips their places were passed
+        .remains(draws)                      how much of a liking for the SDC's lanes the habit leaves in the odds ratio: simulated cut-ins on the rows
 """
 from __future__ import annotations
 
@@ -33,64 +31,96 @@ import math
 
 import numpy as np
 import pandas as pd
+from scipy.spatial import cKDTree
 
 from womdcut import beside, clogit
 from womdcut import like_for_like as lfl
 from womdcut import record_loss as rl
 
-ONE = 1.0                                                                            # segment, added to both numbers of the habit
+ONE, LANES = 1.0, 3.0                       # trips, added to S and to T: without other trips a lane is one of three
+HALF, ROAD = 1.75, 15.0                     # m aside of a follower: in its lane; on its road
+APART, TURNED = 4.0, math.pi / 3            # m along a path between its points; how far the direction of a trip may be from that of the SDC now
+CHUNK = 400                                 # rows looked up at once
 MODELS = {"nothing": (), "own_lane": ("own_lane",), "habit": ("own_lane", "habit"), "speeds": ("own_lane", *beside.PACE),
           "habit_and_speeds": ("own_lane", "habit", *beside.PACE)}
 CHANGES = {"by_habit": ("habit", "own_lane"), "by_speeds": ("speeds", "own_lane"), "by_both": ("habit_and_speeds", "own_lane")}
 ROWS = {"added": "beside", "by_place": "along_the_road"}                              # of womdcut.beside
 
 
-def collect(acc: dict, rows: pd.DataFrame, x: pd.DataFrame) -> None:
-    """Add one part (whole scenarios): in which lanes the SDC and the human followers beside it are, at the instants with both. rows: opportunity rows; x: the
-    same rows as like_for_like.collect takes them."""
-    i = ((x["junction"] == 0) & (x["near"] == 1) & lfl.followers(x, "beside_sdc")).to_numpy()
-    d = pd.DataFrame({"uid": x["uid"].to_numpy(np.int64)[i], "step": np.rint(x["t"].to_numpy(float)[i] * 10).astype(np.int64), "sdc": x["sdc"].to_numpy(np.int64)[i],
-                      "lane": rows["lane_b"].to_numpy(np.int64)[i]})
-    kinds = d.groupby(["uid", "step"])["sdc"]
-    acc.setdefault("places", []).append(d.loc[(kinds.transform("max") == 1) & (kinds.transform("min") == 0), ["uid", "lane", "sdc"]].drop_duplicates())
+def along(path: pd.DataFrame) -> pd.DataFrame:
+    """uid, x, y (m), heading: a point every APART m along each path, and its first."""
+    p = path.sort_values(["uid", "step"], kind="stable")
+    uid, xy, heading = p["uid"].to_numpy(), p[["x_cm", "y_cm"]].to_numpy(float) / 100, p["heading"].to_numpy(float)
+    new = np.append(True, uid[1:] != uid[:-1])
+    way = np.where(new, 0.0, np.hypot(*np.diff(xy, axis=0, prepend=xy[:1]).T)).cumsum()
+    way -= way[new][np.cumsum(new) - 1]                                                         # m since the first point of its segment
+    a = np.flatnonzero(~new) - 1                                                                 # from each point to the next one of its segment
+    low, high = np.floor(way[a] / APART).astype(np.int64), np.floor(way[a + 1] / APART).astype(np.int64)
+    n = high - low
+    i = np.repeat(a, n)
+    mark = (np.repeat(low, n) + 1 + np.arange(n.sum()) - np.repeat(np.cumsum(n) - n, n)) * APART
+    part = ((mark - way[i]) / np.maximum(way[i + 1] - way[i], 1e-9)).clip(0, 1)
+    points = np.concatenate([xy[new], xy[i] + part[:, None] * (xy[i + 1] - xy[i])])
+    return pd.DataFrame({"uid": np.concatenate([uid[new], uid[i]]), "x": points[:, 0], "y": points[:, 1],
+                         "heading": np.concatenate([heading[new], np.where(part < 0.5, heading[i], heading[i + 1])])})
 
 
-def numbers(lanes: pd.DataFrame, uid: np.ndarray, lane: np.ndarray) -> np.ndarray:
-    """The road_lane of each lane of a segment, -1 for one that has none: nothing is known of it from other trips."""
-    known = lanes.drop_duplicates(["uid", "lane"]).set_index(["uid", "lane"])["road_lane"]
-    return known.reindex(pd.MultiIndex.from_arrays([uid, lane]), fill_value=-1).to_numpy(np.int64)
+def places(rows: pd.DataFrame, path: pd.DataFrame) -> pd.DataFrame:
+    """x, y (m) of the follower of each row (uid, step, lon, lat) and the heading of the SDC at its instant, in common coordinates."""
+    d = rows[["uid", "step", "lon", "lat"]].merge(path, on=["uid", "step"], how="left", validate="many_to_one")
+    if d["heading"].isna().any():
+        raise ValueError(f"{int(d['heading'].isna().sum())} rows without a point of the SDC's path")
+    h, lon, lat = (d[k].to_numpy(float) for k in ("heading", "lon", "lat"))
+    return pd.DataFrame({"x": d["x_cm"].to_numpy() / 100 + lon * np.cos(h) - lat * np.sin(h), "y": d["y_cm"].to_numpy() / 100 + lon * np.sin(h) + lat * np.cos(h), "heading": h})
 
 
-def on_other_trips(places: pd.DataFrame, road: np.ndarray, drive: np.ndarray | None) -> np.ndarray:
-    """[rows, 2]: in how many segments of other drives the SDC was in the lane `road`, and in how many a human follower beside it (drive None: of all drives).
-    places: uid, road, drive, sdc."""
-    def tally(keys: pd.Series, of: np.ndarray) -> np.ndarray:
-        return keys.value_counts().reindex(of, fill_value=0).to_numpy(float)
+def on_other_trips(at: pd.DataFrame, points: pd.DataFrame, half: pd.Series) -> np.ndarray:
+    """[rows, 2, 2]: by the half of the drives, S and T (see HELD) of the followers `at` (x, y, heading, frame, drive). points: along(), with frame and drive;
+    half: drive -> 0 or 1."""
+    def xyz(d: pd.DataFrame) -> np.ndarray:
+        return np.column_stack([d["x"], d["y"], d["frame"].to_numpy(float) * 1e6])           # frames are 1,000 km apart
 
-    out, many = [], 1 + int(np.concatenate([places["drive"].to_numpy(np.int64), [0] if drive is None else drive]).max(initial=0))
-    for v in (1, 0):
-        q = places[(places["sdc"] == v) & (places["road"] >= 0)].drop_duplicates(["uid", "road"])
-        own = 0.0 if drive is None else tally(q["road"] * many + q["drive"], road * many + drive)
-        out.append((tally(q["road"], road) - own) * (road >= 0))
-    return np.stack(out, axis=1)
+    out = np.zeros((len(at), 2, 2))
+    if not len(points) or not len(at):
+        return out
+    tree, where = cKDTree(xyz(points)), xyz(at)
+    px, py, ph = (points[k].to_numpy(float) for k in ("x", "y", "heading"))
+    pu, pd_ = (points[k].to_numpy(np.int64) for k in ("uid", "drive"))
+    ax, ay, ah, ad = *(at[k].to_numpy(float) for k in ("x", "y", "heading")), at["drive"].to_numpy(np.int64)
+    of_drive = half.reindex(pd_).to_numpy(np.int64)
+    for start in range(0, len(at), CHUNK):
+        found = tree.query_ball_point(where[start:start + CHUNK], math.hypot(ROAD, APART), return_sorted=False)
+        r, p = np.repeat(np.arange(start, start + len(found)), [len(f) for f in found]), np.concatenate([np.asarray(f, dtype=np.int64) for f in found])
+        keep = (pd_[p] != ad[r]) & (np.abs((ph[p] - ah[r] + math.pi) % (2 * math.pi) - math.pi) < TURNED)
+        r, p = r[keep], p[keep]
+        dx, dy, c, s = ax[r] - px[p], ay[r] - py[p], np.cos(ph[p]), np.sin(ph[p])
+        on, aside = np.abs(dx * c + dy * s), np.abs(dy * c - dx * s)
+        order = np.lexsort((on, pu[p], r))                                                    # the point of each trip that is nearest along its path
+        first = order[np.append(True, (np.diff(r[order]) != 0) | (np.diff(pu[p][order]) != 0))] if len(order) else order
+        first = first[(on[first] <= 0.75 * APART) & (aside[first] <= ROAD)]
+        for v, m in ((0, aside[first] <= HALF), (1, np.ones(len(first), dtype=bool))):
+            np.add.at(out, (r[first][m], of_drive[p[first]][m], v), 1.0)
+    return out
 
 
 def habit(trips: np.ndarray) -> np.ndarray:
-    return np.log((trips[:, 0] + ONE) / (trips[:, 1] + ONE))
+    """From S and T in the last axis."""
+    return np.log((trips[..., 0] + ONE) / (trips[..., 1] + LANES))
 
 
 class Trips:
-    def __init__(self, near: dict, acc: dict, lanes: pd.DataFrame, drive: pd.Series, cluster: pd.Series | None = None) -> None:
-        places = pd.concat(acc["places"], ignore_index=True)
-        self.places = places.assign(road=numbers(lanes, places["uid"].to_numpy(), places["lane"].to_numpy()), drive=drive.reindex(places["uid"]).to_numpy())
-        x = pd.concat(near["rows"], ignore_index=True)
-        road, of = numbers(lanes, x["uid"].to_numpy(), x["lane"].to_numpy()), drive.reindex(x["uid"]).to_numpy()
-        trips = on_other_trips(self.places, road, of)
+    def __init__(self, near: dict, path: pd.DataFrame, table: pd.DataFrame, drive: pd.Series, seed: int = 1) -> None:
+        x, frame = pd.concat(near["rows"], ignore_index=True), table.set_index("uid")["frame"]
+        points = along(path)
+        points, at = (d.assign(frame=frame.reindex(u).to_numpy(), drive=drive.reindex(u).to_numpy()) for d, u in ((points, points["uid"]), (places(x, path), x["uid"])))
+        drives = np.unique(np.concatenate([points["drive"], at["drive"]]))
+        self.half = pd.Series(np.random.default_rng(seed).integers(0, 2, len(drives)), index=drives)
+        self.trips = on_other_trips(at, points, self.half)                                     # [rows, half of the drives, S and T]
         faster = np.rint((x["speed"] - x["v_c"]).to_numpy(float).clip(-beside.FASTER, beside.FASTER) / beside.FINE) * beside.FINE
-        place = lfl.places(x)
-        self.comparison = beside.Comparison({**near, "rows": [x]}, cluster)
+        place, trips = lfl.places(x), self.trips.sum(1)
+        self.comparison = beside.Comparison({**near, "rows": [x]})
         self.rows = self.comparison.rows.assign(
-            road=road, drive=of, place=place, sdc_there=trips[:, 0], human_there=trips[:, 1], habit=habit(trips),
+            drive=at["drive"].to_numpy(), place=place, in_lane=trips[:, 0], on_road=trips[:, 1], habit=habit(trips),
             own_lane=((place > 2) & (np.abs(x["lat"].to_numpy(float)) < rl.BESIDE_LAT)).astype(float),
             **dict(zip(beside.PACE, (faster.clip(min=0.0), faster.clip(max=0.0), np.rint(x["v_c"].to_numpy(float)).clip(0, beside.OWN - 1)), strict=True)))
 
@@ -101,8 +131,12 @@ class Trips:
         i = i[lfl.useful(self.rows["now"].to_numpy(np.int64)[i], self.rows["place"].to_numpy()[i], event[i])]
         return self.rows.iloc[i], event[i].astype(float), (event * w)[i]
 
-    def models(self, rows: str, outcome: str) -> dict:
+    def models(self, rows: str, outcome: str, cluster: pd.Series | None = None) -> dict:
         x, events, weighted = self.among(rows, outcome)
+        if cluster is not None:
+            x = x.assign(unit=pd.factorize(cluster.reindex(x["uid"]))[0])
+            if (x["unit"] < 0).any():
+                raise ValueError("a segment of the rows has no unit")
         fits = {name: fit(x, weighted, held) for name, held in MODELS.items()}
         out = {"events": {k: int(events[m].sum()) for k, m in (("sdc", x["place"] == 0), ("human_beside_sdc", x["place"] == 1), ("human_elsewhere", x["place"] > 1))}}
         for name, (r, names) in fits.items():
@@ -114,36 +148,35 @@ class Trips:
         return out
 
     def habits(self) -> dict:
-        x, out = self.rows, {"places": {"segments": int(self.places["uid"].nunique()), "lanes": int(self.places["road"].nunique())},
-                             "rows_whose_lane_has_no_number": round(float((self.rows["road"] < 0).mean()), 4)}
+        """By kind of follower, over the rows: the habit, the share of the other trips past the place that were in the lane, and how many passed there."""
+        x, out = self.rows, {}
         for name, i in (("sdc", x["place"] == 0), ("human_beside_sdc", x["place"] == 1), ("human_elsewhere", x["place"] > 1)):
             q = x[i.to_numpy()]
-            seen = q["sdc_there"] + q["human_there"]
+            passed = q[q["on_road"] > 0]
             out[name] = {"rows": len(q), "habit_mean": round(float(q["habit"].mean()), 3), "habit_sd": round(float(q["habit"].std()), 3),
-                         "other_segments_median": float(seen.median()), "without_any": round(float((seen == 0).mean()), 4)}
+                         "share_in_the_lane": round(float((passed["in_lane"] / passed["on_road"]).mean()), 3), "other_trips_median": float(q["on_road"].median()),
+                         "without_another_trip": round(float((q["on_road"] == 0).mean()), 4)}
         return out
 
-    def remains(self, rows: str = "by_place", outcome: str = "attempts", draws: int = 60, single: float = 0.9, seed: int = 1) -> dict:
+    def remains(self, rows: str = "by_place", outcome: str = "attempts", draws: int = 60, seed: int = 1) -> dict:
         """The odds ratio of the SDC with simulated cut-ins on which it has no effect, but drivers like the lanes in which it drives on trips of one half of
-        the drives, and single lanes besides (a normal draw for each, standard deviation `single`). The rows and their habit are those of the other half,
-        so nothing of a trip is both in the liking and in the habit. For either half in turn, the mean of the logs over the draws, with and without
-        the habit."""
-        x = self.among(rows, outcome)[0]
-        half = pd.Series(np.random.default_rng(seed).integers(0, 2, self.places["drive"].max() + 1))
-        rng, found = np.random.default_rng(seed + 1), {k: [] for k in ("own_lane", "habit")}
-        plain = fit(x, self.among(rows, outcome)[2], MODELS["own_lane"])
+        the drives: their log odds rise with the habit there, one for one. The rows and the habit that is held constant are those of the other half, so
+        nothing of a trip is both in the liking and in the habit. For either half in turn, the mean of the logs over the draws with and without the
+        habit held. With all drives the habit is known better than from half of them, so `share_that_stays` is, if anything, too large."""
+        i = pd.Series(np.arange(len(self.rows)), index=self.rows.index)
+        x, _, w = self.among(rows, outcome)
+        trips, of = self.trips[i.loc[x.index].to_numpy()], self.half.reindex(x["drive"]).to_numpy()
+        rng, found = np.random.default_rng(seed), {k: [] for k in ("own_lane", "habit")}
+        plain, names = fit(x, w, MODELS["own_lane"])
         for h in (0, 1):
-            here = x[(half.reindex(x["drive"]) == h).to_numpy()]
-            there, others = (self.places[(half.reindex(self.places["drive"]) == v).to_numpy()] for v in (1 - h, h))
-            z = habit(on_other_trips(there, here["road"].to_numpy(), None))
-            here = here.assign(habit=habit(on_other_trips(others, here["road"].to_numpy(), here["drive"].to_numpy())))
-            base = design(here, MODELS["own_lane"], plain[1])[:, 1:] @ np.nan_to_num(plain[0]["beta"][1:])          # the SDC as one beside it
-            lane, now = np.unique(here["road"], return_inverse=True)[1], np.unique(here["now"], return_inverse=True)[1]
+            here = x[of == h].assign(habit=habit(trips[of == h, h]))
+            base = design(here, MODELS["own_lane"], names)[:, 1:] @ np.nan_to_num(plain["beta"][1:])                # the SDC as one beside it
+            now = np.unique(here["now"], return_inverse=True)[1]
             order = np.argsort(now, kind="stable")
             first = np.flatnonzero(np.diff(now[order], prepend=-1))
+            odds = np.exp(base + habit(trips[of == h, 1 - h]))[order]
+            total = np.cumsum(odds)
             for _ in range(draws // 2):
-                odds = np.exp(base + z + rng.normal(0.0, single, lane.max() + 1)[lane])[order]
-                total = np.cumsum(odds)
                 at = np.searchsorted(total, np.append(0.0, total[first[1:] - 1]) + rng.random(len(first)) * np.add.reduceat(odds, first))
                 drawn = np.bincount(order[np.minimum(at, len(order) - 1)], minlength=len(here)).astype(float)
                 for name in found:

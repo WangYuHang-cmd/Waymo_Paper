@@ -9,10 +9,15 @@ import numpy as np
 import pandas as pd
 import pytest
 from test_like_for_like import run, world
+from test_other_trips import trips
+from test_other_trips import world as of_trips
 
 from womdcut import like_for_like as lfl
 from womdcut import record_loss as rl
 from womdcut import streets, synth
+from womdcut.attempts import vehicle_records
+from womdcut.kinematics import smooth
+from womdcut.opportunity import STEP_EVERY
 from womdcut.proto_io import parse_scenario
 
 
@@ -92,17 +97,20 @@ def one_result(se: float = 0.1) -> dict:
             "alike": {o: {k: dict(odds) for k in ("added", "by_place", "lane", "beyond_the_lane", "sdc_vs_beside")} for o in ("completed", "attempts")}}
 
 
-def on_file(se: float = 0.1) -> tuple[dict, dict]:
+def on_file(se: float = 0.1, before: float = 0.1) -> tuple[dict, dict, dict]:
+    """The two files, and what womdcut.other_trips gives before anything is held."""
     odds = {"log_odds_ratio": 0.3, "se": se}
     lane = {"main": {o: odds for o in ("completed", "attempts")}, "lanes_to_the_kerb": {o: {"along_the_road": odds} for o in ("completed", "attempts")},
             "together": {"ahead": {"map": {o: {k: odds for k in ("lane", "beyond_the_lane", "sdc_vs_beside")} for o in ("completed", "attempts")}}}}
-    return {h: {"estimate": 0.2, "se": se} for h in ("H1", "H2", "H3", "H4", "H5")}, lane
+    first = {o: {k: {"nothing": {"sdc": {**odds, "se": before}}} for k in ("added", "by_place")} for o in ("completed", "attempts")}
+    return {h: {"estimate": 0.2, "se": se} for h in ("H1", "H2", "H3", "H4", "H5")}, lane, first
 
 
 def test_errors_over_segments_must_be_those_on_file():
     s = s65()
     assert s.differs(one_result(), *on_file()) == []
     assert set(s.differs(one_result(0.1001), *on_file())) == {"H1", "H2", "H3", "H4", "H5"} | {f"{k} ({o})" for k in ("added", "by_place", *s.LANE) for o in s.OUTCOMES}
+    assert s.differs(one_result(), *on_file(before=0.1001)) == [f"{k} ({o})" for o in s.OUTCOMES for k in ("added", "by_place")]
     none = one_result()
     none["alike"]["completed"]["lane"] = {"log_odds_ratio": None}
     assert s.differs(none, *on_file()) == ["lane (completed)"]
@@ -206,41 +214,34 @@ def test_the_speeds_of_the_sdc_and_of_those_beside_it():
     assert d[["uid", "a", "b"]].to_numpy().tolist() == [[7.0, 10.0, 12.5]]
 
 
-def test_the_case_goes_by_the_larger_of_two_errors():
-    s = s65()
-
-    def r(log: float, se: float, change: float, of: float) -> dict:
-        return {"log_odds_ratio": log, "se": se, "above_the_one_without": {"log": change, "se": of}}
-
-    assert s.case([r(0.3, 0.1, -0.1, 0.02), r(0.3, 0.12, -0.1, 0.03)]) == "a"                # above 1 at equal speeds, whatever the change
-    assert s.case([r(0.3, 0.1, -0.1, 0.02), r(0.3, 0.16, -0.1, 0.03)]) == "b" and s.case([r(0.1, 0.1, -0.1, 0.02), r(0.1, 0.1, -0.1, 0.06)]) == "c"
-    assert s.case([r(0.1, 0.1, 0.1, 0.02)] * 2) == "c" and s.case([{"log_odds_ratio": None, "above_the_one_without": None}] * 2) == "c"
-
-
-# ---- the lanes themselves -------------------------------------------------------------------------------------
-
-def test_a_lane_has_one_number_in_every_segment_that_shows_it():
-    rng = np.random.default_rng(3)
-    town = np.column_stack([rng.integers(0, 10 ** 6, (200, 2)), rng.integers(0, 10 ** 6, (200, 2))])                    # starts and ends anywhere in 10 km
-    town = np.concatenate([town, town[:20] + np.array([0, 0, 0, 350]), town[20:40] + np.array([0, 350, 0, 350])])      # forks from one start; lanes side by side
-    seen = [np.flatnonzero(rng.random(len(town)) < 0.5) for _ in range(40)]
-    ends = np.concatenate([town[i] + rng.integers(-12, 13, (len(i), 4)) for i in seen])
-    frame, lane = np.repeat(np.arange(40) % 2, [len(i) for i in seen]), np.concatenate(seen)
-    code = streets.same_lanes(frame, ends)
-    d = pd.DataFrame({"code": code, "lane": frame * 1000 + lane})
-    assert (d.groupby("code")["lane"].nunique() == 1).all() and (d.groupby("lane")["code"].nunique() == 1).all()
-    assert streets.same_lanes(np.zeros(0, int), np.zeros((0, 4), int)).size == 0
+def test_what_is_left_at_equal_habit_and_speeds_over_both_units():
+    s, w = s65(), of_trips(1.0, 1200, seed=8, liked=0.6, slower=0.1)
+    c, uid = trips(w), np.arange(1200)
+    unit = {"segment": pd.Series(uid, index=uid), "street_250_m": pd.Series(uid // 5, index=uid)}
+    r = s.explained(c, unit)
+    assert set(r["over"]) == set(unit) and set(r["over"]["segment"]) == set(s.OUTCOMES) and set(r["over"]["segment"]["completed"]) == {"added", "by_place"}
+    read = [r["over"][k]["completed"]["by_place"] for k in unit]
+    assert r["case"] == {m: s.other_trips.case(read, m) for m in ("habit", "speeds", "habit_and_speeds")} and read[0]["habit"]["sdc"]["se"] != read[1]["habit"]["sdc"]["se"]
+    assert read[0]["habit"]["sdc"]["log_odds_ratio"] == read[1]["habit"]["sdc"]["log_odds_ratio"] < read[0]["nothing"]["sdc"]["log_odds_ratio"]
+    assert r["habits"]["sdc"]["share_in_the_lane"] > r["habits"]["human_beside_sdc"]["share_in_the_lane"] + 0.1
 
 
-def test_the_lanes_near_the_path_of_the_sdc():
+# ---- the path of the SDC ---------------------------------------------------------------------------------------
+
+def test_the_path_of_the_sdc_in_common_coordinates(monkeypatch):
     s = parse_scenario(synth.scene_cutin_curve()[0].SerializeToString(), "synthetic", 0, 0)
-    q = streets.lanes_near(s)
-    m, path = s.map, s.global_xy(s.sdc_track_index)[s.valid[s.sdc_track_index]]
-    want = set()
-    for f in np.flatnonzero((m.kind == streets.KIND_LANE) & ~m.interpolating):
-        p = m.points[m.pt_start[f]:m.pt_start[f] + m.n_pts[f], :2] + s.origin[:2]
-        if min(np.hypot(*(path - x).T).min() for x in p) <= streets.REACH - 2:
-            want.add(int(m.feat_id[f]))
-            row = q[q[:, 0] == m.feat_id[f]][0]
-            assert np.allclose(row[1:], np.concatenate([p[0], p[-1]]) * 100, atol=1)
-    assert want and want <= set(q[:, 0].tolist())
+    i, late = s.sdc_track_index, s.timestamps.copy()
+    late[12:] += 0.13                                                                            # a frame is missing from the log: 1.1 s, then 1.33 s
+    gone = s.valid.copy()
+    gone[i, 20] = False
+    monkeypatch.setattr(streets.store, "list_parts", lambda split: [0])
+    for q in (s, dataclasses.replace(s, timestamps=late), dataclasses.replace(s, valid=gone)):
+        monkeypatch.setattr(streets.store, "read_part", lambda split, part, with_map=True, q=q: iter([q]))
+        x, y, heading = streets.place_of(q)
+        d = pd.DataFrame({"uid": [q.uid], "frame": [3], "x_m": [x / 100 + 1000.0], "y_m": [y / 100 - 500.0], "heading": [heading]})
+        p, grid = streets.path_table("synthetic", d), np.arange(0, len(q.timestamps), STEP_EVERY)
+        on = grid[q.valid[i, grid]]
+        assert (p["uid"] == q.uid).all() and p["step"].tolist() == np.rint(q.timestamps[on].astype(float) * 10).astype(int).tolist() and p["step"].is_unique
+        assert np.allclose(p[["x_cm", "y_cm"]], q.global_xy(i)[on] * 100 + [100_000, -50_000], atol=1.01) and np.allclose(p["heading"], q.heading[i, on])
+        times = next(r["grid_t"] for r in vehicle_records(q, smooth(q)) if r["is_sdc"])       # the instants of the rows and of their followers' places
+        assert set(np.rint(np.array(times)[q.valid[i, grid]] * 10).astype(int)) == set(p["step"])
