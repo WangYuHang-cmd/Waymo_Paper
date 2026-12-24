@@ -124,7 +124,7 @@ LANE = (("main", "{k}"), ("plain", "{k}.plain"), ("try", "{k}.try"), ("place", "
 OUTSIDE = (
     ("cutins", "<place.conf.out.sdc.or> <place.conf.out.sdc.ci>", "<nu.N1.or> <nu.N1.ci>", "<nu.N1.decision>"),
     ("attempts", "<place.conf.out.sdc.try.or> <place.conf.out.sdc.try.ci>", "<nu.N1.try.or> <nu.N1.try.ci>", "<nu.N1.try.decision>"),
-    *((h, f"<{h}.conf.b> <{h}.conf.ci>", f"<nu.{h}.b> <nu.{h}.ci>", f"<nu.{h}.decision>") for h in ("H2", "H3", "H4")),
+    *((h, f"<{h}.conf.b>", f"<nu.{h}.b> <nu.{h}.ci>", f"<nu.{h}.decision>") for h in ("H2", "H3", "H4")),        # WOMD's intervals are in Table III
 )
 VIEWS = tuple((view, *(f"<tg.{view}.{design}.B.or> <tg.{view}.{design}.B.ci>" for design in ("registered", "beside"))) for view in ("womd", "published"))
 
