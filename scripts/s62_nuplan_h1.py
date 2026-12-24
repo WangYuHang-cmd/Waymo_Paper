@@ -20,10 +20,10 @@ SDC. The logs that the mini split also contains are left out. Standard errors: o
 Secondary, without a correction for multiple tests:
   attempts_by_the_same_rule   attempts in place of completed cut-ins in the first question
   estimators     the first question by every estimator of womdcut.beside, among them D4's main comparison, which does not hold the lane constant
-  taken_apart    the first question by the cutter's speed and by the lag gap, with the speeds of follower and cutter held constant, with followers of
-                 a car's length, without one day of a vehicle and without one stretch of road at a time, with errors over the drives, those of
-                 recording cars that met taken as one, and without the segments in which they did, with the boxes of the others LATE_S late; the
-                 lanes, and how the ego drives beside the others
+  taken_apart    the first question by the cutter's speed and by the lag gap, with the speeds of follower and cutter held constant, and with these and the
+                 room ahead of the follower, with followers of a car's length, without one day of a vehicle and without one stretch of road at a
+                 time, with errors over the drives, those of recording cars that met taken as one, and without the segments in which they did, with
+                 the boxes of the others LATE_S late; the lanes, and how the ego drives beside the others
   by_city        the first question within each city, with the weights of all
   lane           womdcut.lane_match (deviation D5): the lane of the ego against that of the vehicles beside it, told by human followers
                  farther along the road, and what is left for the ego beyond its lane; each with its ratio to WOMD's where that exists
@@ -289,7 +289,8 @@ def taken_apart(c: beside.Comparison, near: dict, met: Met | None, where: Where 
             "followers_of_a_cars_length": c.odds(how, among=x["length"].between(*s46.CAR, inclusive="left").to_numpy() | ego),
             "without_one_day_of_a_vehicle": c.without_one_unit(how), "without_one_stretch": None if where is None else c.without_one_unit(how, stretch=True),
             "boxes_late": c.odds(how, band=later.to_numpy(np.int64)),
-            "at_equal_speeds": {o: {name: c.at_equal_speeds(name, o) for name in (how, nh.WITHOUT_DAYS, "beside")} for o in ANSWERS},
+            **{k: {o: {name: c.at_equal_speeds(name, o, room) for name in (how, nh.WITHOUT_DAYS, "beside")} for o in ANSWERS}
+               for k, room in (("at_equal_speeds", False), ("at_equal_speeds_and_room", True))},
             "drives_that_met_as_one": None if met is None else {**beside.Comparison(near, met.cluster, *where).odds(how), "by_city": by_units(met.cluster, where.days["city"])},
             "without_segments_where_cars_met": None if met is None else c.odds(how, among=~x["uid"].isin(met.segments).to_numpy()),
             "lanes": c.lanes(), "how_the_ego_drives": c.how_it_drives()}
