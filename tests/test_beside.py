@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from womdcut import beside, sample
+from womdcut import beside, clogit, sample
 from womdcut import lane_match as lm
 from womdcut import like_for_like as lfl
 from womdcut import record_loss as rl
@@ -133,6 +133,24 @@ def test_the_ratio_of_other_days_by_hand(streets) -> None:
     for k in rng.choice(len(odds), 40, replace=False):
         others = human & (t["lane"] == t["lane"][k]) & (t["day"] != t["day"][k])
         assert got[k] == pytest.approx(math.log((t["d"][others].sum() + 1) / (foretold[others].sum() + 1))) and others.any()
+
+
+def test_a_unit_that_is_left_out_is_left_out_of_the_covariate_as_well(streets, monkeypatch) -> None:
+    """How far the estimate moves without a drive, a street or the segments of a drive on a street, against the model fitted again, covariate and all."""
+    c, seen, plain, rng = comparison(streets["parts"], **{k: v for k, v in streets.items() if k != "parts"}), [], clogit.two_ways, np.random.default_rng(2)
+    monkeypatch.setattr(clogit, "two_ways", lambda *a: seen.append(a) or plain(*a))
+    t = c.counted(OTHER_DAYS, "completed")
+    whole, cluster = beside.fit(t, "other_days", c.roads), np.unique(t["unit"], return_inverse=True)[1]
+    (r, drive, street, more), = seen
+    for unit, elsewhere in ((drive, True), (street, False), (np.arange(len(drive)), True)):    # a street holds its lanes: without it, no covariate of the others changes much
+        code = np.unique(unit, return_inverse=True)[1]
+        some = rng.choice(np.unique(code[np.unique(cluster[t["d"] > 0])]), 12, replace=False)
+        exact = np.array([whole["log_odds_ratio"] - beside.fit({k: v[code[cluster] != u] for k, v in t.items()}, "other_days")["log_odds_ratio"] for u in some])
+        got, fixed = (clogit.moves(r["score"], r["information"], unit, m)[0][some, 0] for m in (more, None))
+        off, off_fixed = (np.sqrt(np.mean((v - exact) ** 2)) for v in (got, fixed))
+        assert off < 0.15 * np.sqrt(np.mean(exact ** 2)) and (off < 0.3 * off_fixed or not elsewhere), (exact, got, fixed)
+    without = plain(r, drive, street)["cov"][0, 0] ** 0.5
+    assert whole["se"] > 1.03 * without, (whole["se"], without)
 
 
 def test_without_lanes_it_is_d4s_main_comparison_and_its_odds_by_place() -> None:

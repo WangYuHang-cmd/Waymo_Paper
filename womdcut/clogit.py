@@ -12,6 +12,8 @@ units of unlike size: by the jackknife in place of the sandwich, and with the qu
 """
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import numpy as np
 from scipy.stats import t as student
 
@@ -101,10 +103,10 @@ def fit(x: np.ndarray, n: np.ndarray, d: np.ndarray, stratum: np.ndarray, cluste
     return r
 
 
-def moves(score: np.ndarray, information: np.ndarray, unit: np.ndarray) -> tuple[np.ndarray, int, np.ndarray]:
+def moves(score: np.ndarray, information: np.ndarray, unit: np.ndarray, more: Callable[[np.ndarray], np.ndarray] | None = None) -> tuple[np.ndarray, int, np.ndarray]:
     """[units, q]: how far each coefficient moves (its sign reversed) by one Newton step from the estimate when a unit is left out, from the score [clusters,
     q] and the information [clusters, q, q] of the clusters there; unit [clusters]. For least squares, with the products of the rows of x with the
-    residuals and with themselves, this is exact. A direction that the other units say nothing about stays as it is. And the number of units that tell
+    residuals and with themselves, this is exact. A direction that the other units say nothing about stays as it is. more: see two_ways(). And the number of units that tell
     of any coefficient, and for each coefficient [q] the effective number of units, one over the sum of the squares of their shares in what the strata say
     about it (Carter, Schnepel and Steigerwald 2017): all of them if they say the same, fewer the more uneven they are."""
     whole = information.sum(0)
@@ -113,6 +115,8 @@ def moves(score: np.ndarray, information: np.ndarray, unit: np.ndarray) -> tuple
     order = np.argsort(code, kind="stable")
     start = np.flatnonzero(np.diff(code[order], prepend=-1))
     score, own = (np.add.reduceat(v[order], start, axis=0) for v in (score, information))
+    if more is not None:
+        score = score + more(code)
     value, along = np.linalg.eigh((whole - own) * np.outer(scale, scale))
     back = np.divide(1.0, value, out=np.zeros_like(value), where=value > FLAT)                           # [units, q]
     bread = np.linalg.pinv(whole * np.outer(scale, scale), hermitian=True) * scale[:, None]
@@ -121,19 +125,20 @@ def moves(score: np.ndarray, information: np.ndarray, unit: np.ndarray) -> tuple
             1 / np.square(share).sum(0))
 
 
-def two_ways(r: dict, first: np.ndarray, second: np.ndarray) -> dict:
+def two_ways(r: dict, first: np.ndarray, second: np.ndarray, more: Callable[[np.ndarray], np.ndarray] | None = None) -> dict:
     """The fit r (made with `each`), whose clusters are the pairs of two kinds of unit, with the covariance for strata that go together within a unit of
     either kind: that over the first plus that over the second less that over the pairs (Cameron, Gelbach and Miller 2011). Each is that of the jackknife
     about the estimate, with every unit left out by one Newton step, and no variance is less than that over either kind alone (MacKinnon, Nielsen and Webb
     2024, 2025): the sandwich is too small where few units hold most of the information. first, second [clusters]: the units of each pair, in the order of
-    the clusters. What the strata without a unit say nothing about stays as it is when the unit is left out. `df` [p]: the degrees of freedom of the t
+    the clusters. What the strata without a unit say nothing about stays as it is when the unit is left out. more: for units given as codes 0, 1, ...
+    [clusters] what the strata of each add to the score of the others [units, q], where a covariate of these is made from them (womdcut.beside). `df` [p]: the degrees of freedom of the t
     distribution that goes with the variance of each coefficient (freedom(), reach()); NaN where the strata do not tell of it."""
     if not r["converged"]:
         return r
     free = np.isfinite(np.diag(r["cov"]))
 
     def over(unit: np.ndarray) -> tuple[np.ndarray, tuple[np.ndarray, np.ndarray, int]]:
-        step, units, effective = moves(r["score"], r["information"], unit)
+        step, units, effective = moves(r["score"], r["information"], unit, more)
         v = step.T @ step * ((len(step) - 1) / len(step))
         return v, (np.diag(v), effective, units)
 

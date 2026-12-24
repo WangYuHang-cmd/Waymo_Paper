@@ -189,12 +189,58 @@ def entered(t: dict, odds: np.ndarray) -> np.ndarray:
     """For each of the rows counted() the log of how often drivers entered its lane ahead of human followers on other days, over how often the model
     foretells it, whose `odds` share out the cut-ins ahead of human followers of each instant among these followers. ONE is added to both numbers: 0
     where no other day tells of the lane."""
-    human, instant = t["kind"] >= KERB * lfl.BANDS, np.unique(t["stratum"], return_inverse=True)[1]
-    seen, there = t["d"] * human, t["n"] * odds * human
-    foretold = there * np.divide(np.bincount(instant, seen), total := np.bincount(instant, there), out=np.zeros_like(total), where=total > 0)[instant]
+    human = t["kind"] >= KERB * lfl.BANDS
+    seen, expected = map(on_other_days(t), (t["d"] * human, foretold(t, odds, human)))
+    return np.log((seen + ONE) / (expected + ONE))
+
+
+def foretold(t: dict, odds: np.ndarray, among: np.ndarray) -> np.ndarray:
+    """The cut-ins ahead of the followers `among` at each instant, shared out among them by the `odds` of the rows counted()."""
+    instant, there = np.unique(t["stratum"], return_inverse=True)[1], t["n"] * odds * among
+    total = np.bincount(instant, there)
+    return there * np.divide(np.bincount(instant, t["d"] * among), total, out=np.zeros_like(total), where=total > 0)[instant]
+
+
+def on_other_days(t: dict, unit: np.ndarray | None = None) -> Callable[[np.ndarray], np.ndarray]:
+    """A function that gives each of the rows counted() the sum of a column over the rows of its lane on other days, and, with the codes of a `unit` for
+    each row, over those of them that are not in its unit."""
+    def over(code: np.ndarray, v: np.ndarray) -> np.ndarray:
+        return np.bincount(code, v)[code]
+
     own = np.unique(t["lane"] * (t["day"].max() + 1) + t["day"], return_inverse=True)[1]
-    seen, foretold = (np.bincount(t["lane"], v)[t["lane"]] - np.bincount(own, v)[own] for v in (seen, foretold))
-    return np.log((seen + ONE) / (foretold + ONE))
+    if unit is None:
+        return lambda v: over(t["lane"], v) - over(own, v)
+    here = np.unique(t["lane"] * (unit.max() + 1) + unit, return_inverse=True)[1]
+    both = np.unique(own * (here.max() + 1) + here, return_inverse=True)[1]
+    return lambda v: over(t["lane"], v) - over(own, v) - over(here, v) + over(both, v)
+
+
+def through_other_days(t: dict, x: np.ndarray, first: dict, r: dict) -> Callable[[np.ndarray], np.ndarray]:
+    """What the rows of a unit add to the score of those outside it through the last column of x, entered(): their cut-ins are counted there, and without
+    them the fit `first`, whose odds entered() takes, would be another one. To first order, for the fit r with this column, as clogit.two_ways() wants it:
+    a unit that is left out is then left out of the covariate as well. Without this the standard error is too small, by about a tenth on nuPlan."""
+    human, instant, cluster = t["kind"] >= KERB * lfl.BANDS, *(np.unique(t[k], return_inverse=True)[1] for k in ("stratum", "unit"))
+    known, free = (np.isfinite(np.diag(f["cov"])) for f in (first, r))
+
+    def off(columns: np.ndarray, weight: np.ndarray) -> np.ndarray:
+        """the columns less their mean in the instant"""
+        total = np.bincount(instant, weight)
+        return np.stack([v - np.divide(np.bincount(instant, weight * v), total, out=np.zeros_like(total), where=total > 0)[instant] for v in columns.T], axis=1)
+
+    seen, expected, every = t["d"] * human, foretold(t, np.exp(x[:, :-1] @ first["beta"]), human), foretold(t, np.exp(x @ r["beta"]), np.ones(len(x), dtype=bool))
+    gain = -r["beta"][-1] * every[:, None] * off(x, every)                             # of the score, for a covariate larger by 1 in the row
+    gain[:, -1] += t["d"] - every
+    others = on_other_days(t)
+    by_seen, by_expected = (gain[:, free] / (others(v) + ONE)[:, None] for v in (seen, expected))
+    by_first = by_expected.T @ np.stack([others(v) for v in (expected[:, None] * off(x[:, :-1], expected)[:, known]).T], axis=1)
+
+    def more(code: np.ndarray) -> np.ndarray:
+        unit = code[cluster]
+        outside = on_other_days(t, unit)
+        add = [np.bincount(unit, seen * outside(a) - expected * outside(b)) for a, b in zip(by_seen.T, by_expected.T, strict=True)]
+        return np.stack(add, axis=1) - np.stack([np.bincount(code, v) for v in first["influence"][:, known].T], axis=1) @ by_first.T
+
+    return more
 
 
 def fit(t: dict, lanes: str, roads: int = 1) -> dict:
@@ -217,15 +263,15 @@ def fit_parts(t: dict, lanes: str, parts: list[np.ndarray], roads: int = 1) -> l
     x = np.column_stack(columns).astype(float)
     r = clogit.fit(x, t["n"], t["d"], t["stratum"], t["unit"], each=roads > 1)
     if days := lanes == "other_days" and r["converged"]:
-        x, without = np.column_stack([x, entered(t, np.exp(x @ r["beta"]))]), r["log_likelihood"]
+        x, first = np.column_stack([x, entered(t, np.exp(x @ r["beta"]))]), r
         r = clogit.fit(x, t["n"], t["d"], t["stratum"], t["unit"], each=roads > 1)
     if roads > 1:
         pairs = np.unique(t["unit"])                                                   # the clusters of the fit, in their order
-        r = clogit.two_ways(r, pairs // roads, pairs % roads)
+        r = clogit.two_ways(r, pairs // roads, pairs % roads, through_other_days(t, x, first, r) if days and r["converged"] else None)
     odds = {name: {CLASSES[k]: coefficient(r, len(parts) + j) for j, (n, k) in enumerate(of_lane) if n == name} for name in where}
     more = {"lanes_to_the_kerb": odds.get("", odds)} if len(parts) == 1 and where else {}
     if more and days:                                          # the odds rise with this power of the ratio in entered(); gain: in the log likelihood
-        more["other_days"] = {"power": round(float(r["beta"][-1]), 4), "gain": round(r["log_likelihood"] - without, 4)}
+        more["other_days"] = {"power": round(float(r["beta"][-1]), 4), "gain": round(r["log_likelihood"] - first["log_likelihood"], 4)}
     return [{**coefficient(r, j), **h, **more} for j, h in enumerate(held)]
 
 
