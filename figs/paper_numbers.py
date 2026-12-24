@@ -75,13 +75,43 @@ Keys are dotted, <subject>.<sample>.<detail>, sample = conf (confirmation part),
                                m30, m60.mh|segments|strata (both estimators within 30 and 60 m on the same rows): or, ci, nsdc, nhdv
   more.S.full|other.H2 ...     H2, H3, H5 for followers on record throughout, and for the others: b, ci, nsdc, nhdv
   n.S, seg.S, overlap, stitch, ooi, data, box    counts
+  like.nu, step.nu, place.nu, kept.nu, weight.nu, near.nu, lane.nu, kerb.nu    nuPlan (s62, the frozen external plan): as above, with the hand-driven
+                               ego in the place of the SDC (sdc) and human followers (hdv); .over the ratio to WOMD's confirmation part:
+                               or, ci. An odds ratio from fewer than 15 cut-ins of a kind is left out, its counts are there
+  nu.N1                        the first question of the external plan: or, ci, ci90, p, decision, nsdc, nbeside, nelse; .over its ratio to WOMD's
+                               counterpart (.womd), .both to the mean of WOMD's two samples; nu.reading the row of the plan's table;
+                               nu.N1.try, nu.reading.try the same for attempts
+  nu.H1 ... nu.H5              H1 to H5 as registered for WOMD, on nuPlan: or | b, ci, nsdc, nhdv; .over or .minus: beside WOMD's; H2 to H4, the
+                               second question: also ci90, pholm, decision, reading; H3 with the ego detected like the others, nu.H3.own by its own
+                               track; twice.<distance or direction>.b what detection does to H3's measure (s58), twice.rough.1 ... 9.b by the
+                               roughness of the track, twice.response.b to H2's; check.* the correction on followers with a known answer
+                               (qc/nuplan_detection_check.py): cases, does (what detection does to them), left (what the correction leaves), place (what
+                               one by distance would): min, max; check.rougher the tracks of mini's followers against those of recording cars
+  design                       the design of nuPlan's first question on mini (s57): rows.sdc|hdv.<lanes to the kerb>, odds.<lanes> among human
+                               followers, alone(.place) D4's comparison if the ego had no effect; single: the first question without the
+                               cut-ins of other days, if the ego had no effect and they told the truth; gain(.try) of the log likelihood by the
+                               cut-ins of other days, .chance the same by chance; simulated studies with single lanes that are liked for
+                               themselves: se, covers (the interval a true 1), equivalent (a true 1), found (a true 1.33); .rare with fewer
+                               cut-ins, .best with lanes liked by their place alone, .squares with classes of lane liked by squares; .without the
+                               cut-ins of other days;
+                               side.rows.sdc|hdv.<lanes>, side.alone(.place) as the first two on WOMD's development subset
+                               (qc/external_side_numbers.py)
+  nu.apart.<part>              the first question with followers of a car's length (carsize), the boxes put right in time (late), without the
+                               segments where recording cars met (nevermet), errors over the drives, theirs as one (metasone), without
+                               one day of a vehicle or one stretch of road (oneday., onestretch.smallest, .largest); nu.speed.<band>,
+                               nu.gap.<band>, nu.city.<city>: or, ci, nsdc, nbeside, nelse
+  nu.drives.speed|room|headway how the ego drives against those beside it: sdc, hdv, diff, ci; nu.n.*, nu.rows|hours|onsets|rate|completion.*
+  tg.<setting>.<design>        TGSIM (s63): ordinary cars in the place of the SDC, everyone else recorded as such a car would see
+                               them; setting = complete, range, womd, published; design = registered, beside, every, notlane,
+                               cutter, lane, with .plain without weights and .try attempts: or, ci; .B the factor by which the
+                               setting changes the odds ratio: or, ci; .kept the share of a planted effect that is kept
   junc.in|out.sdc|beside       the cut-ins of D4's comparison in junctions and outside them (development subset): n, behind (their
                                follower was already behind the cutter); junc.in|out.n, .behind for both kinds of follower together
   sim                          the estimators on simulated cut-ins (s52, development subset), see simulation()
   b0, accgap                   headways behind the SDC and accepted gaps (development subset)
   itsc                         the conference comparison: pub, centre, dedup, y05, v, closest, family, normal, pass, map
-The post hoc blocks of s46 and s48 (deviations D3, D4, V1 and V2) are read when they exist; until then their keys are left out
-and listed. Any other missing path stops the program.
+The post hoc blocks of s46 and s48 (deviations D3, D4, V1 and V2) and the results of the external plan are read when they exist;
+until then their keys are left out and listed. Any other missing path stops the program.
 """
 from __future__ import annotations
 
@@ -122,6 +152,8 @@ FILES = {
             "post_checks": "dev/cutin_checks.json", "post_headway": "dev/headway_recovery.json",
             "alike": "dev/cutin_checks.json", "near": "dev/headway_recovery.json", "lane": "dev/lane_match.json"},
 }
+NUPLAN = "external/nuplan_h1.json"       # s62, run once after the tag prereg-v1-external
+BENCH = "external/tgsim_bench.json"      # s63, the same
 HYPOTHESES = ("H1", "H2", "H3", "H4", "H5")
 MINING = ("all", "pair", "one", "neither")
 GROUPS = ("sdc", "hdv")
@@ -160,9 +192,18 @@ LANE_WAYS = {"map": "", "place": ".place"}
 LANE_RATIOS = {"lane": "own", "beyond_the_lane": "beyond", "sdc_vs_beside": "total"}
 LANE_VARIANTS = {"covariates": "adj", "own_lane_within_15_m": "own15", "lane_by_distance": "bydist", "never_behind_the_sdc": "fresh",
                  "neighbours_without_possible_cutters": "calm"}
+SEEN_TWICE = "external/nuplan_cars_seen_twice.json"                                                         # s58
+DETECTION, SIDE = "external/nuplan_detection_check.json", "external/side_numbers.json"
+NUPLAN_DESIGN, PLANNED = "external/nuplan_design.json", "along_the_road, lanes by place and other days"        # s57, the estimator of the plan
+WITHOUT_DAYS = "along_the_road, lanes by place"                                                                   # the same without the cut-ins of other days
+DESIGN_CASES = {"single lanes": "", "lanes by their place alone": ".best", "single lanes, cut-ins as rare as on WOMD": ".rare",
+                "classes of lane by squares": ".squares"}                                                          # with their twins, where the ego's odds ratio is 1.33
+DESIGN_RATIOS = ("single lanes", *(f"single lanes, {r}" for r in (1.33, 0.75, 1.1, 1.2, 1.25)))                       # the true odds ratios of the ego
+FAR = {"all": "all", "0_15_m": "near", "15_30_m": "m15", "30_45_m": "m30", "45_60_m": "m45", "beyond_60_m": "m60", "same_way": "same", "other_way": "other"}
+APART = {"followers_of_a_cars_length": "carsize", "boxes_late": "late", "drives_that_met_as_one": "metasone", "without_segments_where_cars_met": "nevermet"}
 LANE_CHECKS = {"by_drive": "drive", "independent_segments": "apart", "jackknife": "jack", "one_by_one": "one"}
 KERB = {"beside": "beside", "beside, lanes": "beside.lanes", "along_the_road": "along", "along_the_road, lanes": "along.lanes",
-        "along_the_road, lanes by place": "along.byplace"}                       # womdcut/beside.py, ESTIMATORS
+        "along_the_road, lanes by place": "along.byplace", "along_the_road, lanes by place and other days": "along.days"}                       # womdcut/beside.py, ESTIMATORS
 KERB_LANES = {"none": "none", "one": "one", "two": "two", "three_or_more": "more"}
 KERB_EVENTS = {"sdc": "nsdc", "human_beside_sdc": "nbeside", "human_elsewhere": "nelse"}
 YARDSTICK, LANE_SIMULATION = "dev/lane_yardstick.json", "dev/lane_simulation.json"          # s55, s56
@@ -179,7 +220,7 @@ ATTEMPTS = {"attempts": "try", "attempts_reach_0.3_m": "reach", "completed": "do
 COMPLETE = {"complete": "full", "other": "other"}
 MEASURES = {"H2": ("follower_is_sdc", "H2_response"), "H3": ("follower_is_sdc", "H3_f_min_after"), "H5": ("cutter_is_sdc", "H5_response")}
 # keys that come from the post hoc blocks: extra strata, exposure and balance of H1's rows, event-time curves, D4
-POST_HOC = re.compile(rf"H1\.\w+\.({'|'.join(EXTRA_STRATA.values())}|rate|hours|rows)\.|bal\.|curve\.|(like|step|place|kept|weight|near|more|lane|kerb)\.")
+POST_HOC = re.compile(rf"H1\.\w+\.({'|'.join(EXTRA_STRATA.values())}|rate|hours|rows)\.|bal\.|curve\.|(like|step|place|kept|weight|near|more|lane|kerb|nu|tg)\.")
 Z95, Z90 = 1.96, 1.645      # as s50 and s51
 MIN_EVENTS = 15             # as the contrasts of s43, s44 and s48
 
@@ -842,11 +883,19 @@ def conference(n: Numbers) -> None:
 
 
 def like_for_like(n: Numbers, s: str) -> None:
-    """s46, deviations D4 and V2: the SDC against human followers recorded alike, the steps from H1 to it, the control of the SDC's
-    lane, the places along the road, how long records last, and the weights of the cut-ins."""
+    """s46, deviations D4 and V2: H1 between followers recorded alike."""
     x = n.block(s, "alike", "post_hoc_h1_like_for_like")
     if x is None:
         return
+    recorded_alike(n, s, x)
+    q = main_comparison(x)
+    n.derive(f"like.{s}.{ROADS[MAIN]}.beside.reading", reads(q["log_odds_ratio"].value, q["se"].value, n.entries["H1.bounds"]["value"]), str,
+             f"rule of deviation D4 applied to {q.source}")
+
+
+def recorded_alike(n: Numbers, s: str, x: Node) -> None:
+    """A block of womdcut/like_for_like.py: the SDC (nuPlan: the ego) against human followers recorded alike, the steps from H1 to it, the
+    control of its lane, the places along the road, how long records last, and the weights of the cut-ins."""
     for road, r in ROADS.items():
         for rows in ("registered", "near"):
             for name in ("all_followers", "with_sdc", "beside_sdc"):
@@ -858,22 +907,16 @@ def like_for_like(n: Numbers, s: str) -> None:
         for outcome in ("completed", "attempts"):
             for name, k in PLACES.items():
                 q = x["by_place"][road][outcome][name]
-                if q["log_odds_ratio"].value is not None:
+                if shown(q):
                     odds(n, f"place.{s}.{r}.{k}{OUTCOMES[outcome]}", q, "ci95")
                     n.put(f"place.{s}.{r}.{k}{OUTCOMES[outcome]}.n", q["events"], count)
     q, key = main_comparison(x), f"like.{s}.{ROADS[MAIN]}.beside"
-    b, se = q["log_odds_ratio"].value, q["se"].value
-    every, fewer = (x["designs"][MAIN][d]["completed"]["conditional_logit"]["events_in_those_strata"]["hdv"] for d in ("beside_sdc", "beside_not_from_the_sdcs_lane"))
-    n.derive(f"{key}.fromlane", every.value - fewer.value, count, f"{every.source} less {fewer.source}")
-    n.derive(f"{key}.p", math.erfc(abs(b / se) / math.sqrt(2)), pval, f"two-sided p of log_odds_ratio / se of {q.source}")
-    n.derive(f"{key}.ci90", [math.exp(b - Z90 * se), math.exp(b + Z90 * se)], interval(2), f"90% interval of {q.source}")
-    n.derive(f"{key}.reading", reads(b, se, n.entries["H1.bounds"]["value"]), str, f"rule of deviation D4 applied to {q.source}")
+    if shown(q):
+        every, fewer = (x["designs"][MAIN][d]["completed"]["conditional_logit"]["events_in_those_strata"]["hdv"] for d in ("beside_sdc", "beside_not_from_the_sdcs_lane"))
+        n.derive(f"{key}.fromlane", every.value - fewer.value, count, f"{every.source} less {fewer.source}")
     c = x["lane_control"][MAIN]["completed"]["conditional_logit"]
-    if c["log_odds_ratio"].value is not None:      # not planned: added once the control had come out above 1 in the confirmation part
-        rest, sd = b - c["log_odds_ratio"].value, math.hypot(se, c["se"].value)
-        how = f"{q.source} divided by {c.source}, the two taken as independent"
-        n.derive(f"{key}.overlane.or", math.exp(rest), fix(2), how)
-        n.derive(f"{key}.overlane.ci", [math.exp(rest - Z95 * sd), math.exp(rest + Z95 * sd)], interval(2), f"95% interval of {how}")
+    if shown(q):
+        main_and_control(n, key, q, c)
     records = x["records"]["all_rows"]
     for name, g in FOLLOWERS.items():
         for i, t in enumerate(records["seconds_shown"].value):
@@ -887,6 +930,18 @@ def like_for_like(n: Numbers, s: str) -> None:
         n.put(f"weight.{s}.{g}.need", x["need_s"][name]["median"], fix(1))
 
 
+def main_and_control(n: Numbers, key: str, q: Node, c: Node) -> None:
+    """The main comparison of D4 with its p-value and 90% interval, and its ratio to the control of the SDC's lane."""
+    b, se = q["log_odds_ratio"].value, q["se"].value
+    n.derive(f"{key}.p", math.erfc(abs(b / se) / math.sqrt(2)), pval, f"two-sided p of log_odds_ratio / se of {q.source}")
+    n.derive(f"{key}.ci90", [math.exp(b - Z90 * se), math.exp(b + Z90 * se)], interval(2), f"90% interval of {q.source}")
+    if shown(c):      # not planned: added once the control had come out above 1 in the confirmation part
+        rest, sd = b - c["log_odds_ratio"].value, math.hypot(se, c["se"].value)
+        how = f"{q.source} divided by {c.source}, the two taken as independent"
+        n.derive(f"{key}.overlane.or", math.exp(rest), fix(2), how)
+        n.derive(f"{key}.overlane.ci", [math.exp(rest - Z95 * sd), math.exp(rest + Z95 * sd)], interval(2), f"95% interval of {how}")
+
+
 def lane(n: Numbers, s: str) -> None:
     """s54, deviations D5 and V3: the lane of the SDC told from the SDC."""
     if n.block(s, "lane", "together") is not None:
@@ -895,10 +950,10 @@ def lane(n: Numbers, s: str) -> None:
 
 def shown(r: Node) -> bool:
     """There is an odds ratio, and it does not rest on too few cut-ins (`few`: the external plan gives their numbers only)."""
-    return r["log_odds_ratio"].value is not None and not enough_missing(r)
+    return r["log_odds_ratio"].value is not None and not too_few(r)
 
 
-def enough_missing(r: Node) -> bool:
+def too_few(r: Node) -> bool:
     return "few" in r and bool(r["few"].value)
 
 
@@ -909,7 +964,7 @@ def lane_ratios(n: Numbers, s: str, f: Node) -> None:
         for way, w in LANE_WAYS.items():
             for outcome in ("completed", "completed_unweighted", "attempts"):
                 q = x[along][way][outcome]
-                for name, k in LANE_RATIOS.items() if not enough_missing(q) else ():
+                for name, k in LANE_RATIOS.items() if not too_few(q) else ():
                     key = f"lane.{s}.{a}{k}{w}{OUTCOMES[outcome]}"
                     if q[name]["log_odds_ratio"].value is None:
                         continue
@@ -923,7 +978,7 @@ def lane_ratios(n: Numbers, s: str, f: Node) -> None:
         for outcome in ("completed", "attempts"):
             q = f["variants"][name][outcome]
             for ratio, k in {**LANE_RATIOS, "lane_30_60_m": "own.far"}.items():
-                if ratio in q and not enough_missing(q) and q[ratio]["log_odds_ratio"].value is not None:
+                if ratio in q and not too_few(q) and q[ratio]["log_odds_ratio"].value is not None:
                     odds(n, f"lane.{s}.{v}.{k}{OUTCOMES[outcome]}", q[ratio], "ci95")
     for limits, a in LANE_RANGES.items():
         for pair, k in {"sdc_vs_neighbour": "next", "sdc_vs_others": "others"}.items():
@@ -940,9 +995,11 @@ def lane_ratios(n: Numbers, s: str, f: Node) -> None:
 
 
 def kerb_lanes(n: Numbers, key: str, by_outcome: Node, rows: Node) -> None:
-    """womdcut/beside.py: the five estimators for completed cut-ins and for attempts, and how the rows lie over the lanes to the kerb."""
+    """womdcut/beside.py: the estimators that the file has (WOMD's know nothing of other days) for completed cut-ins and for attempts, and how the rows lie
+    over the lanes to the kerb."""
     for outcome in ("completed", "attempts"):
-        for name, k in KERB.items():
+        for name in (e for e in KERB if e in by_outcome[outcome].value):
+            k = KERB[name]
             events_by_place(n, f"{key}.{k}{OUTCOMES[outcome]}", by_outcome[outcome][name])
     for g in GROUPS:
         for name, k in KERB_LANES.items():
@@ -955,6 +1012,16 @@ def events_by_place(n: Numbers, key: str, r: Node) -> None:
         odds(n, key, r, "ci95")
     for name, k in KERB_EVENTS.items():
         n.put(f"{key}.{k}", r["events_in_those_strata"][name], count)
+
+
+def at_equal_speeds(n: Numbers, key: str, r: Node) -> None:
+    """womdcut/beside.py, at_equal_speeds(): the odds ratio with the speeds held, and its ratio to the one without them."""
+    events_by_place(n, key, r)
+    by = r["above_the_one_without"]
+    if shown(r) and by.value is not None and by["se"].value:
+        log, se, source = by["log"].value, by["se"].value, f"exp of {by['log'].source}"
+        n.derive(f"{key}.change.or", math.exp(log), fix(2), source)
+        n.derive(f"{key}.change.ci", [math.exp(log + s * 1.96 * se) for s in (-1, 1)], interval(2), source)
 
 
 def lane_background(n: Numbers) -> None:
@@ -1004,6 +1071,215 @@ def both_samples(n: Numbers) -> None:
     n.derive("like.both.out.beside.ci", [math.exp(mean - Z95 * sd), math.exp(mean + Z95 * sd)], interval(2), f"95% interval of the {how}")
 
 
+def seen_twice(n: Numbers) -> None:
+    """What detection does to H3's measure on nuPlan (scripts/s58_nuplan_errors.py)."""
+    x = n.file(SEEN_TWICE)
+    for name, k in FAR.items():
+        n.put(f"twice.{k}.b", x["seen_minus_own_of_moving_cars"][name]["mean"], fix(2))
+    n.put("twice.vehicles", x["vehicles"], count)
+    n.put("twice.pairs", x["pairs_of_segments"], count)
+    n.put("twice.response.b", x["response_seen_minus_own"]["all"]["mean"], fix(3))
+    for k, name in enumerate((q for q in x["seen_minus_own_of_moving_cars"].value if q.startswith("rough_")), 1):
+        n.put(f"twice.rough.{k}.b", x["seen_minus_own_of_moving_cars"][name]["mean"], fix(2))
+
+
+def detection_check(n: Numbers) -> None:
+    """The correction of nuPlan's H3 on followers whose answer is known (qc/nuplan_detection_check.py)."""
+    x = n.file(DETECTION)
+    rougher, cases = x["followers_of_mini"]["rougher"], x["left_over"]
+    n.put("check.rougher.or", rougher["ratio"], fix(2))
+    n.put("check.rougher.ci", rougher["ci95"], interval(2))
+    n.derive("check.cases", len(cases.value), count, "number of the cases of left_over")
+    for k, name in (("does", "detection_does"), ("left", "by_roughness"), ("place", "by_place")):
+        v = [cases[q][name].value for q in cases.value]
+        for end, f in (("min", min), ("max", max)):
+            n.derive(f"check.{k}.{end}", f(v), fix(2), f"{end} of {name} over the cases of left_over")
+
+
+def side_numbers(n: Numbers) -> None:
+    """The lanes of the SDC and of those beside it on WOMD's development subset (qc/external_side_numbers.py)."""
+    x = n.file(SIDE)
+    for name, k in KERB_LANES.items():
+        for g, who in zip(GROUPS, ("sdc", "beside_it"), strict=True):
+            n.put(f"side.rows.{g}.{k}", x["lanes"][name][who], percent())
+    for lanes, k in (("alike", "alone"), ("by_place", "alone.place")):
+        n.put(f"side.{k}", x["without_an_effect_of_the_sdc"][lanes]["beside"], fix(2))
+
+
+def nuplan_design(n: Numbers) -> None:
+    """The design of nuPlan's first question on the rows of mini (scripts/s57_nuplan_design.py): lanes to the kerb and simulated studies of the size of val + test."""
+    x = n.file(NUPLAN_DESIGN)
+    for name, k in KERB_LANES.items():
+        for g in GROUPS:
+            n.put(f"design.rows.{g}.{k}", x["lanes"][g][name], percent())
+        if name != "two":
+            odds(n, f"design.odds.{k}", x["odds_by_lane"]["alike"]["against_two_lanes_to_the_kerb"][name], "ci95")
+    for lanes, k in (("alike", "alone"), ("by_place", "alone.place")):
+        n.put(f"design.{k}", x["without_an_effect_of_the_ego"][lanes]["beside"], fix(2))
+    for estimator, k in ((WITHOUT_DAYS, ""), (PLANNED, ".planned")):
+        n.put(f"design.single{k}", x["without_an_effect_of_the_ego"]["single_lanes"][estimator], fix(2))
+    for o, k in {"completed": "", "attempts": ".try"}.items():
+        n.put(f"design.gain{k}", x["single_lanes"][o]["mini"]["gain"], fix(1))
+        n.put(f"design.gain{k}.chance", x["single_lanes"][o]["sd 0.0"]["gain"], fix(1))
+    for case, k in DESIGN_CASES.items():
+        more = case.replace("single lanes", "single lanes, 1.33") if "single" in case else f"{case}, 1.33"
+        for estimator, e in ((PLANNED, ""), (WITHOUT_DAYS, ".without")):
+            none, some = (x["studies"][c][estimator] for c in (case, more))
+            n.put(f"design{k}{e}.se", none["mean_se"], fix(3))
+            n.put(f"design{k}{e}.equivalent", none["equivalent"], percent())
+            n.put(f"design{k}{e}.found", some["difference_above_1"], percent())
+            n.put(f"design{k}{e}.covers", none["interval_holds_the_truth"], percent())
+    held = [x["studies"][c][PLANNED]["interval_holds_the_truth"].value for c in DESIGN_RATIOS]
+    n.derive("design.covers.all", round(sum(held) / len(held), 4), percent(), f"mean of interval_holds_the_truth over {len(held)} cases of results/{NUPLAN_DESIGN}#/studies, {PLANNED}")
+    n.derive("design.studies.all", sum(x["studies"][c][PLANNED]["studies"].value for c in DESIGN_RATIOS), count, f"their studies in results/{NUPLAN_DESIGN}")
+
+
+def nuplan(n: Numbers) -> None:
+    """The nuPlan part of the external plan (scripts/s62_nuplan_h1.py): the ego, driven by hand, in the place of the SDC."""
+    if not (n.results / NUPLAN).exists():
+        n.pending.append(f"results/{NUPLAN} (s62, after the tag prereg-v1-external)")
+        return
+    x = n.file(NUPLAN)
+    for block, o in (("first_question", ""), ("attempts_by_the_same_rule", ".try")):
+        q = x[block]
+        first(n, f"nu.N1{o}", q)
+        n.put(f"nu.reading{o}", q["reading"]["row"], str)
+    for h in ("H2", "H3", "H4"):
+        q = x["second_question"][h]
+        for k, name, fmt in (("ci90", "ci90", interval(3)), ("pholm", "p_holm", pval), ("decision", "decision", str), ("reading", "row", str)):
+            n.put(f"nu.{h}.{k}", q[name], fmt)
+        plain_interval(n, f"nu.{h}", q)
+        for g in GROUPS:
+            n.put(f"nu.{h}.n{g}", x["responses"][h][f"n_{g}"], count)
+        if "by_its_own_track" in q:
+            plain_interval(n, f"nu.{h}.own", q["by_its_own_track"])
+            n.put(f"nu.{h}.own.reading", q["by_its_own_track"]["row"], str)
+            n.put(f"nu.{h}.own.minus.b", q["by_its_own_track"]["minus_womd"]["estimate"], fix(3))
+            n.put(f"nu.{h}.own.minus.ci", q["by_its_own_track"]["minus_womd"]["ci95"], interval(3))
+    difference(n, "nu.H5", x["responses"]["H5"])
+    for h in HYPOTHESES[1:]:
+        for limit, k in LIMITS.items():
+            difference(n, f"near.nu.{k}.{h}", x["responses_near_the_ego"][limit][h])
+        q = x["responses" if h == "H5" else "second_question"][h]["minus_womd"]
+        n.put(f"nu.{h}.minus.b", q["estimate"], fix(3))
+        n.put(f"nu.{h}.minus.ci", q["ci95"], interval(3))
+    events_or_none(n, "nu.H1", x["registered"])
+    beside_womd(n, "nu.H1.over", x["registered"])
+    for outcome in ("completed", "attempts"):
+        for name, k in KERB.items():
+            beside_womd(n, f"kerb.nu.{k}{OUTCOMES[outcome]}.over", x["estimators"][outcome][name])
+    apart = x["taken_apart"]
+    kerb_lanes(n, "kerb.nu", x["estimators"], apart["lanes"])
+    for name, k in APART.items():
+        if apart[name].value is not None:
+            events_by_place(n, f"nu.apart.{k}", apart[name])
+    for band, k in {"cutter_speed": "speed", "lag_gap": "gap"}.items():
+        for name in apart["by_band"][band].value:
+            events_by_place(n, f"nu.{k}.{''.join(re.findall('[a-z0-9]+', name))}", apart["by_band"][band][name])
+    n.put("nu.n.units", apart["units_with_a_cut_in"], count)
+    for outcome, o in (("completed", ""), ("attempts", ".try")):
+        q = x["estimators"][outcome][PLANNED]
+        if "other_days" in q:                                                       # the covariate of the cut-ins of other days
+            n.put(f"nu.days{o}.power", q["other_days"]["power"], fix(2))
+            n.put(f"nu.days{o}.gain", q["other_days"]["gain"], fix(1))
+        for name, k in {PLANNED: "", WITHOUT_DAYS: ".without", "beside": ".beside"}.items() if "at_equal_speeds" in apart else ():
+            at_equal_speeds(n, f"nu.pace{k}{o}", apart["at_equal_speeds"][outcome][name])
+    if apart["drives_that_met_as_one"].value is not None:
+        for city in apart["drives_that_met_as_one"]["by_city"].value:
+            for name, k, fmt in (("clusters", "clusters", count), ("share_of_the_largest", "largest", percent())):
+                n.put(f"nu.apart.metasone.{city.replace('_', '')}.{k}", apart["drives_that_met_as_one"]["by_city"][city][name], fmt)
+    for name, k in {"without_one_day_of_a_vehicle": "oneday", "without_one_stretch": "onestretch"}.items():
+        if not too_few(x["first_question"]["N1"]) and apart[name].value is not None:
+            for end in ("smallest", "largest"):
+                odds(n, f"nu.apart.{k}.{end}", apart[name][end], "ci95")
+    for name, (k, nd) in {"speed_m_s": ("speed", 1), "gap_ahead_m": ("room", 0), "headway_s": ("headway", 1)}.items():
+        q = apart["how_the_ego_drives"][name]
+        for who, g in (("reference", "sdc"), ("beside_it", "hdv"), ("difference", "diff")):
+            n.put(f"nu.drives.{k}.{g}", q[who], fix(nd))
+        n.put(f"nu.drives.{k}.ci", q["ci95"], interval(nd))
+    for city in x["by_city"].value or ():
+        if x["by_city"][city].value is not None:
+            events_by_place(n, f"nu.city.{city.replace('_', '')}", x["by_city"][city])
+    recorded_alike(n, "nu", x["like_for_like"])
+    for road, r in ROADS.items():
+        for name, d in (*DESIGNS.items(), ("lane", "lane")):
+            q = (x["like_for_like"]["lane_control"][road] if d == "lane" else x["like_for_like"]["designs"][road][name])["completed"]["conditional_logit"]
+            beside_womd(n, f"like.nu.{r}.{d}.over", q)
+    if x["lane"].value is not None:
+        lane_ratios(n, "nu", x["lane"])
+        q = x["lane"]["together"]["ahead"]["map"]["completed"]
+        for name, k in LANE_RATIOS.items() if not too_few(q) else ():
+            beside_womd(n, f"lane.nu.{k}.over", q[name])
+    for name, k, fmt in (("segments",) * 2 + (count,), ("logs",) * 2 + (count,), ("drives",) * 2 + (count,), ("hours",) * 2 + (fix(1),), ("days_of_a_vehicle", "days", count),
+                         ("stretches_of_road", "stretches", count)) if "data" in x else ():
+        n.put(f"nu.n.{k}", x["data"][name], fmt)
+    for g in GROUPS:
+        for name, k, fmt in (("rows", "rows", count), ("opportunity_hours", "hours", fix(1)), ("cut_ins", "onsets", count), ("per_1000_s", "rate", fix(2))):
+            n.put(f"nu.{k}.{g}", x["rows"][g][name], fmt)
+        n.put(f"nu.completion.{g}", x["attempts"]["share_completed_of_resolved"][g], percent())
+
+
+def first(n: Numbers, key: str, q: Node) -> None:
+    """The first question of the external plan, or the same for attempts: the estimate, its rule, and its ratios to WOMD's counterpart. Given also where
+    it rests on few cut-ins (the plan leaves out only secondary ones)."""
+    r = q["N1"]
+    if r["log_odds_ratio"].value is not None:
+        odds(n, key, r, "ci95")
+        n.put(f"{key}.ci90", r["ci90"], interval(2))
+        n.put(f"{key}.p", r["p"], pval)
+    n.put(f"{key}.decision", r["decision"], str)
+    for name, k in KERB_EVENTS.items():
+        n.put(f"{key}.{k}", r["events_in_those_strata"][name], count)
+    for name, k in (("over_womd", "over"), ("over_both_womd_samples", "both")):
+        if name in q and q[name].value is not None:
+            over(n, f"{key}.{k}", q[name])
+            odds(n, f"{key}.{k}.womd", q[name]["womd"], "ci95")
+
+
+def beside_womd(n: Numbers, key: str, r: Node) -> None:
+    """The ratio of an estimate on nuPlan to WOMD's, where there is one and both rest on enough cut-ins."""
+    if not too_few(r) and "over_womd" in r and r["over_womd"].value is not None:
+        over(n, key, r["over_womd"])
+
+
+def tgsim(n: Numbers) -> None:
+    """The TGSIM part of the external plan (scripts/s63_tgsim_bench.py): how large an excess the view from one car creates."""
+    if not (n.results / BENCH).exists():
+        n.pending.append(f"results/{BENCH} (s63, after the tag prereg-v1-external)")
+        return
+    main = n.file(BENCH)["main"]
+    names = {**DESIGNS, "registered": "registered", "lane_control": "lane"}
+    outcomes = {"completed": "", "completed_unweighted": ".plain", "attempts": ".try", "attempts_unweighted": ".try.plain"}
+    for setting, designs in main["odds_ratios"].value.items():
+        for design, x in designs.items():
+            for outcome in x if design in names else ():
+                q = main["odds_ratios"][setting][design][outcome]
+                key = f"tg.{setting}.{names[design]}{'' if design == 'registered' else outcomes[outcome]}"
+                odds(n, key, q["odds_ratio"], "ci95", "value")
+                if "B" in q:
+                    odds(n, f"{key}.B", q["B"], "ci95", "value")
+                if "planted_kept" in q:
+                    n.put(f"{key}.kept", q["planted_kept"]["value"], percent())
+                    n.put(f"{key}.kept.ci", q["planted_kept"]["ci95"], lambda v: f"{dec(v[0], 0, 100)} to {dec(v[1], 0, 100)}" + r"\%")
+    for name in ("windows", "cars"):
+        n.put(f"tg.n.{name}", main[name], count)
+    said = main["statements"]
+    for setting in ("womd", "published"):                               # T1, T2: WOMD's odds ratio over B
+        for name, key in (("registered", "registered"), ("main", "beside")):
+            if said[setting][name].value is not None:
+                odds(n, f"tg.{setting}.{key}.left", said[setting][name]["womd_over_B"], "ci95", "value")
+    for h in ("H2", "H3"):                                              # T3, T4: the difference that measurement creates
+        if h in said and said[h].value is not None:
+            n.put(f"tg.made.{h}.b", said[h]["made_by_measurement"], fix(3))
+            n.put(f"tg.made.{h}.ci", said[h]["ci95"], interval(3))
+
+
+def over(n: Numbers, key: str, r: Node) -> None:
+    """A ratio of two odds ratios with its interval; rounded once, from its logarithm."""
+    n.derive(f"{key}.or", math.exp(r["log_ratio"].value), fix(2), f"exp of {r['log_ratio'].source}")
+    n.put(f"{key}.ci", r["ci95"], interval(2))
+
+
 def excess(n: Numbers) -> None:
     """The share of the cut-ins ahead of the SDC beyond the rate ahead of the vehicles beside it, 1 - 1/odds ratio (main comparison of D4)."""
     x = n.block("conf", "alike", "post_hoc_h1_like_for_like")
@@ -1024,8 +1300,8 @@ def reads(log: float, se: float, bounds: list[float]) -> str:
 
 
 def events_or_none(n: Numbers, key: str, r: Node) -> None:
-    """An odds ratio with its interval and the events it rests on; only these where it could not be estimated."""
-    if r["log_odds_ratio"].value is not None:
+    """An odds ratio with its interval and the events it rests on; only these where it could not be estimated or they are too few."""
+    if shown(r):
         odds(n, key, r, "ci95")
         for i, end in enumerate(("lo", "hi")):
             n.put(f"{key}.{end}", r["ci95"][i], fix(2))
@@ -1041,6 +1317,13 @@ def near_sdc(n: Numbers, s: str) -> None:
     for limit, k in LIMITS.items():
         for h in HYPOTHESES[1:]:
             difference(n, f"near.{s}.{k}.{h}", x[limit][h])
+
+
+def plain_interval(n: Numbers, key: str, r: Node) -> None:
+    """A difference from its estimate and standard error."""
+    b, se = r["estimate"], r["se"].value
+    n.put(f"{key}.b", b, fix(3))
+    n.derive(f"{key}.ci", [b.value - Z95 * se, b.value + Z95 * se], interval(3), f"95% interval of {b.source}")
 
 
 def difference(n: Numbers, key: str, r: Node) -> None:
@@ -1126,6 +1409,12 @@ def build(results: Path = RESULTS) -> Numbers:
                 if str(e) not in n.pending:
                     n.pending.append(str(e))
     both_samples(n)
+    nuplan(n)
+    seen_twice(n)
+    nuplan_design(n)
+    detection_check(n)
+    side_numbers(n)
+    tgsim(n)
     excess(n)
     criterion(n)
     sizes(n)

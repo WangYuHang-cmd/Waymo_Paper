@@ -77,7 +77,7 @@ def _safe(task: tuple) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--split", default="training_20s", choices=[*paths.SPLITS, *paths.DERIVED_SPLITS])
+    ap.add_argument("--split", default="training_20s", choices=[*paths.SPLITS, *paths.DERIVED_SPLITS, *paths.EXTERNAL_SPLITS])
     ap.add_argument("--parts", type=ingest.parse_shard_spec, default=None, metavar="LIST")
     ap.add_argument("--workers", type=int, default=ingest.DEFAULT_WORKERS)
     ap.add_argument("--dev-only", action="store_true")

@@ -1,0 +1,231 @@
+{
+ "note": "nuPlan val + test: the lowest acceleration in 3 s (m/s2) of recording cars as others detected them less that by their own records",
+ "delay": {
+  "same_way": {
+   "delay_s": 0.0267,
+   "offset_of_a_standing_car_m": -0.07
+  },
+  "other_way": {
+   "delay_s": 0.0369,
+   "offset_of_a_standing_car_m": -0.12
+  }
+ },
+ "windows": 51663,
+ "pairs_of_segments": 3501,
+ "vehicles": 22,
+ "smallest_class": 524,
+ "seen_minus_own_of_moving_cars": {
+  "all": {
+   "mean": -0.0866,
+   "se": 0.0028,
+   "windows": 30805,
+   "pairs_of_segments": 2699,
+   "foretold_from_the_other_half": -0.0903
+  },
+  "rough_0_to_0.1": {
+   "mean": -0.005,
+   "se": 0.0045,
+   "windows": 385,
+   "pairs_of_segments": 235,
+   "foretold_from_the_other_half": 0.0076
+  },
+  "rough_0.1_to_0.15": {
+   "mean": -0.0124,
+   "se": 0.0021,
+   "windows": 2475,
+   "pairs_of_segments": 984,
+   "foretold_from_the_other_half": -0.0156
+  },
+  "rough_0.15_to_0.2": {
+   "mean": -0.0163,
+   "se": 0.0016,
+   "windows": 4804,
+   "pairs_of_segments": 1475,
+   "foretold_from_the_other_half": -0.0223
+  },
+  "rough_0.2_to_0.25": {
+   "mean": -0.0271,
+   "se": 0.0017,
+   "windows": 5344,
+   "pairs_of_segments": 1591,
+   "foretold_from_the_other_half": -0.0308
+  },
+  "rough_0.25_to_0.3": {
+   "mean": -0.0346,
+   "se": 0.0018,
+   "windows": 4666,
+   "pairs_of_segments": 1549,
+   "foretold_from_the_other_half": -0.039
+  },
+  "rough_0.3_to_0.4": {
+   "mean": -0.0506,
+   "se": 0.0022,
+   "windows": 5392,
+   "pairs_of_segments": 1632,
+   "foretold_from_the_other_half": -0.0539
+  },
+  "rough_0.4_to_0.6": {
+   "mean": -0.1076,
+   "se": 0.0037,
+   "windows": 3906,
+   "pairs_of_segments": 1359,
+   "foretold_from_the_other_half": -0.1105
+  },
+  "rough_0.6_to_1": {
+   "mean": -0.2337,
+   "se": 0.0076,
+   "windows": 2340,
+   "pairs_of_segments": 842,
+   "foretold_from_the_other_half": -0.2361
+  },
+  "rough_1_to_inf": {
+   "mean": -0.6764,
+   "se": 0.0244,
+   "windows": 1493,
+   "pairs_of_segments": 538,
+   "foretold_from_the_other_half": -0.6821
+  },
+  "0_15_m": {
+   "mean": -0.0233,
+   "se": 0.0019,
+   "windows": 5111,
+   "pairs_of_segments": 810,
+   "foretold_from_the_other_half": -0.0355
+  },
+  "15_30_m": {
+   "mean": -0.0447,
+   "se": 0.0019,
+   "windows": 12943,
+   "pairs_of_segments": 1464,
+   "foretold_from_the_other_half": -0.0562
+  },
+  "30_45_m": {
+   "mean": -0.1252,
+   "se": 0.0063,
+   "windows": 7012,
+   "pairs_of_segments": 1211,
+   "foretold_from_the_other_half": -0.1264
+  },
+  "45_60_m": {
+   "mean": -0.1644,
+   "se": 0.0086,
+   "windows": 3889,
+   "pairs_of_segments": 860,
+   "foretold_from_the_other_half": -0.1623
+  },
+  "beyond_60_m": {
+   "mean": -0.2441,
+   "se": 0.0163,
+   "windows": 1850,
+   "pairs_of_segments": 499,
+   "foretold_from_the_other_half": -0.1932
+  },
+  "same_way": {
+   "mean": -0.0542,
+   "se": 0.002,
+   "windows": 25057,
+   "pairs_of_segments": 1948,
+   "foretold_from_the_other_half": -0.0583
+  },
+  "other_way": {
+   "mean": -0.2276,
+   "se": 0.0106,
+   "windows": 5748,
+   "pairs_of_segments": 972,
+   "foretold_from_the_other_half": -0.23
+  },
+  "own_below_-1": {
+   "mean": -0.03,
+   "se": 0.0056,
+   "windows": 4417,
+   "pairs_of_segments": 905,
+   "foretold_from_the_other_half": -0.0299
+  },
+  "own_-1_to_-0.5": {
+   "mean": -0.0654,
+   "se": 0.0054,
+   "windows": 4902,
+   "pairs_of_segments": 1291,
+   "foretold_from_the_other_half": -0.0599
+  },
+  "own_-0.5_to_-0.25": {
+   "mean": -0.0986,
+   "se": 0.005,
+   "windows": 5875,
+   "pairs_of_segments": 1494,
+   "foretold_from_the_other_half": -0.0949
+  },
+  "own_-0.25_to_0": {
+   "mean": -0.1089,
+   "se": 0.0049,
+   "windows": 7914,
+   "pairs_of_segments": 1641,
+   "foretold_from_the_other_half": -0.1197
+  },
+  "own_above_0": {
+   "mean": -0.1004,
+   "se": 0.0044,
+   "windows": 7697,
+   "pairs_of_segments": 1525,
+   "foretold_from_the_other_half": -0.1107
+  }
+ },
+ "response_seen_minus_own": {
+  "all": {
+   "mean": 0.0024,
+   "se": 0.001,
+   "windows": 26585,
+   "pairs_of_segments": 2513
+  },
+  "0_15_m": {
+   "mean": 0.0068,
+   "se": 0.0026,
+   "windows": 4458,
+   "pairs_of_segments": 736
+  },
+  "15_30_m": {
+   "mean": 0.0009,
+   "se": 0.0008,
+   "windows": 11386,
+   "pairs_of_segments": 1360
+  },
+  "30_45_m": {
+   "mean": 0.0035,
+   "se": 0.0024,
+   "windows": 5892,
+   "pairs_of_segments": 1055
+  },
+  "45_60_m": {
+   "mean": 0.0028,
+   "se": 0.0038,
+   "windows": 3292,
+   "pairs_of_segments": 712
+  },
+  "beyond_60_m": {
+   "mean": -0.0044,
+   "se": 0.0091,
+   "windows": 1557,
+   "pairs_of_segments": 425
+  }
+ },
+ "provenance": {
+  "external": "dev",
+  "tag": null,
+  "tag_commit": null,
+  "commit": "3aa8003417e6768b35c184257fb896b3647cab01",
+  "code_modified_since_commit": false,
+  "argv": [],
+  "deviation": null,
+  "manifest_sha256": null,
+  "software": {
+   "python": "3.12.4",
+   "numpy": "2.1.1",
+   "pandas": "2.2.2",
+   "scipy": "1.17.1",
+   "statsmodels": "0.15.0",
+   "patsy": "1.0.3",
+   "pyarrow": "23.0.1"
+  },
+  "software_changed_since_freeze": []
+ }
+}
