@@ -466,11 +466,287 @@
      "se_of_log": 0.025
     }
    }
+  },
+  "never_changes_lanes": {
+   "added": {
+    "nothing": {
+     "odds_ratio": 0.947,
+     "se_of_log": 0.0565
+    },
+    "speeds": {
+     "odds_ratio": 0.842,
+     "se_of_log": 0.0523
+    },
+    "room": {
+     "odds_ratio": 0.974,
+     "se_of_log": 0.0418
+    },
+    "speeds_and_room": {
+     "odds_ratio": 0.929,
+     "se_of_log": 0.0401
+    }
+   },
+   "by_place": {
+    "nothing": {
+     "odds_ratio": 0.919,
+     "se_of_log": 0.0401
+    },
+    "speeds": {
+     "odds_ratio": 0.837,
+     "se_of_log": 0.0363
+    },
+    "room": {
+     "odds_ratio": 1.044,
+     "se_of_log": 0.0318
+    },
+    "speeds_and_room": {
+     "odds_ratio": 1.011,
+     "se_of_log": 0.0307
+    }
+   },
+   "lane": {
+    "nothing": {
+     "odds_ratio": 2.007,
+     "se_of_log": 0.0442
+    },
+    "speeds": {
+     "odds_ratio": 1.701,
+     "se_of_log": 0.0424
+    },
+    "room": {
+     "odds_ratio": 1.46,
+     "se_of_log": 0.0417
+    },
+    "speeds_and_room": {
+     "odds_ratio": 1.252,
+     "se_of_log": 0.0409
+    }
+   },
+   "beyond_the_lane": {
+    "nothing": {
+     "odds_ratio": 0.451,
+     "se_of_log": 0.0588
+    },
+    "speeds": {
+     "odds_ratio": 0.452,
+     "se_of_log": 0.0557
+    },
+    "room": {
+     "odds_ratio": 0.654,
+     "se_of_log": 0.0573
+    },
+    "speeds_and_room": {
+     "odds_ratio": 0.695,
+     "se_of_log": 0.055
+    }
+   },
+   "sdc_vs_beside": {
+    "nothing": {
+     "odds_ratio": 0.904,
+     "se_of_log": 0.0489
+    },
+    "speeds": {
+     "odds_ratio": 0.77,
+     "se_of_log": 0.0448
+    },
+    "room": {
+     "odds_ratio": 0.956,
+     "se_of_log": 0.0371
+    },
+    "speeds_and_room": {
+     "odds_ratio": 0.87,
+     "se_of_log": 0.0356
+    }
+   }
+  },
+  "slower_longer_headway_never_changes_lanes": {
+   "added": {
+    "nothing": {
+     "odds_ratio": 1.593,
+     "se_of_log": 0.0379
+    },
+    "speeds": {
+     "odds_ratio": 1.29,
+     "se_of_log": 0.038
+    },
+    "room": {
+     "odds_ratio": 0.623,
+     "se_of_log": 0.028
+    },
+    "speeds_and_room": {
+     "odds_ratio": 0.588,
+     "se_of_log": 0.0297
+    }
+   },
+   "by_place": {
+    "nothing": {
+     "odds_ratio": 1.173,
+     "se_of_log": 0.029
+    },
+    "speeds": {
+     "odds_ratio": 0.896,
+     "se_of_log": 0.0276
+    },
+    "room": {
+     "odds_ratio": 0.731,
+     "se_of_log": 0.0236
+    },
+    "speeds_and_room": {
+     "odds_ratio": 0.625,
+     "se_of_log": 0.0232
+    }
+   },
+   "lane": {
+    "nothing": {
+     "odds_ratio": 5.514,
+     "se_of_log": 0.0737
+    },
+    "speeds": {
+     "odds_ratio": 4.671,
+     "se_of_log": 0.0713
+    },
+    "room": {
+     "odds_ratio": 2.211,
+     "se_of_log": 0.0689
+    },
+    "speeds_and_room": {
+     "odds_ratio": 1.916,
+     "se_of_log": 0.0697
+    }
+   },
+   "beyond_the_lane": {
+    "nothing": {
+     "odds_ratio": 0.269,
+     "se_of_log": 0.0775
+    },
+    "speeds": {
+     "odds_ratio": 0.241,
+     "se_of_log": 0.0741
+    },
+    "room": {
+     "odds_ratio": 0.302,
+     "se_of_log": 0.0728
+    },
+    "speeds_and_room": {
+     "odds_ratio": 0.289,
+     "se_of_log": 0.0728
+    }
+   },
+   "sdc_vs_beside": {
+    "nothing": {
+     "odds_ratio": 1.485,
+     "se_of_log": 0.0359
+    },
+    "speeds": {
+     "odds_ratio": 1.124,
+     "se_of_log": 0.0355
+    },
+    "room": {
+     "odds_ratio": 0.668,
+     "se_of_log": 0.0254
+    },
+    "speeds_and_room": {
+     "odds_ratio": 0.554,
+     "se_of_log": 0.0284
+    }
+   }
+  },
+  "in_the_lane_most_entered": {
+   "added": {
+    "nothing": {
+     "odds_ratio": 1.025,
+     "se_of_log": 0.0541
+    },
+    "speeds": {
+     "odds_ratio": 0.915,
+     "se_of_log": 0.0522
+    },
+    "room": {
+     "odds_ratio": 1.34,
+     "se_of_log": 0.0406
+    },
+    "speeds_and_room": {
+     "odds_ratio": 1.284,
+     "se_of_log": 0.0402
+    }
+   },
+   "by_place": {
+    "nothing": {
+     "odds_ratio": 0.982,
+     "se_of_log": 0.0389
+    },
+    "speeds": {
+     "odds_ratio": 0.881,
+     "se_of_log": 0.0358
+    },
+    "room": {
+     "odds_ratio": 1.242,
+     "se_of_log": 0.0303
+    },
+    "speeds_and_room": {
+     "odds_ratio": 1.239,
+     "se_of_log": 0.0291
+    }
+   },
+   "lane": {
+    "nothing": {
+     "odds_ratio": 2.387,
+     "se_of_log": 0.0429
+    },
+    "speeds": {
+     "odds_ratio": 2.017,
+     "se_of_log": 0.0417
+    },
+    "room": {
+     "odds_ratio": 2.098,
+     "se_of_log": 0.0386
+    },
+    "speeds_and_room": {
+     "odds_ratio": 1.794,
+     "se_of_log": 0.0381
+    }
+   },
+   "beyond_the_lane": {
+    "nothing": {
+     "odds_ratio": 0.403,
+     "se_of_log": 0.0573
+    },
+    "speeds": {
+     "odds_ratio": 0.403,
+     "se_of_log": 0.0545
+    },
+    "room": {
+     "odds_ratio": 0.607,
+     "se_of_log": 0.0561
+    },
+    "speeds_and_room": {
+     "odds_ratio": 0.639,
+     "se_of_log": 0.0549
+    }
+   },
+   "sdc_vs_beside": {
+    "nothing": {
+     "odds_ratio": 0.963,
+     "se_of_log": 0.0467
+    },
+    "speeds": {
+     "odds_ratio": 0.812,
+     "se_of_log": 0.045
+    },
+    "room": {
+     "odds_ratio": 1.273,
+     "se_of_log": 0.0363
+    },
+    "speeds_and_room": {
+     "odds_ratio": 1.147,
+     "se_of_log": 0.0368
+    }
+   }
   }
  },
  "provenance": {
   "sample": "dev",
-  "commit": "f5af30c31603ec6b5540d65ae0a2f3487660b23c",
+  "commit": "1e70aca938009102c325e922877cce24bddc9611",
   "code_modified_since_commit": false,
   "argv": [],
   "deviation": null,
