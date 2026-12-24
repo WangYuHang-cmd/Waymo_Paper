@@ -13,7 +13,7 @@ import statsmodels.formula.api as smf
 from scipy.stats import norm
 from scipy.stats import t as student
 
-from womdcut import events, paths, sample, store
+from womdcut import clogit, events, paths, sample, store
 from womdcut import nuplan_h1 as nh
 from womdcut import record_loss as rl
 from womdcut.scenario import TYPE_VEHICLE, ScenarioArrays, make_uid
@@ -160,10 +160,10 @@ def test_the_stretch_of_road_is_where_the_ego_is_in_the_middle(monkeypatch):
         return s
 
     for heading, quarter in ((0.3, 0), (3.0, 2), (-3.1, 2), (-1.6, 3), (1.5, 1)):
-        assert nh.stretch(at(1, 1000.0, 500.0, heading)) == (4, 2, quarter)
+        assert nh.stretch(at(1, 4.0 * nh.CELL_M, 2.5 * nh.CELL_M, heading)) == nh.stretch(at(1, 1000.0, 600.0, heading), 250.0) == (4, 2, quarter)
     monkeypatch.setattr(nh.store, "list_parts", lambda split, root: [0, 1])
-    monkeypatch.setattr(nh.store, "read_part", lambda split, part, root, with_map: iter([at(7, 1000.0, 500.0, 0.3), at(8, 1100.0, 600.0, -0.2)] if part == 0
-                                                                                        else [at(9, 1300.0, 600.0, 0.3)]))
+    monkeypatch.setattr(nh.store, "read_part", lambda split, part, root, with_map: iter([at(7, 4000.0, 2100.0, 0.3), at(8, 4900.0, 2900.0, -0.2)] if part == 0
+                                                                                        else [at(9, 5100.0, 2900.0, 0.3)]))
     got = nh.stretches("nuplan_seg", None)
     assert got.index.tolist() == [7, 8, 9] and got[7] == got[8] != got[9]
 
@@ -176,12 +176,15 @@ def test_two_ways_is_that_of_statsmodels():
 
     def estimates(unit):
         m = smf.ols("y ~ g", d).fit(cov_type="cluster", cov_kwds={"groups": d["uid"].map(unit).to_numpy()})
-        return {"H2": {"estimate": float(m.params["g"]), "se": float(m.bse["g"]), "units": d["uid"].map(unit).nunique()}}
+        units = d["uid"].map(unit).nunique()
+        return {"H2": {"estimate": float(m.params["g"]), "se": float(m.bse["g"]), "units": units, "effective": 0.4 * units}}
 
     drive, road = d.set_index("uid")["drive"].astype(str), d.set_index("uid")["road"]
     got = nh.two_ways(estimates, drive, road.sample(frac=1.0, random_state=1))["H2"]
     want = smf.ols("y ~ g", d).fit(cov_type="cluster", cov_kwds={"groups": d[["drive", "road"]].to_numpy()})
-    assert got["se"] == pytest.approx(float(want.bse["g"]), rel=1e-6) and got["se"] > got["se_over_days"] == estimates(drive)["H2"]["se"] and got["df"] == 24
+    assert got["se"] == pytest.approx(float(want.bse["g"]), rel=1e-6) and got["se"] > got["se_over_days"] == estimates(drive)["H2"]["se"]
+    a, b, c = ((v["se"] ** 2, v["effective"], v["units"]) for v in (estimates(u)["H2"] for u in (drive, road, drive + road.astype(str).str.zfill(2))))
+    assert got["df"] == pytest.approx(clogit.freedom(got["se"] ** 2, a, b, c)) and 10 < got["df"] < 24
     assert nh.two_ways(estimates, drive, drive.map(hash))["H2"]["se"] == pytest.approx(got["se_over_days"])
     few = drive.map(lambda v: int(v) % 2)                                                                       # never less than over one kind alone, be it the first or the second
     for a, b in ((few, road), (road, few), (few, drive), (drive, few)):
@@ -196,7 +199,9 @@ def test_least_squares_leaves_every_unit_out_in_turn():
     got = nh.least_squares(x, y, unit, 2)
     b = np.linalg.lstsq(x, y, rcond=None)[0]
     moved = [np.linalg.lstsq(x[unit != u], y[unit != u], rcond=None)[0][2] - b[2] for u in np.unique(unit)]
-    assert got["estimate"] == pytest.approx(b[2]) and got["units"] == len(moved) == 23
+    share = np.linalg.pinv(x.T @ x)[2]
+    share = np.array([share @ x[unit == u].T @ x[unit == u] @ share for u in np.unique(unit)]) / share[2]
+    assert got["estimate"] == pytest.approx(b[2]) and got["units"] == len(moved) == 23 and got["effective"] == pytest.approx(1 / np.square(share).sum())
     assert got["se"] == pytest.approx(math.sqrt(22 / 23 * np.square(moved).sum()), rel=1e-9)
     order = rng.permutation(n)
     assert nh.least_squares(x[order], y[order], unit[order], 2)["se"] == pytest.approx(got["se"])

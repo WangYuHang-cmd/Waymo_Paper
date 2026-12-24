@@ -234,5 +234,6 @@ def coefficient(r: dict, j: int) -> dict:
     c = lfl.coefficient(r, j)
     if "df" not in r or c["log_odds_ratio"] is None:
         return c
-    z = clogit.reach(0.95, r["df"]) * c["se"]
-    return {**c, "ci95": [round(math.exp(c["log_odds_ratio"] + s * z), 4) for s in (-1, 1)], "df": r["df"]}
+    df = float(r["df"][j])
+    z = clogit.reach(0.95, df) * c["se"]
+    return {**c, "ci95": [round(math.exp(c["log_odds_ratio"] + s * z), 4) for s in (-1, 1)], "df": df}

@@ -106,7 +106,12 @@ def test_two_ways_with_one_kind_of_unit_is_the_jackknife_over_it() -> None:
     for first, second in ((unit, unit), (unit, np.zeros_like(unit)), (np.zeros_like(unit), unit)):          # one unit that holds all tells nothing
         both = clogit.two_ways(r, first, second)
         assert np.sqrt(np.diag(both["cov"])) == pytest.approx(want, rel=0.02) and both["beta"] is r["beta"]
-        assert both["df"] == (len(size) - 1 if first is second else 1)                    # at least one, also where one unit holds all
+        if first is second:                                                               # all three variances are one: as many as its effective units
+            share = np.linalg.inv(r["information"].sum(0)) @ r["information"] @ np.linalg.inv(r["information"].sum(0))
+            effective = 1 / np.square(np.diagonal(share, axis1=1, axis2=2) / np.diag(np.linalg.inv(r["information"].sum(0)))).sum(0)
+            assert both["df"] == pytest.approx(effective) and (effective < 0.6 * len(size)).all()
+        else:
+            assert (both["df"] == 1).all()                                                # at least one, also where one unit holds all
     assert (want > 0.98 * np.sqrt(np.diag(r["cov"]))).all() and (want > 1.02 * np.sqrt(np.diag(r["cov"]))).any()
     assert clogit.two_ways({"converged": False}, unit, unit) == {"converged": False}
 
@@ -121,6 +126,19 @@ def test_a_unit_that_alone_tells_of_a_covariate_can_be_left_out() -> None:
     assert np.isfinite(with_it).all() and with_it[:-1] == pytest.approx(alone, rel=0.1)
 
 
+def test_the_degrees_of_freedom_are_those_of_the_variance_itself() -> None:
+    """With independent strata: the variance of two_ways()' variance over repeated samples, against 2 v^2 / df before the limit by the number of units."""
+    rng = np.random.default_rng(8)
+    size = np.outer(1 / np.arange(1, 13), 1 / np.arange(1, 9) ** 0.5)                      # information of the pairs of 12 and 8 units of unlike size
+    share, s = size / size.sum(), rng.normal(size=(50_000, *size.shape)) * np.sqrt(size / size.sum())
+    v = np.square(s.sum(2)).sum(1) + np.square(s.sum(1)).sum(1) - np.square(s).sum((1, 2))
+    a, b, c = (1 / np.square(q).sum() for q in (share.sum(1), share.sum(0), share))
+    want = 2 * v.mean() ** 2 / v.var()
+    assert v.mean() == pytest.approx(1, abs=0.01) and clogit.freedom(1.0, (1.0, a, 1000), (1.0, b, 1000), (1.0, c, 1000)) == pytest.approx(want, rel=0.03)
+    assert clogit.freedom(1.0, (1.0, a, 1000), (1.0, b, 4), (1.0, c, 1000)) == 3 and clogit.freedom(1.0, (1.0, a, 1000), (1.0, b, 1), (1.0, c, 1000)) == 1
+    assert clogit.freedom(1.0, (1.0, a, 1000), (0.2, b, 1000), (0.2, b, 1000)) == pytest.approx(a)        # nothing goes together within the second kind
+
+
 def test_units_without_information_do_not_count() -> None:
     x, y, st = rows(11, strata=60, one_event=False)
     idle = np.arange(4)                                                                   # strata of like rows: nothing to tell
@@ -128,7 +146,8 @@ def test_units_without_information_do_not_count() -> None:
     code = np.r_[np.unique(st, return_inverse=True)[1], 1000 + np.repeat(idle, 3)]
     r = clogit.fit(x, np.ones(len(x)), y, code, np.where(code < 1000, code % 20, code), each=True)
     unit = np.arange(len(r["influence"]))
-    assert len(unit) == 24 and clogit.two_ways(r, unit, unit)["df"] == 19
+    df = clogit.two_ways(r, unit, unit)["df"]
+    assert len(unit) == 24 and (df <= 19).all() and df.max() > 15
 
 
 def test_the_reach_of_an_interval() -> None:

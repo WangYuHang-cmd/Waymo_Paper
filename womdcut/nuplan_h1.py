@@ -41,7 +41,7 @@ RESPONSE_BOUND = 0.10          # m/s2 (H2, H3) and s (H4) to either side of 0, a
 WOMD_SIGN = {"H2": -1, "H3": -1, "H4": 1}
 NEAR = 60.0                    # m, the cutter's distance from the reference vehicle, as H1
 PRIMARY = "along_the_road, lanes by place and other days"                            # of womdcut.beside.ESTIMATORS; WOMD's counterpart is like_for_like.by_place
-CELL_M = 250.0                 # m, the side of a cell of stretch()
+CELL_M = 1000.0                # m, the side of a cell of stretch(): with 250 m many lanes reach over several stretches, and the errors come out too small
 ZONE = {"las_vegas": "America/Los_Angeles", "boston": "America/New_York", "pittsburgh": "America/New_York", "singapore": "Asia/Singapore"}
 
 # The texts are those of the tables in prereg/EXTERNAL_PLAN.md, section 3 (tests/test_nuplan_h1.py compares them).
@@ -259,35 +259,40 @@ def vehicle_days(links: pd.DataFrame) -> pd.Series:
     return (links["vehicle"].astype(str) + " " + dates(links)).set_axis(links["uid"])
 
 
-def stretch(s: ScenarioArrays) -> tuple[int, int, int]:
-    """The stretch of road of a segment: the cell of CELL_M x CELL_M and the quarter of the compass towards which the ego drives, at the middle step."""
+def stretch(s: ScenarioArrays, cell: float = CELL_M) -> tuple[int, int, int]:
+    """The stretch of road of a segment: the square of `cell` m and the quarter of the compass towards which the ego drives, at the middle step."""
     ego, middle = s.sdc_track_index, s.n_steps // 2
     x, y = s.global_xy(ego)[middle]
-    return int(x // CELL_M), int(y // CELL_M), int(np.rint(s.heading[ego, middle] / (np.pi / 2))) % 4
+    return int(x // cell), int(y // cell), int(np.rint(s.heading[ego, middle] / (np.pi / 2))) % 4
 
 
-def stretches(split: str, root: Path) -> pd.Series:
+def stretches(split: str, root: Path, cell: float = CELL_M) -> pd.Series:
     """uid -> the number of the stretch() of every segment of the store under `root`. nuPlan's coordinates are those of the city, so that the segments
     of all drives along one stretch have the same number."""
-    found = {int(s.uid): stretch(s) for part in store.list_parts(split, root) for s in store.read_part(split, part, root, with_map=False)}
+    found = {int(s.uid): stretch(s, cell) for part in store.list_parts(split, root) for s in store.read_part(split, part, root, with_map=False)}
     return pd.Series(pd.factorize(pd.Series(list(found.values()), dtype=object))[0], index=pd.Index(list(found), dtype=np.int64))
 
 
 def least_squares(x: np.ndarray, y: np.ndarray, unit: np.ndarray, column: int) -> dict:
     """The least-squares coefficient of a column of x [rows, columns] with its standard error by the jackknife about the estimate, every unit [rows] left
-    out in turn: estimate, se, and the number of `units` that tell of any coefficient."""
+    out in turn: estimate, se, the number of `units` that tell of any coefficient, and the `effective` number of units (womdcut.clogit.moves)."""
     b, used = np.linalg.lstsq(x, y, rcond=None)[0], (x != 0).any(0)
     z, rest = x[:, used], y - x @ b
-    step, units = clogit.moves(z * rest[:, None], z[:, :, None] * z[:, None, :], unit)
-    return {"estimate": float(b[column]), "se": math.sqrt((len(step) - 1) / len(step) * np.square(step[:, used[:column].sum()]).sum()), "units": units}
+    step, units, effective = clogit.moves(z * rest[:, None], z[:, :, None] * z[:, None, :], unit)
+    j = used[:column].sum()
+    return {"estimate": float(b[column]), "se": math.sqrt((len(step) - 1) / len(step) * np.square(step[:, j]).sum()), "units": units, "effective": float(effective[j])}
 
 
 def two_ways(estimates: Callable[[pd.Series], dict], day: pd.Series, road: pd.Series) -> dict:
-    """estimates(uid -> cluster) -> {name: {estimate, se, units, ...}} with standard errors for events that go together within a unit of `day` and within a
-    stretch of road, as womdcut.clogit.two_ways: the squares over days plus those over stretches less those over the pairs, never less than over days or
-    over stretches. `df` as there, from the number of `units` behind each estimate."""
+    """estimates(uid -> cluster) -> {name: {estimate, se, units, effective, ...}} with standard errors for events that go together within a unit of `day` and
+    within a stretch of road, as womdcut.clogit.two_ways: the squares over days plus those over stretches less those over the pairs, never less than over
+    days or over stretches; and `df`, womdcut.clogit.freedom()."""
     road = road.reindex(day.index)
     pair = pd.Series(pd.factorize(pd.MultiIndex.from_arrays([day.to_numpy(), road.to_numpy()]))[0], index=day.index)
     one, two, both = (estimates(c) for c in (day, road, pair))
-    return {k: {**r, "se": math.sqrt(max(r["se"] ** 2 + two[k]["se"] ** 2 - both[k]["se"] ** 2, r["se"] ** 2, two[k]["se"] ** 2)), "se_over_days": r["se"],
-                "df": max(min(r["units"], two[k]["units"]) - 1, 1)} for k, r in one.items()}
+    out = {}
+    for k, r in one.items():
+        a, b, c = ((e[k]["se"] ** 2, e[k]["effective"], e[k]["units"]) for e in (one, two, both))
+        v = max(a[0] + b[0] - c[0], a[0], b[0])
+        out[k] = {**r, "se": math.sqrt(v), "se_over_days": r["se"], "df": float(clogit.freedom(v, a, b, c))}
+    return out

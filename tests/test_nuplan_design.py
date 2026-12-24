@@ -30,7 +30,7 @@ N = 4000                                                             # instants 
 @pytest.fixture(scope="module")
 def d() -> pd.DataFrame:
     d = pd.DataFrame({"now": np.repeat(np.arange(N), 4), "sdc": np.tile([1, 0, 0, 0], N), "kerb": np.tile(np.arange(4) % beside.KERB, N)})
-    return d.assign(unit=d["now"] % 20, street=d["now"] // 20 % 10, square=d["now"] // 10 % 20, lane=lambda x: x["street"] * 4 + x["kerb"], day=d["now"] % 5)
+    return d.assign(unit=d["now"] % 20, street=d["now"] // 20 % 10, smaller=d["now"] // 20 % 30, square=d["now"] // 10 % 20, lane=lambda x: x["street"] * 4 + x["kerb"], day=d["now"] % 5)
 
 
 @pytest.fixture(scope="module")
@@ -54,6 +54,25 @@ def test_single_lanes_have_odds_of_their_own_and_as_many_cut_ins(d) -> None:
     new = s57.liked(d, odds, ["street", "kerb"], 0.9, rng)
     factor = pd.Series(new / odds).groupby(d["lane"].to_numpy())
     assert new.sum() == pytest.approx(odds.sum()) and factor.std().max() < 1e-9 and 0.6 < np.log(factor.first()).std() < 1.2
+
+
+def test_the_errors_of_the_planned_estimator_go_by_the_stretches_of_road(d) -> None:
+    rng = np.random.default_rng(4)
+    like = np.exp(rng.normal(0, 0.8, 10))[d["street"]] ** (d["sdc"] == 1)                                 # drivers like the ego's place in some stretches
+    x = d.assign(band=0, group=np.tile([0, 1, 1, 2], N), lat=np.tile([0.0, 3.5, -3.5, 3.5], N), lon=np.tile([0.0, 5.0, -5.0, 30.0], N),
+                 kerb=rng.integers(0, beside.KERB, len(d))).assign(lane=lambda x: x["street"] * beside.KERB + x["kerb"])
+    event = rng.random(len(x)) < 0.04 * like
+    got = s57.estimate(x, event, np.ones(len(x)))
+    planned, days, smaller = (got[k] for k in (nh.PRIMARY, s57.BY_DAY, s57.SMALLER))
+    assert planned["log_odds_ratio"] == days["log_odds_ratio"] == pytest.approx(smaller["log_odds_ratio"]) and "df" not in days
+    assert planned["se"] > 1.3 * days["se"] and planned["df"] <= 9 and planned["se"] != smaller["se"] and set(got) == {*beside.ESTIMATORS, s57.BY_DAY, s57.SMALLER}
+    s = s57.summary([got, got], 1.0)
+    assert s[nh.PRIMARY]["mean_df"] == round(planned["df"], 1) and "mean_df" not in s[s57.BY_DAY]
+
+
+def test_how_far_lanes_reach_over_the_stretches() -> None:
+    x = pd.DataFrame({"lane": [0, 0, 0, 0, 1, 1, 2], "street": [0, 0, 0, 1, 1, 2, 5]})
+    assert s57.outside(x, "street") == round(2 / 7, 4)
 
 
 def test_the_square_of_an_instant(monkeypatch) -> None:
