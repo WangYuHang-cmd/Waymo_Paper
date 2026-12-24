@@ -56,7 +56,8 @@ drivers all differ, and WOMD mixes manual and automated driving of the SDC witho
   the move, by drive, by stretch of road, by single lanes of the map on different days, and by the number of lanes between them and the
   kerb: these last two comparisons, with the exposure of the ego and without its outcomes, and simulated cut-ins on these rows, decided the form of the first
   question and of its standard errors (section 3; `scripts/s57_nuplan_design.py`). In the last review also by how much the ego uses the
-  lane (lanes that it uses against lanes beside it 0.97 [0.53, 1.77], attempts 1.04 [0.69, 1.56]), and in the ego's own lane more than 15 m
+  lane (lanes that it uses against lanes beside it 0.97 [0.53, 1.77], attempts 1.04 [0.69, 1.56]; with a second definition of use 0.90 [0.47, 1.70]
+  and 1.14 [0.76, 1.70]; lanes in which more than half of the rows are its own against all others 0.90 [0.55, 1.49], attempts 1.08 [0.77, 1.53]), and in the ego's own lane more than 15 m
   from it against all others (0.89 [0.48, 1.67], attempts 0.94 [0.59, 1.50]). The covariate of other days was picked among some 60
   definitions (class of lane, lane of the map or distance to the side; within 40 to 150 m or at any distance; other dates or other days of a
   vehicle; cut-ins or attempts; 0.5 to 2 added) by how much each raises the likelihood of the cut-ins ahead of mini's human followers: by 5
@@ -142,7 +143,7 @@ lane that the cutter enters:
   lanes more or less than their place on the road says, on every day, and the ego passes the same streets again and again. No cut-in ahead
   of the ego is counted here, and none of the same date, on which another recording car may have seen the same cut-in. The model that
   predicts the numbers is fitted to all cut-ins, those ahead of the ego and those of the same date among them; in simulated studies this
-  moved the log odds ratio by less than 0.02.
+  moved the log odds ratio by about 0.02 at most.
 
 The odds ratio is that of the ego against the human followers beside it (same direction, centre 1.5 m or more to the side and within 15 m
 along the ego's heading) in like lanes. Every completed cut-in is weighted for the records that end early, with curves estimated on nuPlan. A
@@ -168,7 +169,7 @@ described under Power were run afterwards and confirm it: with lanes that count 
 centred at the true value and scatters least. WOMD's counterpart is `by_place` on the confirmation part, 1.33 [1.13, 1.58]: the same rows,
 places and weights without the lanes. It was fixed before the lanes to the kerb were known to make no difference on WOMD (1.33 without them
 and 1.35 with them on the confirmation part, 1.44 and 1.42 on the validation split). The cut-ins of other days cannot be used there: WOMD's
-files give no dates and no common names for its lanes. Its standard error is over segments, although they pass the same streets again and
+files give no dates, and a lane has no common name in them. Its standard error is over segments, although they pass the same streets again and
 again too: by the shapes of their lanes, which are the same wherever a lane is shown, a training segment shares its square of 250 m and its
 direction with @@others@@ others on average. @@streets@@
 
@@ -182,7 +183,7 @@ confirmation part, 1.33.
 
 | N1 | Reading in the paper |
 |---|---|
-| difference, above 1 | an excess also appears ahead of a sensor vehicle that a professional drives by hand, beyond what the place of its lane on the road and the cut-ins there on other days explain, so it needs neither the Waymo vehicle nor an automated driver. The look, what is left of the viewpoint, the way professionals drive or the labels can produce it. The excess on WOMD no longer counts as evidence about the Waymo vehicle in particular, in the abstract too |
+| difference, above 1 | an excess also appears ahead of a sensor vehicle that a professional drives by hand, beyond what the place of its lane on the road and the cut-ins there on other days explain, so it needs neither the Waymo vehicle nor an automated driver. The look, what is left of the viewpoint or of a liking for the lanes that it uses, the way professionals drive or the labels can produce it. The excess on WOMD no longer counts as evidence about the Waymo vehicle in particular, in the abstract too |
 | difference, below 1 | fewer cut-ins ahead of the ego than ahead of human drivers beside it in like lanes. Being a sensor vehicle is not enough to draw cut-ins; an effect of the look or the viewpoint that the way the operators drive outweighs is not excluded |
 | equivalent | no excess of a relevant size ahead of this vehicle. Its look, the viewpoint and professional driving together do not produce one here, though the last may cancel the others. Whether the Waymo vehicle has more is told only by the ratio to WOMD and its interval |
 | inconclusive, 95% interval below WOMD's estimate | no excess shown. The 95% interval leaves out one as large as the estimate from WOMD, taken as exact; whether the two samples differ is told only by their ratio and its interval. This neither supports nor refutes that any sensor vehicle draws such an excess |
@@ -200,7 +201,8 @@ lane more than 15 m from it. The covariate therefore cannot tell a lane that dri
 of the vehicles around it, and a part of such an effect is taken out of the ego's own. In simulated studies (this and what follows from the
 last review of this plan) a true 1.33 came out as 1.25 if the ego made cut-ins 1.74 times as frequent ahead of the followers 15 to 40 m
 ahead of it in its lane, as large as the control of deviation D4 on WOMD's confirmation part, and as 1.13 if also ahead of those as far
-behind it. This goes towards no excess. The estimate without the cut-ins of other days (secondary, 2) does not have this fault but the
+behind it. This goes towards no excess. The reverse holds as well: if cut-ins ahead of the followers in its own lane were a fifth rarer, or were
+seen that much less often, a true 1 would come out as 1.08. The estimate without the cut-ins of other days (secondary, 2) does not have this fault but the
 opposite one: a liking for the lanes that the ego uses counts as an effect of the ego. The covariate takes out about 62% of that (49% to 69%
 with single lanes that differ by 0.6 to 1.2): a true 1 would come out as 1.08 where the estimate without it would be 1.23, and as 1.23 where
 it would be 1.73. Hence the row of the table for the case in which the two disagree; with a true 1 and neither fault it applied in 3 of 100

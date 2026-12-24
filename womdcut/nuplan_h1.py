@@ -49,8 +49,8 @@ ZONE = {"las_vegas": "America/Los_Angeles", "boston": "America/New_York", "pitts
 READINGS = {
     "also_by_hand": "an excess also appears ahead of a sensor vehicle that a professional drives by hand, beyond what the place of its lane on the road "
                     "and the cut-ins there on other days explain, so it needs neither the Waymo vehicle nor an automated driver. The look, what is left "
-                    "of the viewpoint, the way professionals drive or the labels can produce it. The excess on WOMD no longer counts as evidence about "
-                    "the Waymo vehicle in particular, in the abstract too",
+                    "of the viewpoint or of a liking for the lanes that it uses, the way professionals drive or the labels can produce it. The excess on "
+                    "WOMD no longer counts as evidence about the Waymo vehicle in particular, in the abstract too",
     "below_one": "fewer cut-ins ahead of the ego than ahead of human drivers beside it in like lanes. Being a sensor vehicle is not enough to draw cut-ins; "
                  "an effect of the look or the viewpoint that the way the operators drive outweighs is not excluded",
     "none_of_relevant_size": "no excess of a relevant size ahead of this vehicle. Its look, the viewpoint and professional driving together do not produce "
