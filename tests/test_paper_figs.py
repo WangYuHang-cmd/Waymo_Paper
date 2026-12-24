@@ -104,7 +104,7 @@ def test_every_key_of_the_tables_exists(numbers: pn.Numbers) -> None:
 
 def test_figures_have_their_size_and_real_fonts_also_without_the_post_hoc_results(tmp_path: Path) -> None:
     results = tmp_path / "results"
-    shutil.copytree(pn.RESULTS, results, ignore=shutil.ignore_patterns("*.D3.json", "*.V1.json", "*.D4.json", "*.V2.json"))
+    shutil.copytree(pn.RESULTS, results, ignore=shutil.ignore_patterns("*.D[345].json", "*.V[123].json"))
     n = pn.build(results)
     assert not any(pn.is_post_hoc(k) and (".conf." in k or ".val." in k) for k in n.entries)
     figures.style()
