@@ -1,6 +1,6 @@
 # External checks on nuPlan and TGSIM
 
-**Status: DRAFT 14, 2026-12-24. Not frozen. No comparison of cut-ins or of responses between a reference vehicle and other vehicles has been
+**Status: DRAFT 15, 2026-12-24. Not frozen. No comparison of cut-ins or of responses between a reference vehicle and other vehicles has been
 computed on nuPlan, and none on TGSIM outside the development site** (section 2 says what was looked at). The plan is frozen by the git tag
 `prereg-v1-external` together with the code and a manifest of the inputs (`prereg/data_manifest_external.json`, checked by
 `womdcut/external.py`). Each analysis script is then run once, as section 5 says.
@@ -332,21 +332,25 @@ WOMD by the sandwich (H1's own estimator in 6: by a bootstrap with 2,000 draws) 
    the cut-ins of other days and by D4's main comparison: first the speeds, the cutter's own, and the follower's less the cutter's with one slope
    where the follower is faster and one where it is slower; then the speeds and the room from the follower to the vehicle ahead of it, by the
    distance, by its log, and by whether nobody is on record within 100 m. Each comes with its ratio to the estimate without them and the error of that
-   ratio (a jackknife over the days of each vehicle and one over the stretches of road, the larger of the two). Drivers who pass a slower vehicle move
-   in ahead of it, whoever drives it, and the bands hold only the gap and the cutter's speed; and a vehicle that wants to drive slower has more room
-   ahead of it, into which drivers move. In simulated traffic in which nobody knows the reference vehicle, one that wants to drive 10% slower than the
-   others has an odds ratio of 1.86 by D4's main comparison and of 1.50 with the followers along the road; at equal speeds 1.46 and 1.26 are left, at
-   equal speeds and room 0.99 and 0.96 (`scripts/s66_slower_simulation.py`, `results/dev/slower_simulation.json`). So the version with the room is the
-   one that is read, and only for a fall of the odds ratio: holding the room can also make an excess. Around a vehicle that keeps to the lane that
-   drivers enter most, and that nobody knows, the two odds ratios are 1.03 and 0.98 as they are and 1.28 and 1.24 with speeds and room held, so
-   nothing is read from an excess that is left with them held. How a vehicle is driven belongs to what N1 asks about, so N1 itself is read without
-   them. If N1 is a difference above 1, the estimate at equal speeds and room is not (95% interval) and its ratio to N1 lies below 1 (95% interval),
-   the paper adds that the speed at which the vehicle is driven and the room ahead of it account for a part of the excess or for all of it; otherwise
-   it gives the numbers without that sentence. The speeds were added after a review of the paper, the room and what is said of it after a review of
-   deviation D6, both on 2026-12-24. On WOMD's development subset the SDC was 0.9 m/s slower than the vehicles beside it. By the form of N1 its odds
-   ratio went there from 1.30 to 1.21 [0.80, 1.84] with the speeds held (a factor of 0.93 [0.87, 0.99]) and to 1.22 [0.80, 1.86] with the room as well
-   (0.94 [0.86, 1.02]); by D4's main comparison, from far fewer cut-ins, from 1.28 to 0.95 [0.51, 1.78] (0.74 [0.54, 1.03]) and to 1.07 [0.55, 2.11]
-   (0.84 [0.51, 1.38]).
+   ratio (a jackknife over the days of each vehicle and one over the stretches of road, the larger of the two; its interval by Student's t with the
+   degrees of freedom of the estimate with them held). Drivers who pass a slower vehicle move in ahead of it, whoever drives it, and the bands hold
+   only the gap and the cutter's speed; and a vehicle that wants to drive slower has more room ahead of it, into which drivers move. In simulated
+   traffic in which nobody knows the reference vehicle, one that wants to drive 10% slower than the others has an odds ratio of 1.86 by D4's main
+   comparison and of 1.50 with the followers along the road; at equal speeds 1.46 and 1.26 are left, at equal speeds and room 0.99 and 0.96
+   (`scripts/s66_slower_simulation.py`, `results/dev/slower_simulation.json`; neither of the two holds the lane constant, as N1 does, and an ordinary
+   vehicle has 0.91 and 0.84 there, 0.96 and 0.91 at equal speeds and room). So the version with the room is the one that is read, and only for a fall
+   of the odds ratio: holding the room can also make an excess. Around a vehicle that keeps to the lane that drivers enter most, and that nobody
+   knows, the two odds ratios are 1.03 and 0.98 as they are and 1.28 and 1.24 with speeds and room held, so nothing is read from an excess that is
+   left with them held. Nor does a fall show that they are behind the excess: around a vehicle that keeps a headway of 2.0 s, against 1.2 s on
+   average, the two go from 0.81 and 0.65 to 0.53 and 0.56, although its driving makes no excess. How a vehicle is driven belongs to what N1 asks
+   about, so N1 itself is read without them. If N1 is a difference above 1 and the ratio of the estimate at equal speeds and room to it lies below 1
+   (95% interval), the paper adds that the speed at which the vehicle is driven and the room ahead of it may account for a part of the excess or for
+   all of it, whether or not the estimate with them held is above 1; otherwise it gives the numbers without that sentence. The speeds were added after
+   a review of the paper, the room and what is said of it after a review of deviation D6 and one of this plan, all on 2026-12-24. On WOMD's
+   development subset the SDC was 0.9 m/s slower than the vehicles beside it, but had no more room on record ahead of it (32.7 against 36.0 m, a
+   difference of -3.3 [-7.7, 1.1]). By the form of N1 its odds ratio went there from 1.30 to 1.21 [0.80, 1.84] with the speeds held (a factor of 0.93
+   [0.87, 0.99]) and to 1.22 [0.80, 1.86] with the room as well (0.94 [0.86, 1.02]); by D4's main comparison, from far fewer cut-ins, from 1.28 to
+   0.95 [0.51, 1.78] (0.74 [0.54, 1.03]) and to 1.07 [0.55, 2.11] (0.84 [0.51, 1.38]).
 4. The first question within each city, with the weights of all cities.
 5. The lane model of deviation D5 (`womdcut/lane_match.py`), which asks the same of the ego's own lane: `lane`, a human follower 15 to 60 m
    ahead of the ego in the ego's lane against one in the lane of a vehicle beside it, and `beyond_the_lane`, the ego against a human
@@ -463,8 +467,9 @@ is in simulated views, not that none is left in WOMD.
    seen twice (s58), the simulated studies (s57) and the dry run of s63 again from a clean commit. After these only the text of a reading in
    `womdcut/nuplan_h1.py` changed and, for the room in item 3 of the secondary analyses, `womdcut/beside.py` and s62 (with s66 added); a short run of
    s57 gives the same output before and after. The dry runs of s62 are from this state, and every number that the ones before had is the same; after
-   them only s66 changed, by three more cases. A trial of the final mode on stand-in tables; manifest (`scripts/s64_external_manifest.py`); tag
-   `prereg-v1-external`, set and pushed before the first start.
+   them nothing in `scripts/` and `womdcut/` changed but s66, by three more cases (`figs/`, which only turns result files into numbers and tables, is
+   not part of the analysis). A trial of the final mode on stand-in tables; manifest (`scripts/s64_external_manifest.py`); tag `prereg-v1-external`,
+   set and pushed before the first start.
 5. One run of each script, that is, until its result file exists (`results/external/nuplan_h1.json`, `results/external/tgsim_bench.json`),
    all starts from one checkout of its own at the tag, where the results are committed at once. Neither script shows or writes an estimate
    before its end. A start that ends without the result file (refused, not started by the queue, stopped for memory, killed, or an error)
