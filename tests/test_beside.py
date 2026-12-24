@@ -353,3 +353,10 @@ def test_s46_hands_over_to_s54_for_d5_and_v3_only(monkeypatch, named: str, goes_
         with pytest.raises(RuntimeError, match="s46 itself"):
             s46.main([])
         assert called == []
+
+
+def test_the_codes_of_the_rows_stay_within_64_bits() -> None:
+    """counted() joins the instant, lane, day, speeds, place and band of a row into one integer, which must not overflow. nuPlan's val and test have
+    fewer lanes, dates and instants with a cut-in or an attempt than these."""
+    lanes, dates, instants = 200_000, 300, 50_000
+    assert lanes * dates * beside.PACES * beside.KINDS * instants < 2 ** 63
