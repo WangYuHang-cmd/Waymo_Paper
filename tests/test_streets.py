@@ -214,27 +214,29 @@ def test_the_registered_covariates_with_and_without_the_speeds():
     assert s.with_covariates(nobody, weigh, "completed")["above_the_total"] is None
 
 
-def test_the_speeds_of_the_sdc_and_of_those_beside_it():
+def test_the_speeds_and_the_room_of_the_sdc_and_of_those_beside_it():
     s = s65()
     x = pd.DataFrame({"uid": 7, "t": [0.0, 0.0, 0.0, 0.0, 0.5, 1.0, 1.0], "junction": [0, 0, 0, 0, 0, 1, 1], "near": [1, 1, 1, 1, 1, 1, 1], "sdc": [1, 0, 0, 0, 1, 1, 0],
                       "group": [0, 1, 1, 2, 0, 0, 1], "lon": [0.0, 5.0, -5.0, 30.0, 0.0, 0.0, 5.0], "lat": [0.0, 3.6, -3.6, 0.0, 0.0, 0.0, 3.6]})
-    rows = pd.DataFrame({"follower_id": [1, 2, 3, 4, 1, 1, 2], "v_f": [10.0, 12.0, 13.0, 40.0, 10.0, 10.0, 12.0]})      # the fourth is not beside it, the fifth alone, the last in a junction
-    d = s.both_speeds(s._script("s55_lane_yardstick"), rows, x)
-    assert d[["uid", "a", "b"]].to_numpy().tolist() == [[7.0, 10.0, 12.5]]
+    x = x.assign(follower_id=[1, 2, 3, 4, 1, 1, 2], speed=[10.0, 12.0, 13.0, 40.0, 10.0, 10.0, 12.0], gap=[30.0, 20.0, 60.0, 5.0, 30.0, 30.0, 20.0])
+    for k, want in (("speed", [7.0, 10.0, 12.5]), ("gap", [7.0, 30.0, 40.0])):                # the fourth is not beside it, the fifth alone, the last in a junction
+        assert s.with_both(s._script("s55_lane_yardstick"), x, k)[["uid", "a", "b"]].to_numpy().tolist() == [want]
 
 
-def test_what_is_left_at_equal_habit_and_speeds_over_both_units():
+def test_what_is_left_at_equal_habit_speeds_and_room_over_both_units(monkeypatch):
     s, w = s65(), of_trips(1.0, 1200, seed=8, liked=0.6, slower=0.1)
     c, uid = trips(w), np.arange(1200)
     unit = {"segment": pd.Series(uid, index=uid), "street_250_m": pd.Series(uid // 5, index=uid)}
     lane, weigh = in_d5(w, c)
     r = s.explained(c, unit, {"segment": lane, "street_250_m": lane.assign(unit=lane["uid"] // 5)}, weigh)
-    assert set(r["over"]) == set(unit) and set(r["over"]["segment"]) == set(s.OUTCOMES) and set(r["over"]["segment"]["completed"]) == {"added", "by_place", "lane"} == set(r["case"])
-    for rows, of in (("added", "sdc"), ("by_place", "sdc"), ("lane", "lane")):
+    assert set(r["over"]) == set(unit) and set(r["over"]["segment"]) == set(s.OUTCOMES) and set(r["over"]["segment"]["completed"]) == {"added", "by_place", "lane"}
+    for name, rows, of in (("added", "added", "sdc"), ("by_place", "by_place", "sdc"), ("lane", "lane", "lane"), ("beyond_the_lane", "lane", "beyond_the_lane")):
         read = [r["over"][k]["completed"][rows] for k in unit]
-        assert r["case"][rows] == {m: s.other_trips.case(read, m, of) for m in ("habit", "speeds", "habit_and_speeds")} and read[0]["habit"][of]["se"] != read[1]["habit"][of]["se"]
-        assert read[0]["habit"][of]["log_odds_ratio"] == read[1]["habit"][of]["log_odds_ratio"] < read[0]["nothing"][of]["log_odds_ratio"]
+        assert r["case"][name] == {m: s.other_trips.case(read, of, m) for m in ("all", "all_in_curves")} and read[0]["habit"][of]["se"] != read[1]["habit"][of]["se"]
+        assert name == "beyond_the_lane" or read[0]["habit"][of]["log_odds_ratio"] == read[1]["habit"][of]["log_odds_ratio"] < read[0]["nothing"][of]["log_odds_ratio"]
     assert r["habits"]["sdc"]["share_in_the_lane"] > r["habits"]["human_beside_sdc"]["share_in_the_lane"] + 0.1
+    monkeypatch.setattr(s.sample, "name", lambda: "validation")
+    assert "case" not in s.explained(c, {"segment": unit["segment"]}, {"segment": lane}, weigh)
 
 
 # ---- the path of the SDC ---------------------------------------------------------------------------------------

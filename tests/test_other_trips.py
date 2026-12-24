@@ -17,12 +17,13 @@ from womdcut import record_loss as rl
 LANES, INSTANTS, WIDE = 4, 8, 3.5
 
 
-def world(sdc: float, n_seg: int, seed: int, liked: float = 0.0, draws_in: float = 1.0, slower: float = 0.0, n_street: int = 60) -> dict:
+def world(sdc: float, n_seg: int, seed: int, liked: float = 0.0, draws_in: float = 1.0, slower: float = 0.0, n_street: int = 60, room: float = 0.0) -> dict:
     """Opportunity rows, the same as record_loss.columns() gives them, vehicle records, and the paths of the SDC. Every street has LANES lanes, a direction and a
     place of its own; each segment passes one of them, for 160 m from a place in its first 50 m. At each of INSTANTS instants there are the SDC, a human in the lane to its
     left or right, one 30 m ahead in the SDC's lane and one 32 m ahead in another. The SDC takes some lanes of a street more often than others: with a log odds z of
     the lane. The odds of a cut-in are `sdc` times as high ahead of the SDC, exp(liked z) times in every lane, whoever drives in it, `draws_in` times ahead of the human
-    in the SDC's lane now, and exp(slower) times as high for each m/s that a follower is slower than the cutter; the SDC drives at 8 m/s, the humans at 10 +- 2."""
+    in the SDC's lane now, and exp(slower) times as high for each m/s that a follower is slower than the cutter; the SDC drives at 8 m/s, the humans at 10 +- 2.
+    With `room` there is a vehicle ahead of every follower, 45 to 95 m ahead of the SDC and 15 to 65 m ahead of a human, and the odds are exp(room) times as high for each 10 m of it."""
     rng, of_street = np.random.default_rng(seed), np.random.default_rng(99)
     z, turn = of_street.normal(0.0, 1.2, (n_street, LANES)), of_street.uniform(-math.pi, math.pi, n_street)
     street, start = rng.integers(0, n_street, n_seg), rng.uniform(0.0, 50.0, n_seg)
@@ -37,7 +38,8 @@ def world(sdc: float, n_seg: int, seed: int, liked: float = 0.0, draws_in: float
     speed, cutter = np.where(who == 0, 8.0, rng.normal(10.0, 2.0, n)), rng.uniform(6.0, 12.0, n)
     gb, vb = rng.integers(0, lfl.GAPS, n), np.repeat(rng.integers(0, lfl.SPEEDS, n_seg), INSTANTS * m)
     log = np.repeat(rng.uniform(-4.6, -3.4, n_seg), INSTANTS * m) + (who == 0) * math.log(sdc) + liked * z[street[seg], lane] + (who == 2) * math.log(draws_in)
-    log = log + slower * (cutter - speed) + np.log([0.6, 1.0, 1.2, 1.0, 0.8])[gb]
+    free = np.where(who == 0, 30.0, 0.0) + np.random.default_rng(seed + 1000).uniform(15.0, 65.0, n)
+    log = log + slower * (cutter - speed) + np.log([0.6, 1.0, 1.2, 1.0, 0.8])[gb] + room * (free - 40) / 10
     y = rng.random(n) < 1 / (1 + np.exp(-log))
     group, line, need, seg_left = np.array([0, 1, 2, 2])[who], rng.uniform(0.8, 2.5, n), rng.uniform(2.6, 4.5, n), rng.uniform(6.0, 20.0, n)
     x = pd.DataFrame({"uid": seg, "t": t, "cutter_id": 1000 + who, "gb": gb, "vb": vb, "junction": 0, "sdc": (who == 0).astype(int), "y": y.astype(int), "group": group,
@@ -45,7 +47,8 @@ def world(sdc: float, n_seg: int, seed: int, liked: float = 0.0, draws_in: float
                       "cell": group * len(rl.DISTANCES), "left": seg_left, "seg_left": seg_left, "need": np.where(y, need, np.nan), "line": np.where(y, line, np.nan),
                       "touch": np.where(y, line, np.nan), "reach": np.where(y, 0.5, np.nan), "inside": False, "lost": False, **{k: rng.normal(size=n) for k in lfl.COVARIATES}})
     x = x.assign(v_c=cutter, lag_gap=10.0)
-    rows = pd.DataFrame({"uid": seg, "t": t, "cutter_id": x["cutter_id"], "follower_id": 100 + who, "lane_b": lane, "has_lead": 0, "lag_gap": 10.0, "lead_gap": np.nan, "v_f": speed})
+    rows = pd.DataFrame({"uid": seg, "t": t, "cutter_id": x["cutter_id"], "follower_id": 100 + who, "lane_b": lane, "has_lead": int(room != 0), "lag_gap": 10.0,
+                         "lead_gap": free - 10.0 - 4.5 if room else np.nan, "v_f": speed})
     ids = np.r_[100 + np.arange(m), 1000 + np.arange(m)]
     records = pd.DataFrame({"uid": np.repeat(np.arange(n_seg), len(ids)), "object_id": np.tile(ids, n_seg), "length": 4.5, "t_last": 20.0})
     records = records.assign(run_start=[np.zeros(1)] * len(records), run_end=[np.full(1, 20.0)] * len(records))
@@ -66,7 +69,7 @@ def trips(w: dict, parts: int = 1) -> ot.Trips:
 
 
 def letter(r: dict, model: str, of: str = "sdc") -> str:
-    return ot.case([r, r], model, of)["case"]
+    return ot.case([r, r], of, model)["case"]
 
 
 @pytest.fixture(scope="module")
@@ -77,7 +80,7 @@ def liked() -> ot.Trips:
 def in_d5(w: dict, c: ot.Trips) -> tuple[pd.DataFrame, dict]:
     """The rows of D5's model of the lane with what is held, and their curves: of the two followers farther ahead (both at 30 m here, so that the place does not
     tell the lane) one is in the SDC's lane, the other in that of the human beside the SDC or in a third."""
-    x = w["x"].assign(follower_id=w["rows"]["follower_id"], speed=w["rows"]["v_f"], lane=w["lane"], step=(w["x"]["t"] * 10).round().astype(int), lon=w["x"]["lon"].clip(upper=30.0))
+    x = w["x"].assign(follower_id=w["rows"]["follower_id"], speed=w["rows"]["v_f"], gap=ot.room_ahead(w["rows"], w["records"]), lane=w["lane"], step=(w["x"]["t"] * 10).round().astype(int), lon=w["x"]["lon"].clip(upper=30.0))
     beside_it = x[x["follower_id"] == 101].set_index(["uid", "step"])["lane"]
     code = x.assign(code=np.where(x["follower_id"] == 102, 0, np.where(x["lane"] == beside_it.reindex(pd.MultiIndex.from_frame(x[["uid", "step"]])).to_numpy(), 1, 2)))
     code = code.set_index(["uid", "step", "follower_id"])["code"]
@@ -101,7 +104,7 @@ def test_the_habit_and_the_speeds_in_the_model_of_the_lane(liked) -> None:
 
     w = world(1.4, 6000, seed=2, draws_in=1.6, slower=0.1)
     r = ot.lane_models(*in_d5(w, trips(w)), "completed")
-    assert near(r["habit_and_speeds"]["lane"], 1.6, 0.15) and near(r["habit_and_speeds"]["sdc_vs_beside"], 1.4, 0.15) and near(r["habit_and_speeds"]["beyond_the_lane"], 1.4 / 1.6, 0.15)
+    assert near(r["all"]["lane"], 1.6, 0.15) and near(r["all"]["sdc_vs_beside"], 1.4, 0.15) and near(r["all"]["beyond_the_lane"], 1.4 / 1.6, 0.15)
     assert letter(r, "habit", "lane") == "a" and r["by_speeds"]["sdc_vs_beside"]["log"] < -0.1 and abs(r["by_speeds"]["lane"]["log"]) < 0.05
 
 
@@ -122,7 +125,7 @@ def test_where_nobody_is_beside_the_sdc() -> None:
     x = w["x"]
     i = ~((x["group"] == 1) & (x["uid"] % 2 == 0)).to_numpy()                                   # in half of the segments
     r = trips({**w, "x": x[i], "rows": w["rows"][i]}).models("by_place", "attempts")
-    for name in ("apart", "habit_and_speeds_apart"):
+    for name in ("apart", "all_apart"):
         assert (near(r[name]["sdc"], 1.5, 0.15) and near(r[name]["sdc_where_nobody_is_beside_it"], 1.5, 0.15)) == (name != "apart"), name             # the lanes are liked
         a, b = r[name]["sdc"]["log_odds_ratio"], r[name]["sdc_where_nobody_is_beside_it"]["log_odds_ratio"]
         assert b - a == pytest.approx(r[name]["sdc_alone"]["log_odds_ratio"], abs=1e-9)
@@ -150,8 +153,8 @@ def test_an_effect_of_the_sdc_is_not_taken_for_its_lane() -> None:
 def test_the_speeds_and_both() -> None:
     c = trips(world(1.0, 6000, seed=3, liked=0.4, slower=0.15))
     r = c.models("by_place", "completed")
-    assert near(r["habit_and_speeds"]["sdc"], 1.0, 0.15) and r["habit"]["sdc"]["log_odds_ratio"] > 0.15 and r["speeds"]["sdc"]["log_odds_ratio"] > 0.2
-    assert near(r["habit_and_speeds"]["follower_faster"], math.exp(-0.15), 0.1) and near(r["habit_and_speeds"]["cutter"], 1.0, 0.1)
+    assert near(r["all"]["sdc"], 1.0, 0.15) and r["habit"]["sdc"]["log_odds_ratio"] > 0.15 and r["speeds"]["sdc"]["log_odds_ratio"] > 0.2
+    assert near(r["all"]["follower_faster"], math.exp(-0.15), 0.1) and near(r["all"]["cutter"], 1.0, 0.1)
     # the speeds are those of womdcut.beside, whose model does not have OWN
     for rows, name in (("added", "beside"), ("by_place", "along_the_road")):
         old, x = c.comparison.at_equal_speeds(name), c.among(rows, "completed")
@@ -160,6 +163,33 @@ def test_the_speeds_and_both() -> None:
         assert got["log_odds_ratio"] == pytest.approx(old["log_odds_ratio"], abs=1e-8) and got["se"] == pytest.approx(old["se"], rel=1e-6)
         assert ot.change(*r, 0, 0) == pytest.approx({k: old["above_the_one_without"][k] for k in ("log", "se")}, rel=1e-5)
         assert lfl.coefficient(r[1])["log_odds_ratio"] == pytest.approx(c.comparison.odds(name)["log_odds_ratio"], abs=1e-8)
+
+
+def test_the_room_ahead() -> None:
+    w = world(1.0, 6000, seed=12, slower=0.1, room=0.12)
+    c = trips(w)
+    r = c.models("by_place", "completed")
+    assert r["speeds"]["sdc"]["log_odds_ratio"] > 0.25 and r["room"]["sdc"]["log_odds_ratio"] > 0.1 and near(r["speeds_and_room"]["sdc"], 1.0, 0.15) and near(r["all"]["sdc"], 1.0, 0.15)
+    assert letter(r, "speeds_and_room") == letter(r, "all") == letter(r, "all_in_curves") == "b" and r["by_all"]["sdc"]["log"] < r["by_room"]["sdc"]["log"] < -0.2
+    lane, weigh = in_d5(w, c)
+    q = ot.lane_models(lane, weigh, "completed")
+    assert q["nothing"]["sdc_vs_beside"]["log_odds_ratio"] > 0.3 and near(q["all"]["sdc_vs_beside"], 1.0, 0.15) and near(q["all_in_curves"]["sdc_vs_beside"], 1.0, 0.15)
+    # it is that of womdcut.beside, and beyond FAR all rooms are alike
+    x = c.rows.merge(w["rows"].assign(step=(w["rows"]["t"] * 10).round().astype(int), here=ot.room_ahead(w["rows"], w["records"])), left_on=["uid", "step", "follower"], right_on=["uid", "step", "follower_id"])
+    assert np.array_equal(x["here"], x["gap"]) and x["gap"].between(15.0, 95.0).all() and x["gap"].nunique() > 1000
+    far = ot.room(pd.DataFrame({"gap": [0.5, 20.0, 100.0, 140.0]}))
+    assert far["room"].tolist() == [0.05, 2.0, 10.0, 10.0] and far["room_free"].tolist() == [0, 0, 1, 1] and far["room_log"][0] == 0 and far["room_log"][2] == far["room_log"][3]
+
+
+def test_the_curves_are_cubic_between_the_knots_and_straight_outside() -> None:
+    at = np.array([-3.0, -1.0, 0.0, 2.0, 5.0])
+    v = np.linspace(-12.0, 14.0, 2601)
+    c = ot.curve(v, at)
+    assert np.array_equal(c[:, 0], v) and np.linalg.matrix_rank(np.column_stack([np.ones(len(v)), c])) == 5
+    second = np.diff(c, 2, axis=0) / 0.01 ** 2                                                    # continuous, and 0 outside
+    outside = (v[1:-1] < at[0] - 0.02) | (v[1:-1] > at[-1] + 0.02)
+    assert np.abs(second[outside]).max() < 1e-6 and np.abs(np.diff(second, axis=0)).max() < 0.02 and np.abs(second[~outside][:, 1:]).max(0).min() > 0.05
+    assert not ot.curve(v, at[:2])[:, 1:].any() and np.array_equal(ot.curve(v, at[:3])[:, 2:], np.zeros((len(v), 2)))
 
 
 def test_the_habit_by_hand() -> None:
@@ -215,7 +245,7 @@ def test_parts_units_and_places_that_no_other_trip_passes() -> None:
     assert pairs["habit"]["sdc"]["log_odds_ratio"] == pytest.approx(whole["habit"]["sdc"]["log_odds_ratio"], abs=1e-9) and pairs["habit"]["sdc"]["se"] != whole["habit"]["sdc"]["se"]
     turned = trips({**w, "x": w["x"].assign(lon=lambda d: np.where(d["lon"] > 20, d["lon"] - 65, d["lon"]))}).models("by_place", "attempts")  # the same followers, but behind the SDC
     assert turned["own_lane"]["own_behind"] == whole["own_lane"]["own_ahead"] and "own_ahead" not in turned["own_lane"] and "own_behind" not in whole["own_lane"]
-    assert set(whole["by_habit"]) == {"sdc", "own_ahead"} and set(turned["by_both"]) == {"sdc", "own_behind"}
+    assert set(whole["by_habit"]) == {"sdc", "own_ahead"} and set(turned["by_all"]) == {"sdc", "own_behind"}
     alone = trips({**w, "table": w["table"].assign(frame=np.arange(400))})                         # every segment has coordinates of its own
     assert np.allclose(alone.rows["habit"], math.log(1 / 3)) and alone.habits()["sdc"]["without_another_trip"] == 1
     r = alone.models("by_place", "attempts")
@@ -272,19 +302,19 @@ def test_no_event_gives_no_number() -> None:
     w = world(1.0, 20, seed=7)
     c = trips({**w, "x": w["x"].assign(y=0, need=np.nan, line=np.nan)})               # attempts alone
     r = c.models("by_place", "completed")
-    assert r["habit"]["sdc"]["log_odds_ratio"] is None and r["by_habit"]["sdc"] is None and ot.case([r, r], "habit") == {"case": "c", "above_1_as_it_is": None}
+    assert r["habit"]["sdc"]["log_odds_ratio"] is None and r["by_habit"]["sdc"] is None and ot.case([r, r], model="habit") == ot.case([r, r]) == {"case": "c", "above_1_as_it_is": None}
     assert c.models("by_place", "attempts")["habit"]["sdc"]["log_odds_ratio"] is not None
 
 
 def test_the_case_goes_by_the_larger_of_two_errors() -> None:
     def r(log: float, se: float, change: float, of: float) -> dict:
-        return {m: {"sdc": {"log_odds_ratio": log, "se": se, "se_jackknife": se * 0.9}} for m in ("habit", "habit_and_speeds")} | {k: {"sdc": {"log": change, "se": of}} for k in ("by_habit", "by_both")}
+        return {m: {"sdc": {"log_odds_ratio": log, "se": se, "se_jackknife": se * 0.9}} for m in ("habit", "all")} | {k: {"sdc": {"log": change, "se": of}} for k in ("by_habit", "by_all")}
 
     def read(m: str, *over: dict) -> tuple[str, bool]:
-        q = ot.case(list(over), m)
+        q = ot.case(list(over), model=m)
         return q["case"], q["above_1_as_it_is"]
 
-    for m in ("habit", "habit_and_speeds"):
+    for m in ("habit", "all"):
         assert read(m, r(0.3, 0.1, -0.1, 0.02), r(0.3, 0.12, -0.1, 0.03)) == ("a", True) and read(m, r(0.3, 0.1, 0.1, 0.02)) == ("a", True)
         assert read(m, r(0.27, 0.12, -0.05, 0.02)) == ("a", True) and read(m, r(0.27, 0.12, -0.1, 0.02)) == ("b", True)      # 0.27 - 0.235 = 0.035: more than half of 0.05, not of 0.1
         assert read(m, r(0.3, 0.1, -0.1, 0.02), r(0.3, 0.16, -0.1, 0.03)) == ("b", False) and read(m, r(0.1, 0.1, -0.1, 0.02), r(0.1, 0.1, -0.1, 0.06)) == ("c", False)

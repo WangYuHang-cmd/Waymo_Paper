@@ -1,5 +1,5 @@
-"""Stage 65: do segments of one street go together, and do drivers cut in ahead of the SDC, or into the lanes that it takes on every trip, or ahead of a
-slower vehicle? Deviations D6 and V4.
+"""Stage 65: do segments of one street go together, and do drivers cut in ahead of the SDC, or into the lanes that it takes on every trip, or ahead of any
+vehicle that is slower and has more room ahead of it? Deviations D6 and V4.
 
     python scripts/s65_street_errors.py --link SPLIT                  # where the segments lie and the SDC drives, in common coordinates: derived/streets/SPLIT*.parquet
     python scripts/s65_street_errors.py [--parts N]                   # development subset: results/dev/street_errors.json
@@ -18,13 +18,16 @@ place along the road (`by_place`), and D5's model of the lane (`lane`)
   habit    at equal habit: how often the SDC takes the lane of a follower on its other trips past that place
   speeds   at equal speeds: H1's bands hold the gap and the cutter's speed, not the follower's, and a driver who passes a slower vehicle may move in
            ahead of it whoever drives there
-  habit_and_speeds, with both. Each comes with its change against the model without them; `case`: the reading of each set of rows, for the outcome READ
+  room     with equal room ahead of the followers: a vehicle that wants to drive slower has more of it, and drivers move into room (s66)
+  speeds_and_room, and all, which is read. Each comes with its change against the model without them; `case`: the reading of each set of rows, for the
+           outcome READ (not on the validation split, where the habit is known too badly)
   nothing  the model before anything is held, which must equal those on file
-  apart, habit_and_speeds_apart    in `by_place`: the SDC at the instants with a human beside it and at the others by itself
+  habit_in_classes, all_in_curves  other forms of the covariates
+  apart, all_apart                 in `by_place`: the SDC at the instants with a human beside it and at the others by itself
   remains  development subset: how much of a liking for the lanes of the SDC stays in the odds ratios at equal habit, by simulated cut-ins
 `streets_of_the_development_subset`: how many segments of the confirmation part lie on streets that the development subset has too
-`speeds`: how the SDC drives
-  between     the speed of the SDC and of the human followers beside it, over all instants with both (near rows outside junctions)
+`driving`: how the SDC drives
+  between     its speed and the room ahead of it, and those of the human followers beside it, over all instants with both (near rows outside junctions)
   registered  `added` with the covariates of the registered hazard model (s45): those of its total model, as on file, and those of its direct one, which
               holds the closing speed and both accelerations as well (FASTER)
 
@@ -53,6 +56,7 @@ TOL = 1e-6                                                                   # o
 OUTCOMES = ("completed", "attempts")
 LANE = ("lane", "beyond_the_lane", "sdc_vs_beside")
 READ = "completed"                                                           # the outcome by which `explained` is read
+READS = {"added": ("added", "sdc"), "by_place": ("by_place", "sdc"), "lane": ("lane", "lane"), "beyond_the_lane": ("lane", "beyond_the_lane")}       # rows and ratio
 FASTER = ("closing_lag", "a_f", "a_c_f")                                     # of s45: v_F - v_C and the accelerations of F and C, in DIRECT but not in TOTAL
 
 
@@ -126,12 +130,12 @@ def alike(acc: dict, near: dict, unit: pd.Series) -> dict:
     return out
 
 
-def both_speeds(s55, rows: pd.DataFrame, x: pd.DataFrame) -> pd.DataFrame:
-    """uid, a, b: the speed of the SDC and the mean of those of the human followers beside it at each instant of a part with both."""
-    i = ((x["junction"] == 0) & (x["near"] == 1)).to_numpy()
-    d = x[i].assign(speed=rows["v_f"].to_numpy(float)[i], follower_id=rows["follower_id"].to_numpy()[i], step=np.rint(x["t"].to_numpy(float) * 10).astype(np.int64)[i])
+def with_both(s55, x: pd.DataFrame, column: str) -> pd.DataFrame:
+    """uid, a, b: a column (`speed`, `gap`) of the SDC and the mean of those of the human followers beside it at each instant of a part with both."""
+    d = x[((x["junction"] == 0) & (x["near"] == 1)).to_numpy()]
+    d = d.assign(step=np.rint(d["t"].to_numpy(float) * 10).astype(np.int64))
     d["now"], sdc = d.groupby(["uid", "step"]).ngroup(), (d["sdc"] == 1).to_numpy()
-    return s55.by_instant(d, sdc, lfl.followers(d, "beside_sdc") & ~sdc, "speed")
+    return s55.by_instant(d, sdc, lfl.followers(d, "beside_sdc") & ~sdc, column)
 
 
 def with_covariates(main: pd.DataFrame, weigh: tuple[np.ndarray, np.ndarray], outcome: str) -> dict:
@@ -146,11 +150,11 @@ def with_covariates(main: pd.DataFrame, weigh: tuple[np.ndarray, np.ndarray], ou
 
 
 def explained(c: other_trips.Trips, unit: dict[str, pd.Series], lane: dict[str, pd.DataFrame], weigh: dict) -> dict:
-    """What is left of the excess at equal habit, at equal speeds, and at both, over each of the units, in D4's main comparison, by place and in D5's model of the
-    lane, and the cases of the reading. lane: the rows of the last by unit; weigh: their curves."""
+    """What is left of the excess at equal habit, speeds and room, over each of the units, in D4's main comparison, by place and in D5's model of the lane, and
+    the cases of the reading, by the model that is read and by its companion. lane: the rows of the last by unit; weigh: their curves."""
     over = {k: {o: {**{rows: c.models(rows, o, u) for rows in other_trips.ROWS}, "lane": other_trips.lane_models(lane[k], weigh, o)} for o in OUTCOMES} for k, u in unit.items()}
-    read = {"added": "sdc", "by_place": "sdc", "lane": "lane"}
-    return {"habits": c.habits(), "over": over, "case": {rows: {m: other_trips.case([v[READ][rows] for v in over.values()], m, of) for m in other_trips.OF} for rows, of in read.items()}}
+    cases = {k: {m: other_trips.case([v[READ][rows] for v in over.values()], of, m) for m in (other_trips.READ, "all_in_curves")} for k, (rows, of) in READS.items()}
+    return {"habits": c.habits(), "over": over, **({} if sample.name() == "validation" else {"case": cases})}
 
 
 def differs(res: dict, h: dict, lane: dict, before: dict) -> list[str]:
@@ -201,7 +205,7 @@ def main(argv: list[str] | None = None) -> int:
     unit = units(SPLIT, known.loc[sample.keep(known["dev"].to_numpy()), "uid"].to_numpy(np.int64))
     tell, count = lane_match.from_store(index), kerb.from_store(index)
     s55 = _script("s55_lane_yardstick")
-    acc, near, h1, pace = {}, {}, [], []
+    acc, near, h1, driving = {}, {}, [], {"speed": [], "gap": []}
     files, filters = s46.s45._paths()
     if isinstance(filters, bool):                                           # the branch of the frozen code: the flag of the subset, not the filter
         filters = [("dev", "==", filters)]
@@ -210,20 +214,22 @@ def main(argv: list[str] | None = None) -> int:
         h1.append((pd.unique(rows["uid"]).astype(np.int64), s46.mh_segments(rows)))
         raw, att, rec = s46.companions(path, filters)
         x = s46.alike(rows, raw, att, rec, s46.lane_changes(path))
-        more = {"follower_id": rows["follower_id"].to_numpy(), "speed": rows["v_f"].to_numpy(float), **{k: rows[k].to_numpy(float) for k in FASTER}}
-        lane_match.collect(acc, x.assign(**more), rec, tell)
-        pace.append(both_speeds(s55, rows, x))
+        more = {"follower_id": rows["follower_id"].to_numpy(), "speed": rows["v_f"].to_numpy(float), "gap": other_trips.room_ahead(rows, rec), **{k: rows[k].to_numpy(float) for k in FASTER}}
+        wide = x.assign(**more)
+        lane_match.collect(acc, wide, rec, tell)
+        for k, v in driving.items():
+            v.append(with_both(s55, wide, k))
         beside.collect(near, rows, x, rec, count)
     ev = s50.s44.measure(s50.s43.load())
     cutter = ev[~ev["is_sdc"]].assign(follower_is_sdc=lambda z: z["lag_is_sdc"])
     events = {"human_cutter": cutter, "human_follower": ev[~ev["lag_is_sdc"]].assign(cutter_is_sdc=lambda z: z["is_sdc"]),
               "hc": s50.s48.measure(cutter[[c for c in cutter.columns if c not in ("a_before", "a_during", "response")]])}
     by_unit = {name: {"registered": registered(s50, h1, events, u), "alike": alike(acc, near, u)} for name, u in unit.items()}
-    uids, pace, main_unit = np.concatenate([u for u, _ in h1]), pd.concat(pace), f"street_{MAIN}_m"
+    uids, driving, main_unit = np.concatenate([u for u, _ in h1]), {k: pd.concat(v) for k, v in driving.items()}, f"street_{MAIN}_m"
     two = {k: unit[k] for k in ("segment", main_unit)}
     weigh, frames = {k: lane_match.curves(acc["records"], k) for k in lane_match.SOURCES}, {k: lane_match.frames(acc, u) for k, u in two.items()}
-    speeds = {"between": {k: {"units" if m == "segments" else m: v for m, v in s55.difference(pace.assign(uid=pace["uid"].map(u))).items()} for k, u in two.items()},
-              "registered": {k: {o: with_covariates(f["main"], weigh["main"], o) for o in OUTCOMES} for k, f in frames.items()}}
+    between = {name: {k: {"units" if m == "segments" else m: v for m, v in s55.difference(d.assign(uid=d["uid"].map(u))).items()} for k, u in two.items()} for name, d in driving.items()}
+    registered_ones = {k: {o: with_covariates(f["main"], weigh["main"], o) for o in OUTCOMES} for k, f in frames.items()}
     trips = other_trips.Trips(near, pd.read_parquet(link_file(f"{SPLIT}_path")), pd.read_parquet(link_file(SPLIT)), known.set_index("uid")["drive"])
     lane = trips.held(frames["segment"]["together"])
     what = explained(trips, two, {k: lane.assign(unit=f["together"]["unit"]) for k, f in frames.items()}, weigh)
@@ -231,11 +237,12 @@ def main(argv: list[str] | None = None) -> int:
         what["remains"] = {o: {**{rows: trips.remains(rows, o) for rows in other_trips.ROWS}, **trips.remains_in_the_lane(lane, weigh, o)} for o in OUTCOMES}
     res = {"note": sample.describe() + "; post hoc, deviations D6 and V4", "main_unit": main_unit,
            "units": {name: of_the_streets(u, uids) for name, u in unit.items()}, "streets_of_the_development_subset": shared_streets(known),
-           "growth_of_the_standard_errors": growth(by_unit), "over": by_unit, "explained": what, "speeds": speeds}
+           "growth_of_the_standard_errors": growth(by_unit), "over": by_unit, "explained": what,
+           "driving": {"between": {"speed_m_s": between["speed"], "room_ahead_m": between["gap"]}, "registered": registered_ones}}
     if a.parts is None:
         here = paths.CODE / "results" / sample.name()
         files = [json.loads((here / name).read_text()) for name in ON_FILE[sample.name()]]
-        if bad := differs(by_unit["segment"], files[0]["hypotheses"], files[1], what["over"]["segment"]) + total_differs(speeds["registered"]["segment"], files[2]):
+        if bad := differs(by_unit["segment"], files[0]["hypotheses"], files[1], what["over"]["segment"]) + total_differs(registered_ones["segment"], files[2]):
             raise SystemExit(f"not as on file: {', '.join(bad)}. Nothing is shown or written.")
         with open(out_file, "w") as fh:
             json.dump(sample.stamp(res), fh, indent=1)

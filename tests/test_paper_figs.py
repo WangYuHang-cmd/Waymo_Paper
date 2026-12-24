@@ -141,13 +141,13 @@ def test_what_is_left_of_the_excess_is_read_as_deviation_d6_says(numbers: pn.Num
     f, e = json.loads((pn.RESULTS / pn.FILES["dev"]["streets"]).read_text()), {k: v["value"] for k, v in numbers.entries.items()}
     for rows, r, of in (("by_place", "place", "sdc"), ("added", "main", "sdc"), ("lane", "own", "lane"), ("lane", "total", "sdc_vs_beside")):
         over = [f["explained"]["over"][u]["completed"][rows] for u in ("segment", f["main_unit"])]
-        b, se = over[0]["habit_and_speeds"][of]["log_odds_ratio"], max(v["habit_and_speeds"][of]["se"] for v in over)            # the larger of the two errors
-        assert e[f"left.dev.{r}.both.or"] == pytest.approx(math.exp(b)) and e[f"left.dev.{r}.both.ci"] == pytest.approx([math.exp(b - 1.96 * se), math.exp(b + 1.96 * se)])
-        assert e[f"left.dev.{r}.both.change.or"] == pytest.approx(e[f"left.dev.{r}.both.or"] / e[f"left.dev.{r}.{'none' if rows == 'lane' else 'lane'}.or"])
+        b, se = over[0]["all"][of]["log_odds_ratio"], max(v["all"][of][k] for v in over for k in ("se", "se_jackknife"))            # the largest of the errors
+        assert e[f"left.dev.{r}.all.or"] == pytest.approx(math.exp(b)) and e[f"left.dev.{r}.all.ci"] == pytest.approx([math.exp(b - 1.96 * se), math.exp(b + 1.96 * se)])
+        assert e[f"left.dev.{r}.all.change.or"] == pytest.approx(e[f"left.dev.{r}.all.or"] / e[f"left.dev.{r}.{'none' if rows == 'lane' else 'lane'}.or"])
         assert f"left.dev.{r}.none.change.or" not in e
     assert e["left.dev.place.none.or"] == pytest.approx(e["kerb.dev.along.or"], abs=1e-3) and e["left.dev.main.none.try.or"] == pytest.approx(e["like.dev.out.beside.try.or"], abs=1e-3)
     assert e["left.dev.own.none.or"] == pytest.approx(e["lane.dev.own.or"], abs=1e-3)
-    assert {e[f"left.dev.case.{r}.{k}"] for r in ("main", "place", "own") for k in ("habit", "speed", "both")} <= {"a", "b", "c"}
+    assert {e[f"left.dev.case.{r}{k}"] for r in ("main", "place", "own", "beyond") for k in ("", ".curves")} <= {"a", "b", "c"}
     low, high = sorted((e["left.dev.place.lane.with.or"], e["left.dev.place.lane.without.or"]))
     assert low < e["left.dev.place.lane.or"] < high
     assert math.prod(e["street.dev.H1.ci"]) == pytest.approx(e["H1.dev.or"] ** 2, rel=1e-3) and sum(e["street.dev.H3.ci"]) == pytest.approx(2 * e["H3.dev.b"], abs=1e-3)

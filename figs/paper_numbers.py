@@ -60,13 +60,13 @@ Keys are dotted, <subject>.<sample>.<detail>, sample = conf (confirmation part),
                                nbeside, nelse; .try attempts; kerb.S.rows.sdc|hdv.none|one|two|more  share of the rows by lanes to the kerb
   street.S.n|others|largest    stretches of street of 250 m (post hoc, deviations D6 and V4; s65): how many, how many other segments of the sample a segment
                                shares its own with, the largest; street.S.grow.<k>, the standard error over them against the one over segments,
-                               and street.S.<k>.ci, the interval over them: k = H1..H5, main (D4's comparison), place (by place), own, beyond,
+                               and street.S.<k>.ci, the interval with the larger of the two: k = H1..H5, main (D4's comparison), place (by place), own, beyond,
                                total (D5); .try attempts
-  left.S.<rows>.<held>         what is left of the excess ahead of the SDC (womdcut/other_trips.py), with the larger of the errors over segments and over
+  left.S.<rows>.<held>         what is left of the excess ahead of the SDC (womdcut/other_trips.py), with the largest of the errors over segments and over
                                these stretches: rows = main, place, and own, beyond, total (D5's ratios); held = none, lane (main and place: the SDC's
-                               lane ahead and behind), habit, speed, both, classes: or, ci, and .change.or, .change.ci against `lane` (D5: `none`);
-                               .try attempts; left.S.place.<held>.with|without, the SDC with a human beside it, and with none; held = lane, both;
-                               left.S.case.main|place|own.<held>, the letter of the reading
+                               lane ahead and behind), habit, speed, room, drive (speed and room), all, curves (all, as curves), classes (of the habit): or,
+                               ci, and .change.or, .change.ci against `lane` (D5: `none`); .try attempts; left.S.place.<held>.with|without, the SDC with a
+                               human beside it, and with none; held = lane, all; left.S.case.main|place|own|beyond, the letter of the reading (.curves)
   shared.S.share|median        segments of the confirmation part on a stretch of 250 m that also holds segments of the development subset, and of how many
   habit.S.sdc|beside|else      the lane on other trips: share (of the trips past the place in the lane), others (median number of trips), none (share of
                                rows without one); habit.S.slope.or, .ci, habit.S.class0..3, how well it tells the lane of the SDC
@@ -202,9 +202,10 @@ FOLLOWERS = {"sdc": "sdc", "human_beside_sdc": "beside", "human_with_sdc": "alon
 PLACES = {"behind_more_than_45_m": "back45", "behind_30_45_m": "back30", "behind_15_30_m": "back15", "sdc": "sdc",
           "in_the_sdcs_lane_within_15_m": "own", "ahead_15_30_m": "front15", "ahead_30_45_m": "front30", "ahead_more_than_45_m": "front45"}
 STREETS = {**{h: h for h in HYPOTHESES}, "added": "main", "by_place": "place", "lane": "own", "beyond_the_lane": "beyond", "sdc_vs_beside": "total"}      # deviation D6 (s65)
-HELD = {"nothing": "none", "own_lane": "lane", "habit": "habit", "speeds": "speed", "habit_and_speeds": "both", "habit_in_classes": "classes"}
-APART = {"apart": "lane", "habit_and_speeds_apart": "both"}            # by_place with the SDC apart by whether somebody is beside it
-CHANGED = {"habit": "by_habit", "speeds": "by_speeds", "habit_and_speeds": "by_both", "habit_in_classes": "by_classes"}
+HELD = {"nothing": "none", "own_lane": "lane", "habit": "habit", "speeds": "speed", "room": "room", "speeds_and_room": "drive", "all": "all", "all_in_curves": "curves", "habit_in_classes": "classes"}
+APART = {"apart": "lane", "all_apart": "all"}                          # by_place with the SDC apart by whether somebody is beside it
+CHANGED = {k: "by_classes" if k == "habit_in_classes" else f"by_{k}" for k in HELD if k not in ("nothing", "own_lane")}
+CASES = {"added": "main", "by_place": "place", "lane": "own", "beyond_the_lane": "beyond"}
 LANE_ALONG = {"ahead": "", "ahead_and_behind": "both."}              # deviation D5 (womdcut/lane_match.py)
 LANE_WAYS = {"map": "", "place": ".place"}
 LANE_RATIOS = {"lane": "own", "beyond_the_lane": "beyond", "sdc_vs_beside": "total"}
@@ -983,8 +984,10 @@ def streets(n: Numbers, s: str) -> None:
     for name, k in STREETS.items():
         for outcome in ("",) if name in HYPOTHESES else ("completed", "attempts"):
             r, o = (q["alike"][outcome][name], OUTCOMES[outcome]) if outcome else (q["registered"][name], "")
-            b, se = r["log_odds_ratio" if outcome else "estimate"].value, r["se"].value
-            of = f"95% interval of {r.source}"
+            first = f["over"]["segment"]
+            first = first["alike"][outcome][name] if outcome else first["registered"][name]
+            b, se = r["log_odds_ratio" if outcome else "estimate"].value, max(r["se"].value, first["se"].value)
+            of = f"95% interval of {r.source}, with the larger of its standard errors over segment and {unit}"
             if outcome or name == "H1":
                 n.derive(f"street.{s}.{k}{o}.ci", [math.exp(b - Z95 * se), math.exp(b + Z95 * se)], interval(2), of)
             else:
@@ -1028,9 +1031,9 @@ def left(n: Numbers, s: str, x: Node, units: tuple[str, str]) -> None:
             for of, k in {"sdc": "with", "sdc_where_nobody_is_beside_it": "without"}.items():
                 if of in models[0][held]:
                     put(f"left.{s}.place.{h}.{k}{OUTCOMES[outcome]}", [m[held][of] for m in models], "log_odds_ratio")
-    for rows, r in {"added": "main", "by_place": "place", "lane": "own"}.items():
+    for rows, r in CASES.items() if "case" in x.value else ():                  # not read on the validation split
         for held in x["case"][rows].value:
-            n.put(f"left.{s}.case.{r}.{HELD[held]}", x["case"][rows][held]["case"], str)
+            n.put(f"left.{s}.case.{r}{'' if held == 'all' else f'.{HELD[held]}'}", x["case"][rows][held]["case"], str)
 
 
 def shown(r: Node) -> bool:
