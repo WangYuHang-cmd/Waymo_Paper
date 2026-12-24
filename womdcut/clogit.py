@@ -129,7 +129,7 @@ def two_ways(r: dict, first: np.ndarray, second: np.ndarray, more: Callable[[np.
     """The fit r (made with `each`), whose clusters are the pairs of two kinds of unit, with the covariance for strata that go together within a unit of
     either kind: that over the first plus that over the second less that over the pairs (Cameron, Gelbach and Miller 2011). Each is that of the jackknife
     about the estimate, with every unit left out by one Newton step, and no variance is less than that over either kind alone (MacKinnon, Nielsen and Webb
-    2024, 2025): the sandwich is too small where few units hold most of the information. first, second [clusters]: the units of each pair, in the order of
+    2025, 2026): the sandwich is too small where few units hold most of the information. first, second [clusters]: the units of each pair, in the order of
     the clusters. What the strata without a unit say nothing about stays as it is when the unit is left out. more: for units given as codes 0, 1, ...
     [clusters] what the strata of each add to the score of the others [units, q], where a covariate of these is made from them (womdcut.beside). `df` [p]: the degrees of freedom of the t
     distribution that goes with the variance of each coefficient (freedom(), reach()); NaN where the strata do not tell of it."""

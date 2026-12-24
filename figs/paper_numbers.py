@@ -195,6 +195,7 @@ NUPLAN_DESIGN, PLANNED = "external/nuplan_design.json", "along_the_road, lanes b
 WITHOUT_DAYS = "along_the_road, lanes by place"                                                                   # the same without the cut-ins of other days
 DESIGN_CASES = {"single lanes": "", "lanes by their place alone": ".best", "single lanes, cut-ins as rare as on WOMD": ".rare",
                 "classes of lane by squares": ".squares"}                                                          # with their twins, where the ego's odds ratio is 1.33
+DESIGN_RATIOS = ("single lanes", *(f"single lanes, {r}" for r in (1.33, 0.75, 1.1, 1.2, 1.25)))                       # the true odds ratios of the ego
 FAR = {"all": "all", "0_15_m": "near", "15_30_m": "m15", "30_45_m": "m30", "45_60_m": "m45", "beyond_60_m": "m60", "same_way": "same", "other_way": "other"}
 APART = {"followers_of_a_cars_length": "carsize", "boxes_late": "late", "drives_that_met_as_one": "metasone", "without_segments_where_cars_met": "nevermet"}
 LANE_CHECKS = {"by_drive": "drive", "independent_segments": "apart", "jackknife": "jack", "one_by_one": "one"}
@@ -1101,6 +1102,9 @@ def nuplan_design(n: Numbers) -> None:
             n.put(f"design{k}{e}.equivalent", none["equivalent"], percent())
             n.put(f"design{k}{e}.found", some["difference_above_1"], percent())
             n.put(f"design{k}{e}.covers", none["interval_holds_the_truth"], percent())
+    held = [x["studies"][c][PLANNED]["interval_holds_the_truth"].value for c in DESIGN_RATIOS]
+    n.derive("design.covers.all", round(sum(held) / len(held), 4), percent(), f"mean of interval_holds_the_truth over {len(held)} cases of results/{NUPLAN_DESIGN}#/studies, {PLANNED}")
+    n.derive("design.studies.all", sum(x["studies"][c][PLANNED]["studies"].value for c in DESIGN_RATIOS), count, f"their studies in results/{NUPLAN_DESIGN}")
 
 
 def nuplan(n: Numbers) -> None:
@@ -1146,6 +1150,15 @@ def nuplan(n: Numbers) -> None:
         for name in apart["by_band"][band].value:
             events_by_place(n, f"nu.{k}.{''.join(re.findall('[a-z0-9]+', name))}", apart["by_band"][band][name])
     n.put("nu.n.units", apart["units_with_a_cut_in"], count)
+    for outcome, o in (("completed", ""), ("attempts", ".try")):
+        q = x["estimators"][outcome][PLANNED]
+        if "other_days" in q:                                                       # the covariate of the cut-ins of other days
+            n.put(f"nu.days{o}.power", q["other_days"]["power"], fix(2))
+            n.put(f"nu.days{o}.gain", q["other_days"]["gain"], fix(1))
+    if apart["drives_that_met_as_one"].value is not None:
+        for city in apart["drives_that_met_as_one"]["by_city"].value:
+            for name, k, fmt in (("clusters", "clusters", count), ("share_of_the_largest", "largest", percent())):
+                n.put(f"nu.apart.metasone.{city.replace('_', '')}.{k}", apart["drives_that_met_as_one"]["by_city"][city][name], fmt)
     for name, k in {"without_one_day_of_a_vehicle": "oneday", "without_one_stretch": "onestretch"}.items():
         if not too_few(x["first_question"]["N1"]) and apart[name].value is not None:
             for end in ("smallest", "largest"):
@@ -1168,8 +1181,9 @@ def nuplan(n: Numbers) -> None:
         q = x["lane"]["together"]["ahead"]["map"]["completed"]
         for name, k in LANE_RATIOS.items() if not too_few(q) else ():
             beside_womd(n, f"lane.nu.{k}.over", q[name])
-    for name, fmt in (("segments", count), ("logs", count), ("drives", count), ("hours", fix(1))) if "data" in x else ():
-        n.put(f"nu.n.{name}", x["data"][name], fmt)
+    for name, k, fmt in (("segments",) * 2 + (count,), ("logs",) * 2 + (count,), ("drives",) * 2 + (count,), ("hours",) * 2 + (fix(1),), ("days_of_a_vehicle", "days", count),
+                         ("stretches_of_road", "stretches", count)) if "data" in x else ():
+        n.put(f"nu.n.{k}", x["data"][name], fmt)
     for g in GROUPS:
         for name, k, fmt in (("rows", "rows", count), ("opportunity_hours", "hours", fix(1)), ("cut_ins", "onsets", count), ("per_1000_s", "rate", fix(2))):
             n.put(f"nu.{k}.{g}", x["rows"][g][name], fmt)

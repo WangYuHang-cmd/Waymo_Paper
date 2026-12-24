@@ -11,8 +11,8 @@ womdcut.like_for_like, called here unchanged; the ego takes the place of the SDC
                   (womdcut.seen_twice);
   - scramble()    the labels of a dry run that shows nothing about the ego.
 A recording car of nuPlan drives for hours, one operator may drive it all day, and the cars of all days pass the same streets: the standard errors of both
-questions allow for events that go together within a day of one vehicle (vehicle_days()) and at one stretch of road (stretches(), two_ways()), those of the
-other results within a day of one vehicle alone.
+questions, of the other versions of the first one and of H5 allow for events that go together within a day of one vehicle (vehicle_days()) and at one stretch
+of road (stretches(), two_ways()), those of the other results within a day of one vehicle alone.
 Run by scripts/s62_nuplan_h1.py.
 """
 from __future__ import annotations
@@ -50,7 +50,7 @@ READINGS = {
                     "and the cut-ins there on other days explain, so it needs neither the Waymo vehicle nor an automated driver. The look, what is left "
                     "of the viewpoint, the way professionals drive or the labels can produce it. The excess on WOMD no longer counts as evidence about "
                     "the Waymo vehicle in particular, in the abstract too",
-    "below_one": "fewer cut-ins ahead of the ego than ahead of human drivers beside it in such lanes. Being a sensor vehicle is not enough to draw cut-ins; "
+    "below_one": "fewer cut-ins ahead of the ego than ahead of human drivers beside it in like lanes. Being a sensor vehicle is not enough to draw cut-ins; "
                  "an effect of the look or the viewpoint that the way the operators drive outweighs is not excluded",
     "none_of_relevant_size": "no excess of a relevant size ahead of this vehicle. Its look, the viewpoint and professional driving together do not produce "
                              "one here, though the last may cancel the others. Whether the Waymo vehicle has more is told only by the ratio to WOMD and its "

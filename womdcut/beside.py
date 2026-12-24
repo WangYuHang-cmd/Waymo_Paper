@@ -21,6 +21,7 @@ ESTIMATORS  (rows, lanes): conditional logit within the instant (womdcut.clogit)
                     Where no two segments share a map (WOMD) it is by_place.
             Without the lanes these are the estimates of like_for_like, from the instants with followers at two places. With them an instant also
             counts if its followers are at one place but in lanes of two CLASSES: it tells the odds of the lanes, not those of the reference vehicle.
+            One whose followers are at one place and in one class, though in different lanes of the map, does not count, nor do its cut-ins in entered().
 OUTCOMES    those of like_for_like, e.g. `completed` and `attempts`.
 
     acc = {}
