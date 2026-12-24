@@ -103,12 +103,11 @@ def fit(x: np.ndarray, n: np.ndarray, d: np.ndarray, stratum: np.ndarray, cluste
     return r
 
 
-def moves(score: np.ndarray, information: np.ndarray, unit: np.ndarray, more: Callable[[np.ndarray], np.ndarray] | None = None) -> tuple[np.ndarray, int, np.ndarray]:
+def moves(score: np.ndarray, information: np.ndarray, unit: np.ndarray, more: Callable[[np.ndarray], np.ndarray] | None = None) -> tuple[np.ndarray, int]:
     """[units, q]: how far each coefficient moves (its sign reversed) by one Newton step from the estimate when a unit is left out, from the score [clusters,
-    q] and the information [clusters, q, q] of the clusters there; unit [clusters]. For least squares, with the products of the rows of x with the
-    residuals and with themselves, this is exact. A direction that the other units say nothing about stays as it is. more: see two_ways(). And the number of units that tell
-    of any coefficient, and for each coefficient [q] the effective number of units, one over the sum of the squares of their shares in what the strata say
-    about it (Carter, Schnepel and Steigerwald 2017): all of them if they say the same, fewer the more uneven they are."""
+    q] and the information [clusters, q, q] of the clusters there; unit [clusters]; more: see two_ways(). For least squares, with the products of the rows
+    of x with the residuals and with themselves, this is exact. A direction that the other units say nothing about stays as it is. And the number of
+    units that tell of any coefficient."""
     whole = information.sum(0)
     scale = 1 / np.sqrt(np.diag(whole))
     code = np.unique(unit, return_inverse=True)[1]
@@ -119,10 +118,7 @@ def moves(score: np.ndarray, information: np.ndarray, unit: np.ndarray, more: Ca
         score = score + more(code)
     value, along = np.linalg.eigh((whole - own) * np.outer(scale, scale))
     back = np.divide(1.0, value, out=np.zeros_like(value), where=value > FLAT)                           # [units, q]
-    bread = np.linalg.pinv(whole * np.outer(scale, scale), hermitian=True) * scale[:, None]
-    share = np.einsum("ji,ujk,ki->ui", bread, own, bread) / np.einsum("ji,jk,ki->i", bread, whole, bread)
-    return (scale * np.einsum("uij,uj,ukj,uk->ui", along, back, along, score * scale), int((np.diagonal(own, axis1=1, axis2=2) * scale ** 2 > FLAT).any(1).sum()),
-            1 / np.square(share).sum(0))
+    return scale * np.einsum("uij,uj,ukj,uk->ui", along, back, along, score * scale), int((np.diagonal(own, axis1=1, axis2=2) * scale ** 2 > FLAT).any(1).sum())
 
 
 def two_ways(r: dict, first: np.ndarray, second: np.ndarray, more: Callable[[np.ndarray], np.ndarray] | None = None) -> dict:
@@ -131,32 +127,22 @@ def two_ways(r: dict, first: np.ndarray, second: np.ndarray, more: Callable[[np.
     about the estimate, with every unit left out by one Newton step, and no variance is less than that over either kind alone (MacKinnon, Nielsen and Webb
     2025, 2026): the sandwich is too small where few units hold most of the information. first, second [clusters]: the units of each pair, in the order of
     the clusters. What the strata without a unit say nothing about stays as it is when the unit is left out. more: for units given as codes 0, 1, ...
-    [clusters] what the strata of each add to the score of the others [units, q], where a covariate of these is made from them (womdcut.beside). `df` [p]: the degrees of freedom of the t
-    distribution that goes with the variance of each coefficient (freedom(), reach()); NaN where the strata do not tell of it."""
+    [clusters] what the strata of each add to the score of the others [units, q], where a covariate of these is made from them (womdcut.beside). `df`: the
+    degrees of freedom of the t distribution that goes with it (reach()), one less than the units, of the kind with fewer, whose strata tell of any
+    covariate. `either` [2, p]: the standard errors over the units of each kind alone."""
     if not r["converged"]:
         return r
     free = np.isfinite(np.diag(r["cov"]))
 
-    def over(unit: np.ndarray) -> tuple[np.ndarray, tuple[np.ndarray, np.ndarray, int]]:
-        step, units, effective = moves(r["score"], r["information"], unit, more)
-        v = step.T @ step * ((len(step) - 1) / len(step))
-        return v, (np.diag(v), effective, units)
+    def over(unit: np.ndarray) -> tuple[np.ndarray, int]:
+        step, telling = moves(r["score"], r["information"], unit, more)
+        return step.T @ step * ((len(step) - 1) / len(step)), telling
 
-    (one, a), (two, b), (both, c) = over(first), over(second), over(np.arange(len(first)))
-    v, cov, df = one + two - both, r["cov"].copy(), np.full(len(free), np.nan)
+    (one, days), (two, roads), (both, _) = over(first), over(second), over(np.arange(len(first)))
+    v, cov, either = one + two - both, r["cov"].copy(), np.full((2, len(free)), np.nan)
     np.fill_diagonal(v, np.maximum.reduce([np.diag(v), np.diag(one), np.diag(two)]))
-    cov[np.ix_(free, free)], df[free] = v, freedom(np.diag(v), a, b, c)
-    return {**r, "cov": cov, "df": df}
-
-
-def freedom(variance: np.ndarray | float, first: tuple, second: tuple, pairs: tuple) -> np.ndarray | float:
-    """The degrees of freedom of the t distribution that goes with a variance of two_ways(), from (variance, effective number of units, number of units)
-    over either kind of unit and over their pairs. Satterthwaite's approximation as Bell and McCaffrey (2002) use it for one kind: with independent strata a
-    variance v over units, e of them effective, itself has the variance 2 v^2 / e, and that of the sum of two less that of the pairs is the same sum of
-    these; it counts as no less than that of either alone. Never more than one less than the units of the kind with fewer, which MacKinnon, Nielsen and Webb
-    recommend and which leaves the intervals too short where few units hold most of the information (scripts/s57_nuplan_design.py)."""
-    a, b, c = (v ** 2 / effective for v, effective, _ in (first, second, pairs))
-    return np.clip(variance ** 2 / np.maximum(a + b - c, np.maximum(a, b)), 1, max(min(first[2], second[2]) - 1, 1))
+    cov[np.ix_(free, free)], either[:, free] = v, np.sqrt([np.diag(one), np.diag(two)])
+    return {**r, "cov": cov, "df": max(min(days, roads) - 1, 1), "either": either}
 
 
 def reach(level: float, df: float | None = None) -> float:

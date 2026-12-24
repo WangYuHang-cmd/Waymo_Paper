@@ -113,7 +113,9 @@ def test_lanes_that_drivers_like_for_themselves(streets) -> None:
         assert near(r, 1.4) and r["se"] < 0.75 * without["se"] and r["other_days"]["gain"] > 50 and 0.8 < r["other_days"]["power"] < 1.3, (outcome, without, r)
         assert set(r["lanes_to_the_kerb"]) == {"beside", "elsewhere"} and "other_days" not in without and r["events_in_those_strata"] == without["events_in_those_strata"]
     ends = c.without_one_unit(OTHER_DAYS, stretch=True)
-    assert ends["units"] == 40 and ends["smallest"]["log_odds_ratio"] < c.odds(OTHER_DAYS)["log_odds_ratio"] < ends["largest"]["log_odds_ratio"]
+    r = c.odds(OTHER_DAYS)
+    assert ends["units"] == 40 and ends["smallest"]["log_odds_ratio"] < r["log_odds_ratio"] < ends["largest"]["log_odds_ratio"]
+    assert ends["se_by_refits"] == pytest.approx(r["se_over_stretches"], rel=0.1) and max(r["se_over_stretches"], r["se_over_days"]) <= r["se"]
     # with all on one day, or with a map of its own for every segment or day, nobody else tells of a lane
     uid = streets["cluster"].index
     for days in (None, streets["days"].assign(date=0), streets["days"].assign(city=streets["days"]["date"])):
@@ -189,6 +191,43 @@ def test_parts_units_and_rows_without_a_lane() -> None:
     assert (acc["rows"][0]["lanes"] >= 0).all() and 0.84 < len(acc["rows"][0]) / len(one.rows) < 0.88
 
 
+def by_refits(c: beside.Comparison, name: str, cluster: pd.Series) -> float:
+    """The standard error of at_equal_speeds()'s difference by leaving out one cluster after the other."""
+    of, whole = c.rows["uid"].map(cluster).to_numpy(), np.ones(len(c.rows), dtype=bool)
+
+    def off(keep: np.ndarray) -> float:
+        with_speeds, without = (beside.fit(c.counted(name, "completed", among=keep, speeds=s), beside.ESTIMATORS[name][1])["log_odds_ratio"] for s in (True, False))
+        return with_speeds - without
+
+    d = np.array([off(of != u) for u in cluster.unique()]) - off(whole)
+    return math.sqrt((len(d) - 1) / len(d) * np.square(d).sum())
+
+
+def test_the_speeds_of_the_follower_and_the_cutter_held() -> None:
+    """The reference vehicle is slower than the others, and drivers move in more readily ahead of a slower vehicle, whoever drives it."""
+    rows, x, records = world(1.0, 4000, seed=8)
+    rng, n = np.random.default_rng(9), len(x)
+    v_c, v_f = rng.uniform(8.0, 15.0, n), rng.uniform(7.0, 16.0, n) - 2.0 * (x["sdc"] == 1).to_numpy()
+    odds = np.exp(-0.30 * (v_f - v_c).clip(min=0.0) - 0.10 * (v_f - v_c).clip(max=0.0) + 0.05 * v_c)
+    stays = rng.random(n) < odds / odds.max()                                                 # the other cut-ins and attempts of world() never happen
+    x = x.assign(v_c=v_c, y=np.where(stays, x["y"], 0), **{k: np.where(stays, x[k], np.nan) for k in ("need", "line", "touch", "reach")})
+    drive = pd.Series(np.arange(4000) % 40, index=np.arange(4000))
+    c = comparison((rows.assign(v_f=v_f), x, records), cluster=drive)
+    for name in ("beside, lanes", BY_PLACE):
+        without, r = c.odds(name), c.at_equal_speeds(name)
+        assert without["log_odds_ratio"] > 0.2 and near(r, 1.0, 0.2), (name, without, r)
+        assert r["events_in_those_strata"] == without["events_in_those_strata"] and "speeds" not in without
+        for k, want in zip(beside.PACE, (-0.30, -0.10, 0.05), strict=True):
+            assert abs(r["speeds"][k]["log_odds_ratio"] - want) < 3 * r["speeds"][k]["se"] < 0.2, (k, r["speeds"][k])
+        change = r["above_the_one_without"]
+        assert change["log"] == pytest.approx(r["log_odds_ratio"] - without["log_odds_ratio"]) and 0 < change["se"] < 0.7 * r["se"] and change["log"] < -4 * change["se"]
+        assert list(change["se_over"]) == ["cluster"] and change["se"] == pytest.approx(by_refits(c, name, drive), rel=0.1)
+    # where the speeds have nothing to do with it nothing changes but by chance, and with stretches of road the larger of two errors is given
+    c = comparison(world(1.4, 1500, seed=11), cluster=drive, stretch=pd.Series(np.arange(4000) // 7 % 30, index=np.arange(4000)))
+    change = c.at_equal_speeds("beside, lanes")["above_the_one_without"]
+    assert abs(change["log"]) < 3 * change["se"] and change["se"] == max(change["se_over"].values()) and list(change["se_over"]) == ["cluster", "stretches"]
+
+
 def test_by_band_and_without_one_unit() -> None:
     c = comparison(world(1.3, 1500, seed=11))
     name = "along_the_road, lanes by place"
@@ -213,6 +252,7 @@ def test_standard_errors_over_drives_and_stretches_of_road() -> None:
     assert any(alone.odds(k, o)["se"] < both.odds(k, o)["se"] for k in beside.ESTIMATORS for o in ("completed", "attempts"))
     assert alone.how_it_drives() == both.how_it_drives() and alone.lanes() == both.lanes()
     one, two = alone.without_one_unit(name), both.without_one_unit(name)
+    assert one["se_by_refits"] == pytest.approx(b["se_over_days"], rel=0.1) and "se_over_days" not in a
     assert one["units"] == two["units"] == a["units_with_one"] and one["largest"]["log_odds_ratio"] == pytest.approx(two["largest"]["log_odds_ratio"])
     for same, off in ((pd.Series(0, index=uid), 1e-6), (drive, 0.1)):                       # the second by the jackknife, a little larger than the sandwich
         c = comparison(w, cluster=drive, stretch=same)

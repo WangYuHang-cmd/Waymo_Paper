@@ -1007,6 +1007,16 @@ def events_by_place(n: Numbers, key: str, r: Node) -> None:
         n.put(f"{key}.{k}", r["events_in_those_strata"][name], count)
 
 
+def at_equal_speeds(n: Numbers, key: str, r: Node) -> None:
+    """womdcut/beside.py, at_equal_speeds(): the odds ratio with the speeds held, and its ratio to the one without them."""
+    events_by_place(n, key, r)
+    by = r["above_the_one_without"]
+    if shown(r) and by.value is not None and by["se"].value:
+        log, se, source = by["log"].value, by["se"].value, f"exp of {by['log'].source}"
+        n.derive(f"{key}.change.or", math.exp(log), fix(2), source)
+        n.derive(f"{key}.change.ci", [math.exp(log + s * 1.96 * se) for s in (-1, 1)], interval(2), source)
+
+
 def lane_background(n: Numbers) -> None:
     """What the control of the lane gives around ordinary vehicles (s55) and in simulated traffic in which nobody knows the SDC (s56)."""
     x = n.file(YARDSTICK)["control"]
@@ -1155,6 +1165,8 @@ def nuplan(n: Numbers) -> None:
         if "other_days" in q:                                                       # the covariate of the cut-ins of other days
             n.put(f"nu.days{o}.power", q["other_days"]["power"], fix(2))
             n.put(f"nu.days{o}.gain", q["other_days"]["gain"], fix(1))
+        for name, k in {PLANNED: "", WITHOUT_DAYS: ".without", "beside": ".beside"}.items() if "at_equal_speeds" in apart else ():
+            at_equal_speeds(n, f"nu.pace{k}{o}", apart["at_equal_speeds"][outcome][name])
     if apart["drives_that_met_as_one"].value is not None:
         for city in apart["drives_that_met_as_one"]["by_city"].value:
             for name, k, fmt in (("clusters", "clusters", count), ("share_of_the_largest", "largest", percent())):

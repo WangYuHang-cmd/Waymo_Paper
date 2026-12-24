@@ -20,9 +20,10 @@ SDC. The logs that the mini split also contains are left out. Standard errors: o
 Secondary, without a correction for multiple tests:
   attempts_by_the_same_rule   attempts in place of completed cut-ins in the first question
   estimators     the first question by every estimator of womdcut.beside, among them D4's main comparison, which does not hold the lane constant
-  taken_apart    the first question by the cutter's speed and by the lag gap, with followers of a car's length, without one day of a vehicle and without
-                 one stretch of road at a time, with errors over the drives, those of recording cars that met taken as one, and without the segments in
-                 which they did, with the boxes of the others LATE_S late; the lanes, and how the ego drives beside the others
+  taken_apart    the first question by the cutter's speed and by the lag gap, with the speeds of follower and cutter held constant, with followers of
+                 a car's length, without one day of a vehicle and without one stretch of road at a time, with errors over the drives, those of
+                 recording cars that met taken as one, and without the segments in which they did, with the boxes of the others LATE_S late; the
+                 lanes, and how the ego drives beside the others
   by_city        the first question within each city, with the weights of all
   lane           womdcut.lane_match (deviation D5): the lane of the ego against that of the vehicles beside it, told by human followers
                  farther along the road, and what is left for the ego beyond its lane; each with its ratio to WOMD's where that exists
@@ -73,7 +74,6 @@ WOMD_FILES = {"hypotheses": ("confirmatory.json",), "checks": ("cutin_checks.D4.
               "headway": ("headway_recovery.D4.json", "headway_recovery.json"),
               "lane": ("lane_match.D5.json", "lane_match.json")}     # the first that exists is read; `lane` only if there is one
 ANSWERS = ("completed", "attempts")                                     # outcomes of the first question; the first one decides
-WITHOUT_DAYS = "along_the_road, lanes by place"                         # what nh.PRIMARY is on WOMD, whose segments share no map
 RESPONSES = {"H2": ("follower_is_sdc", "response"), "H3": ("follower_is_sdc", "f_min_after"),
              "H4": ("follower_is_sdc", "open_3"), "H5": ("cutter_is_sdc", "response")}
 
@@ -289,6 +289,7 @@ def taken_apart(c: beside.Comparison, near: dict, met: Met | None, where: Where 
             "followers_of_a_cars_length": c.odds(how, among=x["length"].between(*s46.CAR, inclusive="left").to_numpy() | ego),
             "without_one_day_of_a_vehicle": c.without_one_unit(how), "without_one_stretch": None if where is None else c.without_one_unit(how, stretch=True),
             "boxes_late": c.odds(how, band=later.to_numpy(np.int64)),
+            "at_equal_speeds": {o: {name: c.at_equal_speeds(name, o) for name in (how, nh.WITHOUT_DAYS, "beside")} for o in ANSWERS},
             "drives_that_met_as_one": None if met is None else {**beside.Comparison(near, met.cluster, *where).odds(how), "by_city": by_units(met.cluster, where.days["city"])},
             "without_segments_where_cars_met": None if met is None else c.odds(how, among=~x["uid"].isin(met.segments).to_numpy()),
             "lanes": c.lanes(), "how_the_ego_drives": c.how_it_drives()}
@@ -306,7 +307,7 @@ def analyse(parts: Iterable[nh.Part], resp: tuple[dict, dict, dict | None], clus
     for p in parts:
         sums.add(p)
     same, c = lfl.result(sums.same, nh.BOOT, cluster=cluster), beside.Comparison(sums.near, cluster, *(where or ()))
-    first, tries = (nh.first_question(c.odds(nh.PRIMARY, o), counterpart(womd["like_for_like"], o), (womd["both"] or {}).get(o)) for o in ANSWERS)
+    first, tries = (nh.first_question(c.odds(nh.PRIMARY, o), counterpart(womd["like_for_like"], o), (womd["both"] or {}).get(o), c.odds(nh.WITHOUT_DAYS, o)) for o in ANSWERS)
     theirs = every_odds_ratio(womd["like_for_like"])
     for path, r in every_odds_ratio(same).items():
         r["over_womd"] = beside_womd(r, theirs[path])["over_womd"]
@@ -417,7 +418,7 @@ def womd_dev() -> dict:
              **{f"{h} se": [r["se"], want[h]["se"]] for h, r in res["responses"].items()},
              **{" ".join(k): [r["log_odds_ratio"], theirs[k]["log_odds_ratio"]] for k, r in every_odds_ratio(res["like_for_like"]).items()},
              **{" ".join(k): [r["log_odds_ratio"], lanes[k]["log_odds_ratio"]] for k, r in lane_ratios(res["lane"]).items()},
-             **{f"{o} {name}": [r["log_odds_ratio"], known[o][name if name != nh.PRIMARY else WITHOUT_DAYS]["log_odds_ratio"]] for o, x in res["estimators"].items() for name, r in x.items()},
+             **{f"{o} {name}": [r["log_odds_ratio"], known[o][name if name != nh.PRIMARY else nh.WITHOUT_DAYS]["log_odds_ratio"]] for o, x in res["estimators"].items() for name, r in x.items()},
              **{f"{limit} {h}": [r.get("estimate"), womd["near"][limit][h].get("estimate")]
                 for limit, x in res["responses_near_the_ego"].items() for h, r in x.items()}}
     bad = [k for k, (a, b) in check.items() if a != b and (a is None or b is None or abs(a - b) > 1e-9)]

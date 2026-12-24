@@ -122,7 +122,7 @@ def same(a: dict, b: dict) -> bool:
 def test_the_first_question_holds_the_lane_and_the_place(comparison, result):
     q = result["first_question"]
     assert q["estimate"] == s62.nh.PRIMARY == "along_the_road, lanes by place and other days" and same(q["N1"], comparison.odds(s62.nh.PRIMARY))
-    without = result["estimators"]["completed"][s62.WITHOUT_DAYS]
+    without = result["estimators"]["completed"][s62.nh.WITHOUT_DAYS]
     assert without["log_odds_ratio"] != q["N1"]["log_odds_ratio"] and q["N1"]["other_days"]["power"] != 0 and "other_days" not in without
     assert same(result["attempts_by_the_same_rule"]["N1"], comparison.odds(s62.nh.PRIMARY, "attempts")) and set(q["N1"]["lanes_to_the_kerb"]) == {"beside", "elsewhere"}
     womd = REFERENCE["like_for_like"]["by_place"]["outside_junctions"]["completed"]["sdc"]
@@ -149,6 +149,11 @@ def test_the_versions_of_the_first_question(comparison, result):
     late = out["boxes_late"]
     assert late["log_odds_ratio"] != whole["log_odds_ratio"] and abs(late["log_odds_ratio"] - whole["log_odds_ratio"]) < 0.3 * whole["se"]
     assert late["events_in_those_strata"] == whole["events_in_those_strata"]
+    for o in s62.ANSWERS:                                                       # the ego is no slower than the others here
+        for name, r in out["at_equal_speeds"][o].items():
+            by = r["above_the_one_without"]
+            assert by["log"] == pytest.approx(r["log_odds_ratio"] - comparison.odds(name, o)["log_odds_ratio"]) and set(by["se_over"]) == {"cluster", "stretches"} and by["se"] > 0
+    assert list(out["at_equal_speeds"]["completed"]) == [how, s62.nh.WITHOUT_DAYS, "beside"]
     assert set(out["by_band"]) == {"cutter_speed", "lag_gap"} and out["without_one_day_of_a_vehicle"]["units"] == whole["units_with_one"] and out["without_one_stretch"]["units"] == 60 and set(out["lanes"]) == {"rows", "sdc", "hdv"}
 
 

@@ -21,11 +21,10 @@ studies        simulated studies of the size of val + test in Las Vegas: the ins
                of a drive of val + test, with cut-ins drawn by those odds (`by_place`) times the ego's true odds ratio. The days of a vehicle differ in the
                effect of the ego, if asked, the drives in how often anybody cuts in (FREQUENCY). CASES give every lane of the map, or every class of lane
                in every square of SQUARE_M, odds of its own, the same on all days: the studies pass the streets of mini again and again, as val and test do.
-               Mean and spread of the estimates, their standard errors over the days of each vehicle and stretches of road (womdcut.clogit.two_ways) and
-               degrees of freedom, how often the 95% interval holds the truth, and how often the plan's decision "difference" or "equivalent" comes out; of
-               the planned estimator also with standard errors over the days of each vehicle alone, and with stretches of road of SMALL_M instead of
-               womdcut.nuplan_h1.CELL_M. Cut-ins are as frequent as ahead of mini's human followers, or as rare as on WOMD.
-rows_outside_the_main_stretch    for squares of either size: the share of the rows outside the stretch of road that holds most rows of their lane
+               Mean and spread of the estimates, their standard errors over the days of each vehicle and stretches of road (womdcut.clogit.two_ways), how
+               often the 95% interval holds the truth, and how often the plan's decision "difference" or "equivalent" comes out; of the planned
+               estimator also with standard errors over the days of each vehicle alone. Cut-ins are as frequent as ahead of mini's human followers, or as
+               rare as on WOMD.
 """
 from __future__ import annotations
 
@@ -72,8 +71,7 @@ CASES = {"lanes by their place alone": Case(), "lanes by their place alone, 1.33
          "classes of lane by squares": Case(of_a_square=OF_SQUARES), "classes of lane by squares, 1.33": Case(1.33, of_a_square=OF_SQUARES),
          "single lanes, sd 0.5 over days": Case(1.0, SINGLE, over_days=0.5), "single lanes, cut-ins as rare as on WOMD": Case(1.0, SINGLE, frequent=RARE),
          "single lanes, 1.33, cut-ins as rare as on WOMD": Case(1.33, SINGLE, frequent=RARE), "single lanes, 1.25": Case(1.25, SINGLE)}
-SMALL_M = 250.0                      # m, the other size of the squares of the stretches of road
-BY_DAY, SMALLER = f"{nh.PRIMARY}; standard errors over days alone", f"{nh.PRIMARY}; stretches of road of {SMALL_M:g} m"
+BY_DAY = f"{nh.PRIMARY}; standard errors over days alone"
 OUTCOMES = {"y": 0, "touch": np.nan, "reach": np.nan, "need": np.nan, "line": np.nan, "inside": 0}
 STUDIES = 400                        # of each case; with fewer nothing is written
 OUT = paths.RESULTS / "external" / "nuplan_design.json"
@@ -99,8 +97,8 @@ def squares(root: Path) -> pd.Series:
 
 
 def read(root: Path) -> tuple[pd.DataFrame, dict]:
-    """The rows of womdcut.beside at every instant, with the numbers of their drive (`unit`), stretch of road (`street`; `smaller`: with squares of
-    SMALL_M), `square`, `lane` of the map and `day`, and the counts of human records for the weights."""
+    """The rows of womdcut.beside at every instant, with the numbers of their drive (`unit`), stretch of road (`street`), `square`, `lane` of the map and
+    `day`, and the counts of human records for the weights."""
     links = pq.read_table(root / "links" / "nuplan_seg.parquet", columns=["uid", "drive", "city", "start_us"]).to_pandas()
     links = links.assign(date=nh.dates(links)).set_index("uid")
     rows, records = [], {}
@@ -109,11 +107,11 @@ def read(root: Path) -> tuple[pd.DataFrame, dict]:
         for p in map(blank, nh.read_parts(s62.s46, set())):
             rl.collect(records, p.alike[((p.alike["sdc"] == 0) & (p.alike["junction"] == 0)).to_numpy()])
             rows.append(beside.near_rows(p.h1, p.alike, p.records, count, every_instant=True))
-    d, road, smaller = pd.concat(rows, ignore_index=True), *(nh.stretches("nuplan_seg", root / "store", cell) for cell in (nh.CELL_M, SMALL_M))
+    d, road = pd.concat(rows, ignore_index=True), nh.stretches("nuplan_seg", root / "store")
     code, names = pd.factorize(d["uid"])
     of = links.loc[names]
     d = d.assign(now=code.astype(np.int64) * 10_000 + d["step"].to_numpy(), unit=pd.factorize(of["drive"])[0][code], street=pd.factorize(road.reindex(names))[0][code],
-                 smaller=pd.factorize(smaller.reindex(names))[0][code], city=of["city"].to_numpy()[code], day=pd.MultiIndex.from_frame(of[["city", "date"]]).factorize()[0][code])
+                 city=of["city"].to_numpy()[code], day=pd.MultiIndex.from_frame(of[["city", "date"]]).factorize()[0][code])
     d["lane"], d["square"] = pd.MultiIndex.from_frame(d[["city", "lane"]]).factorize()[0], squares(root).loc[pd.MultiIndex.from_frame(d[["uid", "step"]])].to_numpy()
     return d.sort_values("now", kind="stable").reset_index(drop=True), records
 
@@ -140,27 +138,12 @@ def human_odds(d: pd.DataFrame, records: dict, by_place: bool) -> tuple[dict, np
 
 
 def estimate(d: pd.DataFrame, event: np.ndarray, weight: np.ndarray) -> dict[str, dict]:
-    """beside.ESTIMATORS for the rows d with `event` (rows that hold one) and `weight`, and the planned one BY_DAY and with SMALLER stretches of road."""
-    among = {"beside": lfl.followers(d, "beside_sdc"), "along_the_road": np.ones(len(d), dtype=bool)}
-
-    def table(rows: str, road: str) -> tuple[dict, int]:
-        """the rows counted, their unit being that of the day and the stretch of road together, and the number of stretches"""
-        i, roads = among[rows], int(d[road].max()) + 1
-        x = d.assign(unit=d["unit"].to_numpy(np.int64) * roads + d[road].to_numpy(np.int64))
-        return beside.counted(x[i], event[i], weight[i]), roads
-
-    tables = {rows: table(rows, "street") for rows in among}
-    out = {name: beside.fit(tables[rows][0], lanes, tables[rows][1]) for name, (rows, lanes) in beside.ESTIMATORS.items()}
-    rows, lanes = beside.ESTIMATORS[nh.PRIMARY]
-    t, streets = tables[rows]
-    smaller, roads = table(rows, "smaller")
-    return {**out, BY_DAY: beside.fit({**t, "unit": t["unit"] // streets}, lanes), SMALLER: beside.fit(smaller, lanes, roads)}
-
-
-def outside(d: pd.DataFrame, road: str) -> float:
-    """The share of the rows outside the stretch of `road` that holds most rows of their lane."""
-    n = d.groupby(["lane", road]).size()
-    return round(1 - float(n.groupby("lane").max().sum() / n.sum()), 4)
+    """beside.ESTIMATORS for the rows d with `event` (rows that hold one) and `weight`, and the planned one BY_DAY."""
+    streets, among = int(d["street"].max()) + 1, {"beside": lfl.followers(d, "beside_sdc"), "along_the_road": np.ones(len(d), dtype=bool)}
+    d = d.assign(unit=d["unit"].to_numpy(np.int64) * streets + d["street"].to_numpy(np.int64))
+    tables = {name: beside.counted(d[among[rows]], event[among[rows]], weight[among[rows]], lanes) for name, (rows, lanes) in beside.ESTIMATORS.items()}
+    out, planned = {name: beside.fit(t, beside.ESTIMATORS[name][1], streets) for name, t in tables.items()}, tables[nh.PRIMARY]
+    return {**out, BY_DAY: beside.fit({**planned, "unit": planned["unit"] // streets}, beside.ESTIMATORS[nh.PRIMARY][1])}
 
 
 def liked(d: pd.DataFrame, odds: np.ndarray, of: list[str], sd: float, rng: np.random.Generator) -> np.ndarray:
@@ -231,14 +214,13 @@ def study(d: pd.DataFrame, start: np.ndarray, odds: np.ndarray, rate: float, tim
 def summary(found: list[dict], ratio: float) -> dict:
     """What the studies give for each estimator."""
     out = {}
-    for name in (*beside.ESTIMATORS, BY_DAY, SMALLER):
+    for name in (*beside.ESTIMATORS, BY_DAY):
         r = [f[name] for f in found if f[name]["log_odds_ratio"] is not None]
         b, se = (np.array([x[k] for x in r]) for k in ("log_odds_ratio", "se"))
         z95, z90 = (np.array([clogit.reach(level, x.get("df")) for x in r]) for level in (0.95, 0.90))
         low, high = np.exp(b - z90 * se), np.exp(b + z90 * se)
         different = np.abs(b / se) > z95
         out[name] = {"studies": len(r), "odds_ratio": round(float(np.exp(b.mean())), 3), "sd_of_the_log": round(float(b.std(ddof=1)), 4), "mean_se": round(float(se.mean()), 4),
-                     **({"mean_df": round(float(np.mean([x["df"] for x in r])), 1)} if all("df" in x for x in r) else {}),
                      "interval_holds_the_truth": round(float((np.abs(b - math.log(ratio)) <= z95 * se).mean()), 3),
                      "difference_above_1": round(float((different & (b > 0)).mean()), 3), "difference_below_1": round(float((different & (b < 0)).mean()), 3),
                      "equivalent": round(float((~different & (low > nh.BOUNDS[0]) & (high < nh.BOUNDS[1])).mean()), 3),
@@ -273,8 +255,7 @@ def main(argv: list[str] | None = None) -> int:
             pd.to_pickle((d, records), a.cache)
     assert not (d.loc[d["sdc"] == 1, "y"] != 0).any() and not np.isfinite(d.loc[d["sdc"] == 1, "touch"]).any()
     both = beside.at_both(d[lfl.followers(d, "beside_sdc")])
-    res = {"rows": len(d), "stretches_of_road": int(both["street"].nunique()),
-           "rows_outside_the_main_stretch": {f"{cell:g} m": outside(d, road) for cell, road in ((nh.CELL_M, "street"), (SMALL_M, "smaller"))}, "instants_with_both": int(both["now"].nunique()), "by_city": both.groupby("city")["now"].nunique().to_dict(), "ego_rows": int((d["sdc"] == 1).sum()),
+    res = {"rows": len(d), "stretches_of_road": int(both["street"].nunique()), "instants_with_both": int(both["now"].nunique()), "by_city": both.groupby("city")["now"].nunique().to_dict(), "ego_rows": int((d["sdc"] == 1).sum()),
            "lanes": beside.lanes(both)}
     every, res["odds_by_lane"], res["without_an_effect_of_the_ego"] = np.ones(len(d), dtype=bool), {}, {}
     for name in ("alike", "by_place"):
@@ -282,7 +263,7 @@ def main(argv: list[str] | None = None) -> int:
         res["without_an_effect_of_the_ego"][name] = {k: r["odds_ratio"] for k, r in estimate(d, every, odds).items()}
     print(json.dumps(res, indent=1), flush=True)
 
-    res["single_lanes"] = single_lanes(d, odds, a.studies, np.random.default_rng(20261223))
+    res["single_lanes"] = single_lanes(d, odds, a.studies, np.random.default_rng([20261223, len(CASES)]))
     print(json.dumps(res["single_lanes"], indent=1), flush=True)
     for name, k, event in (("completed", "single_lanes", d["y"] == 1), ("attempts", "single_lanes_attempts", np.isfinite(d["touch"]))):
         kind = np.where(d["sdc"] == 1, 0, beside.KINDS - 1)                             # a code of the ego and one of a human follower
