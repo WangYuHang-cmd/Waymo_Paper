@@ -146,7 +146,8 @@ bullying direction (confirmation: all ten differences).
 ## What the replication supports
 
 Each of H1-H5 met the criterion of plan section 9. The validation estimates point the same way as the confirmed
-ones (the bullying direction) and are close to them in size: H1 1.74 against 1.67, H3 -0.095 against -0.090 m/s²,
+ones (the bullying direction) and are close to them in size: H1 as registered 1.74 against 1.67 (between followers
+recorded alike 1.04 [0.63, 1.72] against 1.33 [1.04, 1.69], see below), H3 -0.095 against -0.090 m/s²,
 H4 +0.125 against +0.137 s, H5 +0.140 against +0.149 m/s²; H2 is larger (-0.161 against -0.106 m/s²). The
 validation intervals are about twice as wide. The criterion tests agreement, not a difference from zero:
 it fails when the estimate changes sign or lies more than 1.96 of its standard errors from the confirmed value. The
@@ -182,4 +183,5 @@ at 1 s).
 The comparison of deviation D4 on the validation split, run once on 2026-12-23: 1.04 [0.63, 1.72], too wide to tell; the mean with
 the confirmation part is 1.27 [1.02, 1.58]. Against the human pairs near the SDC, H2 to H5 keep their signs. `docs/LIKE_FOR_LIKE.md`.
 
-Deviation V3, the lane told from the SDC (`docs/LIKE_FOR_LIKE.md`): 1.24 [0.72, 2.12] for the SDC's lane, 1.00 [0.50, 1.98] for the SDC beyond it, a check of direction only.
+Deviation V3, the lane told from the SDC (`docs/LIKE_FOR_LIKE.md`): 1.24 [0.72, 2.12] for the SDC's lane, 1.00 [0.50, 1.98] for the SDC
+beyond it if the lane counts as much there, 1.24 [0.83, 1.85] against the humans beside it; a check of direction only.

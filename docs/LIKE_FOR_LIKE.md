@@ -72,10 +72,10 @@ check without showing or writing a result: it compared D4's control with one tha
 **Confirmation part.** From 289 cut-ins in front of the SDC, 170 in front of humans ahead in its lane, 452 in neighbours' lanes and 41 in third lanes:
 - a human in the SDC's lane against one in a neighbour's lane, at the same place along the road: 1.52 [1.19, 1.94];
 - the SDC against a human in its lane, if the lane counts as much at the SDC as ahead of it: 0.88 [0.64, 1.21];
-- their product, the SDC against a human in the lane beside it: 1.34 [1.10, 1.64].
+- their product, the SDC against a human in a neighbour's lane: 1.34 [1.10, 1.64].
 
 **Case (b).** Drivers enter the SDC's lane more often in front of human drivers too, and nothing is shown for the SDC beyond that. The lane may account for some or all of
-the excess. That does not show that it is due to the lane, nor that the lane has more cut-ins whoever drives in it: the SDC may have caused the difference ahead of it.
+the excess. This does not show that the excess is due to the lane, nor that the lane has more cut-ins whoever drives in it: the SDC may have caused the difference ahead of it.
 What is left for the SDC lies between the last two ratios if the lane counts at its place between not at all and as much as farther ahead.
 
 With attempts the three are 1.42 [1.18, 1.72], 0.92 [0.73, 1.18] and 1.32 [1.13, 1.54]; with the humans 15 to 45 m behind the SDC as well 1.30 [1.10, 1.55],
@@ -402,7 +402,7 @@ Written by `qc/d5_report.py`; brackets: 95% intervals.
 | The SDC against the humans beside it | Cut-ins | Attempts |
 |---|---|---|
 | standard error over drives | 1.33 [1.03, 1.70] | 1.30 [1.07, 1.58] |
-| segments that share no time with another | 1.34 [1.04, 1.73] | 1.32 [1.08, 1.61] |
+| independent segments (one per drive) | 1.34 [1.04, 1.73] | 1.32 [1.08, 1.61] |
 | one segment left out at a time | 1.33 [1.04, 1.69] | 1.30 [1.08, 1.58] |
 | 50 parts left out, weights anew | 1.33 [1.06, 1.65] | 1.30 [1.04, 1.63] |
 | main comparison of D4 | 1.33 [1.04, 1.69] | 1.30 [1.08, 1.58] |
@@ -453,7 +453,7 @@ Written by `qc/d5_report.py`; brackets: 95% intervals.
 | The SDC against the humans beside it | Cut-ins | Attempts |
 |---|---|---|
 | standard error over drives | 1.04 [0.63, 1.73] | 1.32 [0.88, 1.98] |
-| segments that share no time with another | 1.07 [0.64, 1.79] | 1.37 [0.91, 2.08] |
+| independent segments (one per drive) | 1.07 [0.64, 1.79] | 1.37 [0.91, 2.08] |
 | one segment left out at a time | 1.04 [0.62, 1.76] | 1.32 [0.87, 1.99] |
 | 50 parts left out, weights anew | 1.04 [0.56, 1.95] | 1.32 [0.83, 2.11] |
 | main comparison of D4 | 1.04 [0.63, 1.72] | 1.32 [0.88, 1.97] |

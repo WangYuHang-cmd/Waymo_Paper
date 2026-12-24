@@ -401,3 +401,12 @@ reading of this analysis is changed. The run is made again with the check correc
 2026-12-23. The analysis of D5 on the validation split, run once from the main branch by `scripts/s46_dev_cutin_checks.py` with `WOMD_SAMPLE=validation
 WOMD_ALLOW_DEVIATION=V3`, writing `results/validation/lane_match.V3.json`. The standard errors will be about 0.25 and 0.33, so it serves as a check of
 direction and has no reading of its own.
+
+**Correction, 2026-12-24.** The note at the end of D5 says that V3 had not been started. It had been, for 11 seconds: the job was waiting in the
+queue behind the first start of D5 and began when that ended (2026-12-23, 23:23:20); it was stopped by hand at once, because the check that had ended
+D5 was still at fault. It had shown nothing and written nothing. The result comes from the next start, 2026-12-24, 00:22 to 00:30, from commit
+21eacc6.
+
+**Second correction, 2026-12-24 (after both runs).** "No lane is preferred" in the text of D5 on the simulated traffic is inexact. In `scripts/s56_lane_simulation.py` the rate of
+lane changes for a route differs between the three lanes at random (standard deviation 0.3 of its logarithm). What the text needs holds: no driver there knows the SDC. The
+text itself stays as it was at the run.
