@@ -257,10 +257,11 @@ def test_what_is_left_at_equal_habit_speeds_and_room_over_both_units(monkeypatch
     lane, weigh = in_d5(w, c)
     r = s.explained(c, unit, {"segment": lane, "street_250_m": lane.assign(unit=lane["uid"] // 5)}, weigh)
     assert set(r["over"]) == set(unit) and set(r["over"]["segment"]) == set(s.OUTCOMES) and set(r["over"]["segment"]["completed"]) == {"added", "by_place", "lane"}
-    for name, rows, of in (("added", "added", "sdc"), ("by_place", "by_place", "sdc"), ("lane", "lane", "lane"), ("beyond_the_lane", "lane", "beyond_the_lane")):
+    assert set(r["case"]) == {"added", "by_place", "lane"}
+    for name, rows, of in (("added", "added", "sdc"), ("by_place", "by_place", "sdc"), ("lane", "lane", "lane")):
         read = [r["over"][k]["completed"][rows] for k in unit]
-        assert r["case"][name] == {m: s.other_trips.case(read, of, m) for m in ("all", "all_in_curves")} and read[0]["habit"][of]["se"] != read[1]["habit"][of]["se"]
-        assert name == "beyond_the_lane" or read[0]["habit"][of]["log_odds_ratio"] == read[1]["habit"][of]["log_odds_ratio"] < read[0]["nothing"][of]["log_odds_ratio"]
+        assert r["case"][name] == s.other_trips.case(read, of) and set(r["case"][name]["by_model"]) == {"habit_and_speeds", "all"} and read[0]["habit"][of]["se"] != read[1]["habit"][of]["se"]
+        assert read[0]["habit"][of]["log_odds_ratio"] == read[1]["habit"][of]["log_odds_ratio"] < read[0]["nothing"][of]["log_odds_ratio"]
     assert r["habits"]["sdc"]["share_in_the_lane"] > r["habits"]["human_beside_sdc"]["share_in_the_lane"] + 0.1
     monkeypatch.setattr(s.sample, "name", lambda: "validation")
     assert "case" not in s.explained(c, {"segment": unit["segment"]}, {"segment": lane}, weigh)

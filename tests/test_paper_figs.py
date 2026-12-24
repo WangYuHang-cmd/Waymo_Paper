@@ -150,7 +150,8 @@ def test_what_is_left_of_the_excess_is_read_as_deviation_d6_says(numbers: pn.Num
     q = f["driving"]["between"]["speed_m_s"]
     less, se = -q["segment"]["difference"], max(q["segment"]["se"], q["street_250_m"]["se"])
     assert e["manner.dev.speed.less"] == pytest.approx(less) and e["manner.dev.speed.ci"] == pytest.approx([less - 1.96 * se, less + 1.96 * se], abs=1e-3) and e["manner.dev.known.sdc"] < e["manner.dev.room.sdc"]
-    assert {e[f"left.dev.case.{r}{k}"] for r in ("main", "place", "own", "beyond") for k in ("", ".curves")} <= {"a", "b", "c"}
+    assert {e[f"left.dev.case.{r}"] for r in ("main", "place", "own")} <= {"a", "b", "c"}
+    assert e["street.dev.grow.least"] == min(e[f"street.dev.grow.H{k}"] for k in range(1, 6)) <= e["street.dev.grow.most"]
     low, high = sorted((e["left.dev.place.lane.with.or"], e["left.dev.place.lane.without.or"]))
     assert low < e["left.dev.place.lane.or"] < high
     assert math.prod(e["street.dev.H1.ci"]) == pytest.approx(e["H1.dev.or"] ** 2, rel=1e-3) and sum(e["street.dev.H3.ci"]) == pytest.approx(2 * e["H3.dev.b"], abs=1e-3)

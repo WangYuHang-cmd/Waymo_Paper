@@ -69,7 +69,7 @@ def trips(w: dict, parts: int = 1) -> ot.Trips:
 
 
 def letter(r: dict, model: str, of: str = "sdc") -> str:
-    return ot.case([r, r], of, model)["case"]
+    return ot.case([r, r], of, (model,))["case"]
 
 
 @pytest.fixture(scope="module")
@@ -170,7 +170,7 @@ def test_the_room_ahead() -> None:
     c = trips(w)
     r = c.models("by_place", "completed")
     assert r["speeds"]["sdc"]["log_odds_ratio"] > 0.25 and r["room"]["sdc"]["log_odds_ratio"] > 0.1 and near(r["speeds_and_room"]["sdc"], 1.0, 0.15) and near(r["all"]["sdc"], 1.0, 0.15)
-    assert letter(r, "speeds_and_room") == letter(r, "all") == letter(r, "all_in_curves") == "b" and r["by_all"]["sdc"]["log"] < r["by_room"]["sdc"]["log"] < -0.2
+    assert letter(r, "speeds_and_room") == letter(r, "all") == ot.case([r, r])["case"] == "b" and r["by_all"]["sdc"]["log"] < r["by_room"]["sdc"]["log"] < -0.2
     lane, weigh = in_d5(w, c)
     q = ot.lane_models(lane, weigh, "completed")
     assert q["nothing"]["sdc_vs_beside"]["log_odds_ratio"] > 0.3 and near(q["all"]["sdc_vs_beside"], 1.0, 0.15) and near(q["all_in_curves"]["sdc_vs_beside"], 1.0, 0.15)
@@ -298,28 +298,33 @@ def test_no_event_gives_no_number() -> None:
     w = world(1.0, 20, seed=7)
     c = trips({**w, "x": w["x"].assign(y=0, need=np.nan, line=np.nan)})               # attempts alone
     r = c.models("by_place", "completed")
-    assert r["habit"]["sdc"]["log_odds_ratio"] is None and r["by_habit"]["sdc"] is None and ot.case([r, r], model="habit") == ot.case([r, r]) == {"case": "c", "above_1_as_it_is": None}
+    assert r["habit"]["sdc"]["log_odds_ratio"] is None and r["by_habit"]["sdc"] is None and ot.case([r, r], models=("habit",)) == ot.case([r, r]) == {"case": "c", "by_model": None}
     assert c.models("by_place", "attempts")["habit"]["sdc"]["log_odds_ratio"] is not None
 
 
-def test_the_case_goes_by_the_larger_of_two_errors() -> None:
+def test_the_case_goes_by_the_larger_of_two_errors_and_a_needs_both_models() -> None:
     def r(log: float, se: float, change: float, of: float) -> dict:
-        return {m: {"sdc": {"log_odds_ratio": log, "se": se, "se_jackknife": se * 0.9}} for m in ("habit", "all")} | {k: {"sdc": {"log": change, "se": of}} for k in ("by_habit", "by_all")}
+        held = ("habit", *ot.READ)
+        return {m: {"sdc": {"log_odds_ratio": log, "se": se, "se_jackknife": se * 0.9}} for m in held} | {ot.OF[m]: {"sdc": {"log": change, "se": of}} for m in held}
 
-    def read(m: str, *over: dict) -> tuple[str, bool]:
-        q = ot.case(list(over), model=m)
-        return q["case"], q["above_1_as_it_is"]
+    def read(models: tuple[str, ...], *over: dict) -> tuple[str, bool]:
+        q = ot.case(list(over), models=models)
+        return q["case"], all(m["above_1_as_it_is"] for m in q["by_model"].values())
 
-    for m in ("habit", "all"):
-        assert read(m, r(0.3, 0.1, -0.1, 0.02), r(0.3, 0.12, -0.1, 0.03)) == ("a", True) and read(m, r(0.3, 0.1, 0.1, 0.02)) == ("a", True)
-        assert read(m, r(0.27, 0.12, -0.05, 0.02)) == ("a", True) and read(m, r(0.27, 0.12, -0.1, 0.02)) == ("b", True)      # 0.27 - 0.235 = 0.035: more than half of 0.05, not of 0.1
-        assert read(m, r(0.3, 0.1, -0.1, 0.02), r(0.3, 0.16, -0.1, 0.03)) == ("b", False) and read(m, r(0.1, 0.1, -0.1, 0.02), r(0.1, 0.1, -0.1, 0.06)) == ("c", False)
+    for ms in (("habit",), ot.READ):
+        assert read(ms, r(0.3, 0.1, -0.1, 0.02), r(0.3, 0.12, -0.1, 0.03)) == ("a", True) and read(ms, r(0.3, 0.1, 0.1, 0.02)) == ("a", True)
+        assert read(ms, r(0.27, 0.12, -0.05, 0.02)) == ("a", True) and read(ms, r(0.27, 0.12, -0.1, 0.02)) == ("b", True)      # 0.27 - 0.235 = 0.035: more than half of 0.05, not of 0.1
+        assert read(ms, r(0.3, 0.1, -0.1, 0.02), r(0.3, 0.16, -0.1, 0.03)) == ("b", False) and read(ms, r(0.1, 0.1, -0.1, 0.02), r(0.1, 0.1, -0.1, 0.06)) == ("c", False)
         wide = r(0.3, 0.1, -0.1, 0.02)
-        wide[m]["sdc"]["se_jackknife"] = 0.16                                                       # or that of the jackknife
-        assert read(m, wide, r(0.3, 0.1, -0.1, 0.02)) == ("b", False)
-    small = r(0.27, 0.12, -0.05, 0.02)                                                              # 0.035 is less than all of 0.05: b where the habit leaves half of a liking
-    letters = [ot.case([{k: {of: v["sdc"]} for k, v in small.items()}], of)["case"] for of in ("lane", "beyond_the_lane")]
-    assert letters == ["a", "b"]
+        wide[ms[-1]]["sdc"]["se_jackknife"] = 0.16                                                  # or that of the jackknife
+        assert read(ms, wide, r(0.3, 0.1, -0.1, 0.02)) == ("b", False)
+    for m in ot.READ:                                                                               # an excess that is left with the room held alone, or without it alone
+        one = r(0.3, 0.1, 0.1, 0.02)
+        one[m]["sdc"]["log_odds_ratio"] = 0.1
+        assert read(ot.READ, one) == ("c", False)
+        one[ot.OF[m]]["sdc"]["log"] = -0.1
+        assert read(ot.READ, one) == ("b", False)
+        assert {k: v["change_below_0"] for k, v in ot.case([one])["by_model"].items()} == {k: k == m for k in ot.READ}
 
 
 def test_the_rows_are_those_of_the_estimators_on_file(liked) -> None:

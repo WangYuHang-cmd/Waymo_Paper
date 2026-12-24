@@ -19,8 +19,8 @@ place along the road (`by_place`), and D5's model of the lane (`lane`)
   speeds   at equal speeds: H1's bands hold the gap and the cutter's speed, not the follower's, and a driver who passes a slower vehicle may move in
            ahead of it whoever drives there
   room     with equal room ahead of the followers: a vehicle that wants to drive slower has more of it, and drivers move into room (s66)
-  speeds_and_room, and all, which is read. Each comes with its change against the model without them; `case`: the reading of each set of rows, for the
-           outcome READ (not on the validation split, where the habit is known too badly)
+  habit_and_speeds, speeds_and_room, all. Each comes with its change against the model without them; `case`: the reading of each set of rows, from the models
+           other_trips.READ and the outcome READ (not on the validation split, where the habit is known too badly)
   nothing  the model before anything is held, which must equal those on file
   habit_in_classes, all_in_curves  other forms of the covariates
   apart, all_apart                 in `by_place`: the SDC at the instants with a human beside it and at the others by itself
@@ -60,7 +60,7 @@ PINNED = paths.CODE / "prereg" / "street_tables.json"                        # t
 OUTCOMES = ("completed", "attempts")
 LANE = ("lane", "beyond_the_lane", "sdc_vs_beside")
 READ = "completed"                                                           # the outcome by which `explained` is read
-READS = {"added": ("added", "sdc"), "by_place": ("by_place", "sdc"), "lane": ("lane", "lane"), "beyond_the_lane": ("lane", "beyond_the_lane")}       # rows and ratio
+READS = {"added": ("added", "sdc"), "by_place": ("by_place", "sdc"), "lane": ("lane", "lane")}       # rows and ratio
 FASTER = ("closing_lag", "a_f", "a_c_f")                                     # of s45: v_F - v_C and the accelerations of F and C, in DIRECT but not in TOTAL
 
 
@@ -166,9 +166,9 @@ def with_covariates(main: pd.DataFrame, weigh: tuple[np.ndarray, np.ndarray], ou
 
 def explained(c: other_trips.Trips, unit: dict[str, pd.Series], lane: dict[str, pd.DataFrame], weigh: dict) -> dict:
     """What is left of the excess at equal habit, speeds and room, over each of the units, in D4's main comparison, by place and in D5's model of the lane, and
-    the cases of the reading, by the model that is read and by its companion. lane: the rows of the last by unit; weigh: their curves."""
+    the cases of the reading. lane: the rows of the last by unit; weigh: their curves."""
     over = {k: {o: {**{rows: c.models(rows, o, u) for rows in other_trips.ROWS}, "lane": other_trips.lane_models(lane[k], weigh, o)} for o in OUTCOMES} for k, u in unit.items()}
-    cases = {k: {m: other_trips.case([v[READ][rows] for v in over.values()], of, m) for m in (other_trips.READ, "all_in_curves")} for k, (rows, of) in READS.items()}
+    cases = {k: other_trips.case([v[READ][rows] for v in over.values()], of) for k, (rows, of) in READS.items()}
     return {"habits": c.habits(), "over": over, **({} if sample.name() == "validation" else {"case": cases})}
 
 

@@ -18,8 +18,9 @@ HELD      what is held constant beside the bands of H1 (and the place):
                       across its heading, as in D4's control). If the SDC draws drivers into its lane there too, this is not taken for a habit.
             speeds, room   as in womdcut.beside (HELD): the follower's speed less the cutter's, with one slope above 0 and one below, and the cutter's; the room from
                       the follower to the vehicle ahead of it, by the distance, by its log, and by whether none is on record within beside.FAR. In simulated
-                      traffic in which nobody knows the SDC what a slower SDC adds is gone only with both held (scripts/s66_slower_simulation.py).
-MODELS    `nothing`, `own_lane` (own_ahead and own_behind), and with these `habit`, `speeds`, `room`, `speeds_and_room`, and `all`, which is READ. Its companions:
+                      traffic in which nobody knows the SDC (scripts/s66_slower_simulation.py) what a slower SDC adds is gone only with both held; but with the room
+                      held an SDC in the lane that drivers enter most has an excess that it does not have without. So the two models of READ are read together.
+MODELS    `nothing`, `own_lane` (own_ahead and own_behind), and with these `habit`, `speeds`, `room`, `habit_and_speeds`, `speeds_and_room`, and `all`. Companions:
           `habit_in_classes`, odds of its own for each of four classes of the habit (AT) in place of one slope; `all_in_curves`, the speeds and the room as curves
           (restricted cubic splines with KNOTS); and in `by_place`, where the SDC counts also at instants at which nobody is beside it, set against followers
           elsewhere, as if their place along the road made the same difference at every instant, `apart` and `all_apart`: the SDC has odds of its own at those
@@ -36,7 +37,7 @@ error of the one-step jackknife (clogit.moves).
         .remains(rows, outcome)              how much of a liking for the SDC's lanes the habit leaves in the odds ratio: simulated cut-ins on the rows
         .held(rows), .remains_in_the_lane(rows, weigh, outcome)     the rows of lane_match.frames() (with `speed` and `gap`) with what is held, and the same for D5's ratios
     lane_models(rows, weigh, outcome)        LANE_MODELS and the changes
-    case(results, of, model)                 the reading
+    case(results, of)                        the reading
 """
 from __future__ import annotations
 
@@ -56,19 +57,18 @@ APART, TURNED = 4.0, math.pi / 3            # m along a path between its points;
 CHUNK = 400                                 # rows looked up at once
 DIVISIONS, DRAWS = 50, 20                   # of stays(): how often the drives are divided anew, and the simulated sets of cut-ins for each
 PARTS = {0.9: "habit_from_nine_tenths_of_the_trips", 0.5: "habit_from_half_of_them", 0.2: "habit_from_a_fifth"}       # the last: about as few trips as in validation
-MORE, BEYOND = 0.5, {"beyond_the_lane": 1.0}       # of a fall that the habit makes: added to it before case a is read, for what the habit leaves of a liking. More than stays()
-#                                             finds: a fifth or less, and a half in the ratio in BEYOND, which compares followers in one lane
+MORE = 0.5                                  # of a fall that the habit makes: added to it before case a is read, for what the habit leaves of a liking (a fifth or less, stays())
 AT = (-2.2, -1.1, -0.4)                     # of the habit, between its classes: about a tenth, a third and two thirds of the other trips in the lane
 KNOTS = (0.05, 0.275, 0.5, 0.725, 0.95)     # of the curves: quantiles of the rows
 OWN, ALONE = ("own_ahead", "own_behind"), "sdc_alone"
 BENT = ("difference", "cutter_speed", "room_ahead")                                      # what the curves are of: the follower's speed less the cutter's, the cutter's, the room
 CURVES = (*(f"{k}_{j}" for k in BENT for j in range(1, len(KNOTS))), "room_free")
 CLASSES = tuple(f"class_{j}" for j in range(1, len(AT) + 1))
-LANE_MODELS = {"nothing": (), "habit": ("habit",), "speeds": beside.PACE, "room": beside.ROOM, "speeds_and_room": beside.HELD["speeds_and_room"], "all": ("habit", *beside.HELD["speeds_and_room"]),
-               "all_in_curves": ("habit", *CURVES)}                                      # of D5's model
+LANE_MODELS = {"nothing": (), "habit": ("habit",), "speeds": beside.PACE, "room": beside.ROOM, "habit_and_speeds": ("habit", *beside.PACE), "speeds_and_room": beside.HELD["speeds_and_room"],
+               "all": ("habit", *beside.HELD["speeds_and_room"]), "all_in_curves": ("habit", *CURVES)}       # of D5's model
 MODELS = {"nothing": (), **{"own_lane" if k == "nothing" else k: (*OWN, *held) for k, held in LANE_MODELS.items()}, "habit_in_classes": (*OWN, *CLASSES),
           "apart": (*OWN, ALONE), "all_apart": (*OWN, *LANE_MODELS["all"], ALONE)}
-READ = "all"
+READ = ("habit_and_speeds", "all")
 OF = {k: f"by_{k}" for k in LANE_MODELS if k != "nothing"}                               # the change that each of them makes
 CHANGES = {name: (k, "own_lane") for k, name in {**OF, "habit_in_classes": "by_classes"}.items()}
 ROWS = {"added": "beside", "by_place": "along_the_road"}                              # of womdcut.beside
@@ -337,14 +337,18 @@ def change(a: dict | None, b: dict | None, i: int | tuple[int, ...], j: int | tu
     return {"log": float(a["beta"][np.atleast_1d(i)].sum() - b["beta"][np.atleast_1d(j)].sum()), "se": jackknife(off[0] - off[1])}
 
 
-def case(over: list[dict], of: str = "sdc", model: str = READ) -> dict:
-    """The reading of a model, from the results of models() or lane_models() with either standard error. `case`: a, the odds ratio is above 1 with what is held;
-    b, otherwise, what is held lowers it; c, neither is shown. If it falls with the habit, case a must hold with this fall MORE times (BEYOND) larger as well;
-    `above_1_as_it_is`: whether it is above 1 without that. of: the ratio that is read."""
-    rows = [(r[model].get(of), r[OF[model]].get(of), r["by_habit"].get(of)) for r in over]
-    if any(r is None or r["log_odds_ratio"] is None or c is None or h is None for r, c, h in rows):
-        return {"case": "c", "above_1_as_it_is": None}
-    low = rows[0][0]["log_odds_ratio"] - 1.96 * max(r[k] for r, *_ in rows for k in ("se", "se_jackknife"))
-    fall = BEYOND.get(of, MORE) * min(0.0, rows[0][2]["log"]) if "habit" in LANE_MODELS[model] else 0.0
-    high = rows[0][1]["log"] + 1.96 * max(c["se"] for _, c, _ in rows)
-    return {"case": "a" if low + fall > 0 else "b" if high < 0 else "c", "above_1_as_it_is": bool(low > 0)}
+def case(over: list[dict], of: str = "sdc", models: tuple[str, ...] = READ) -> dict:
+    """The reading, from the results of models() or lane_models() with either standard error. `case`: a, the odds ratio is above 1 in each of the models; b,
+    otherwise, what one of them holds lowers it; c, neither is shown. If the ratio falls with the habit alone, a must hold with this fall MORE times larger as well.
+    `by_model`: whether the ratio is above 1, whether it is without that, and whether the change lies below 0. of: the ratio that is read."""
+    out: dict = {}
+    for m in models:
+        rows = [(r[m].get(of), r[OF[m]].get(of), r["by_habit"].get(of)) for r in over]
+        if any(r is None or r["log_odds_ratio"] is None or c is None or h is None for r, c, h in rows):
+            return {"case": "c", "by_model": None}
+        low = rows[0][0]["log_odds_ratio"] - 1.96 * max(r[k] for r, *_ in rows for k in ("se", "se_jackknife"))
+        fall = MORE * min(0.0, rows[0][2]["log"]) if "habit" in LANE_MODELS[m] else 0.0
+        high = rows[0][1]["log"] + 1.96 * max(c["se"] for _, c, _ in rows)
+        out[m] = {"above_1": bool(low + fall > 0), "above_1_as_it_is": bool(low > 0), "change_below_0": bool(high < 0)}
+    a, b = all(r["above_1"] for r in out.values()), any(r["change_below_0"] for r in out.values())
+    return {"case": "a" if a else "b" if b else "c", "by_model": out}
