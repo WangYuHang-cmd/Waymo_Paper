@@ -134,6 +134,25 @@ def test_the_comparison_of_d4_is_read_as_the_deviation_says(numbers: pn.Numbers)
     assert numbers.entries["step.dev.all.registered.every.or"]["value"] == pytest.approx(numbers.entries["H1.dev.or"]["value"], abs=1e-4)
 
 
+def test_what_is_left_of_the_excess_is_read_as_deviation_d6_says(numbers: pn.Numbers) -> None:
+    file = pn.FILES["conf"]["streets"]
+    if not (pn.RESULTS / file).exists():
+        assert not any(re.match(r"(street|left|habit)\.conf\.", k) for k in numbers.entries) and any(file in p for p in numbers.pending)
+    f, e = json.loads((pn.RESULTS / pn.FILES["dev"]["streets"]).read_text()), {k: v["value"] for k, v in numbers.entries.items()}
+    over = [f["explained"]["over"][u]["completed"]["by_place"] for u in ("segment", f["main_unit"])]
+    for held, k in (("habit_and_speeds", "both"), ("own_lane", "lane")):
+        for of, end in (("sdc", ""), ("own_ahead", ".ahead")):
+            b, se = over[0][held][of]["log_odds_ratio"], max(r[held][of]["se"] for r in over)                 # the larger of the two errors
+            assert e[f"left.dev.place.{k}{end}.or"] == pytest.approx(math.exp(b)) and e[f"left.dev.place.{k}{end}.ci"] == pytest.approx([math.exp(b - 1.96 * se), math.exp(b + 1.96 * se)])
+    assert e["left.dev.place.both.change.or"] == pytest.approx(e["left.dev.place.both.or"] / e["left.dev.place.lane.or"])
+    assert e["left.dev.place.none.or"] == pytest.approx(e["kerb.dev.along.or"], abs=1e-3) and e["left.dev.main.none.try.or"] == pytest.approx(e["like.dev.out.beside.try.or"], abs=1e-3)
+    assert {e[f"left.dev.case.{k}{end}"] for k in ("habit", "speed", "both") for end in ("", ".ahead")} <= {"a", "b", "c"}
+    assert "left.dev.main.lane.ahead.or" not in e and "left.dev.place.none.change.or" not in e                 # nobody ahead in the lane among those beside; no change of the first model
+    assert math.prod(e["street.dev.H1.ci"]) == pytest.approx(e["H1.dev.or"] ** 2, rel=1e-3) and sum(e["street.dev.H3.ci"]) == pytest.approx(2 * e["H3.dev.b"], abs=1e-3)
+    assert e["street.dev.main.ci"][0] < e["like.dev.out.beside.or"] < e["street.dev.main.ci"][1] and 0.5 < e["street.dev.grow.main"] < 2
+    assert e["habit.dev.sdc.share"] > e["habit.dev.beside.share"] and e["habit.dev.slope.or"] > 1
+
+
 @pytest.mark.parametrize("dry_run", ["nuplan_h1_womd_dev.json", "nuplan_h1_blind.json"])
 def test_the_results_on_nuplan_are_read_once_they_exist(numbers: pn.Numbers, tmp_path: Path, dry_run: str) -> None:
     if (pn.RESULTS / pn.NUPLAN).exists():
