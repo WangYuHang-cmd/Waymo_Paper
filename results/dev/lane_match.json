@@ -2302,9 +2302,40 @@
    }
   }
  },
+ "d4s_control": {
+  "rows": 322,
+  "near_both": 0,
+  "completed": {
+   "log_odds_ratio": -0.22788257324331532,
+   "se": 0.47826672583919116,
+   "odds_ratio": 0.7962,
+   "ci95": [
+    0.3118,
+    2.033
+   ]
+  },
+  "completed_unweighted": {
+   "log_odds_ratio": -0.1159217278757719,
+   "se": 0.4733131756386562,
+   "odds_ratio": 0.8905,
+   "ci95": [
+    0.3522,
+    2.2519
+   ]
+  },
+  "attempts": {
+   "log_odds_ratio": 0.17070030462773594,
+   "se": 0.3423403513319025,
+   "odds_ratio": 1.1861,
+   "ci95": [
+    0.6064,
+    2.3203
+   ]
+  }
+ },
  "provenance": {
   "sample": "dev",
-  "commit": "7a0eba07b89045a6ed274207bc1437d3f6e6ad4d",
+  "commit": "22691062de00710b9ed201ebd2ac67657599f7d8",
   "code_modified_since_commit": false,
   "argv": [],
   "deviation": null,
