@@ -46,6 +46,10 @@ SPLITS = {
 # holds the validation windows stitched into pseudo-segments (womdcut/stitch.py). Not in SPLITS, which lists raw
 # splits only, so download and parse code never sees it and womdcut.splits gives it no development subset.
 DERIVED_SPLITS = {"validation_seg": "validation"}
+# Store splits made from other datasets by their adapters (prereg/EXTERNAL_PLAN.md): `nuplan_seg` holds 20 s segments
+# of nuPlan logs (womdcut/nuplan.py), `tgsim` 20 s scenes around single vehicles of the TGSIM recordings
+# (womdcut/tgsim.py). Kept in a store of their own (WOMD_STORE_ROOT), never in the WOMD store.
+EXTERNAL_SPLITS = ("nuplan_seg", "tgsim")
 
 FAST_CAP_GB = float(os.environ.get("WOMD_FAST_CAP_GB", 10.0))
 SSD_MIN_FREE_GB = float(os.environ.get("WOMD_SSD_MIN_FREE_GB", 8.0))

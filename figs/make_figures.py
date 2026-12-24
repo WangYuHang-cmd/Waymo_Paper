@@ -670,7 +670,69 @@ def fig10_records(v: Values, main: str = "conf") -> Figure:
     return fig
 
 
-FIGURES = {f.__name__: f for f in (fig2_flow, fig3_h1_forest, fig4_gap_bands, fig5_responses, fig6_event_time, fig7_headway, fig8_selection, fig9_alike, fig10_records)}
+EGO, EGO_LINE = "#4F9D83", "#2F6B57"       # green: nuPlan's sensor vehicle, driven by hand
+SOURCES = {"womd": ("WOMD, the SDC", SDC, SDC_LINE, "o"), "nuplan": ("nuPlan, driven by hand", EGO, EGO_LINE, "D"),
+           "tgsim": (None, "white", INK, "^")}
+OUTSIDE = (                                # (row, key, source); a row without a key is a heading
+    ("a", "Cut-ins ahead of the recording vehicle", (
+        ("Against followers beside it; nuPlan: in like lanes", None, None),
+        ("WOMD", "place.conf.out.sdc", "womd"), ("nuPlan", "nu.N1", "nuplan"),
+        ("The same instants, whatever their lanes", None, None),
+        ("WOMD", "like.conf.out.beside", "womd"), ("nuPlan", "like.nu.out.beside", "nuplan"),
+        ("H1 as registered: every follower", None, None),
+        ("WOMD", "H1.conf", "womd"), ("nuPlan", "nu.H1", "nuplan"))),
+    ("b", "Factor that the viewpoint adds (TGSIM)", (
+        ("Against followers beside it, recorded alike", None, None),
+        ("losses near WOMD's", "tg.womd.beside.B", "tgsim"), ("heavier losses", "tg.published.beside.B", "tgsim"),
+        ("H1 as registered: every follower", None, None),
+        ("losses near WOMD's", "tg.womd.registered.B", "tgsim"), ("heavier losses", "tg.published.registered.B", "tgsim"))),
+)
+
+
+def fig11_external(v: Values) -> Figure:
+    """The checks outside WOMD: the ego of nuPlan in the place of the SDC, and the odds ratio that the view from one car creates in TGSIM."""
+    step, head, top, gap, bottom = 0.158, 0.215, 0.24, 0.56, 0.42
+    heights = {letter: [head if key is None else step for _, key, _ in rows] for letter, _, rows in OUTSIDE}
+    fig = canvas(ONE, top + sum(sum(h) for h in heights.values()) + gap + bottom)
+    x0, w, y0 = 1.24, 1.30, fig.get_size_inches()[1] - top
+    ends = [e for _, _, rows in OUTSIDE for _, key, _ in rows if key and v.has(f"{key}.ci") for e in v(f"{key}.ci")]
+    low, high = min(0.62, 0.96 * min(ends, default=0.62)), max(2.5, 1.04 * max(ends, default=2.5))
+    lo, hi = v("H1.bounds")
+    for letter, name, rows in OUTSIDE:
+        h = sum(heights[letter])
+        ax = axes(fig, x0, y0 - h, w, h, ylim=(h, 0))
+        ax.set_xscale("log")
+        ax.set_xlim(low, high)
+        ticks = [t for t in ((0.7, 1, 1.4, 2, 2.8) if high / low < 6 else (0.25, 0.5, 1, 2, 4)) if low <= t <= high]
+        ax.set_xticks(ticks, [f"{t:g}" for t in ticks])
+        ax.minorticks_off()
+        ax.set_yticks([])
+        ax.spines["left"].set_visible(False)
+        ax.axvspan(lo, hi, color=SHADE, lw=0, zorder=0)
+        ax.axvline(1, color=INK, lw=0.7, zorder=1)
+        ax.annotate(f"({letter}) {name}", (0.02 / ONE, (y0 + 0.05) / fig.get_size_inches()[1]), xycoords="figure fraction", ha="left", va="bottom", fontsize=PT)
+        y = 0.0
+        for (label, key, source), dy in zip(rows, heights[letter], strict=True):
+            yc = y + dy - step / 2
+            y += dy
+            ax.text(((0.04 if key is None else 0.14) - x0) / w, yc, label, transform=ax.get_yaxis_transform(), ha="left", va="center", fontsize=SMALL,
+                    fontweight="bold" if key is None else "normal", bbox={"facecolor": "white", "edgecolor": "none", "pad": 0.6} if key is None else None, zorder=6)
+            if key is None:
+                continue
+            known = v.has(f"{key}.or")
+            if known:
+                _, fill, edge, mark = SOURCES[source]
+                whisker(ax, yc, v(f"{key}.ci"), "conf")
+                ax.plot(v(f"{key}.or"), yc, ls="none", marker=mark, ms=5.0, mfc=fill, mec=edge, mew=1.0, zorder=5)
+            ax.text(1 + 0.08 / w, yc, f"{v.plain(f'{key}.or')}{NBSP}{v.plain(f'{key}.ci')}" if known else "pending", transform=ax.get_yaxis_transform(),
+                    ha="left", va="center", fontsize=SMALL, color=INK if known else MUTED)
+        y0 -= h + gap
+    ax.set_xlabel("odds ratio; in (b), odds ratio over the true one")
+    return fig
+
+
+FIGURES = {f.__name__: f for f in (fig2_flow, fig3_h1_forest, fig4_gap_bands, fig5_responses, fig6_event_time, fig7_headway, fig8_selection, fig9_alike, fig10_records,
+                                   fig11_external)}
 
 
 def save(fig: Figure, path: Path) -> None:

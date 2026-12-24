@@ -132,3 +132,63 @@ def test_the_comparison_of_d4_is_read_as_the_deviation_says(numbers: pn.Numbers)
     low, high = e["like.dev.out.beside.overlane.ci"]["value"]
     assert low * high == pytest.approx(rest ** 2) and math.log(high / low) ** 2 == pytest.approx(sum(math.log(b / a) ** 2 for a, b in (e[f"like.dev.out.{k}.ci"]["value"] for k in ("beside", "lane"))), rel=1e-2)
     assert numbers.entries["step.dev.all.registered.every.or"]["value"] == pytest.approx(numbers.entries["H1.dev.or"]["value"], abs=1e-4)
+
+
+@pytest.mark.parametrize("dry_run", ["nuplan_h1_womd_dev.json", "nuplan_h1_blind.json"])
+def test_the_results_on_nuplan_are_read_once_they_exist(numbers: pn.Numbers, tmp_path: Path, dry_run: str) -> None:
+    if (pn.RESULTS / pn.NUPLAN).exists():
+        assert any(k.startswith("nu.N1.") for k in numbers.entries)
+    else:
+        assert not any(re.match(r"nu\.|\w+\.nu\.", k) for k in numbers.entries) and any(pn.NUPLAN in p for p in numbers.pending)
+    results = tmp_path / "results"
+    shutil.copytree(pn.RESULTS, results)
+    shutil.copy(pn.RESULTS / "external" / "dev" / dry_run, results / pn.NUPLAN)
+    raw = json.loads((results / pn.NUPLAN).read_text())
+    n = pn.build(results)
+    e = {k: v["value"] for k, v in n.entries.items()}
+    assert not any(pn.NUPLAN in p for p in n.pending) and not re.search(r"\bnan\b|None", " ".join(v["text"] for k, v in n.entries.items() if ".nu." in k or k.startswith("nu.")))
+    main = raw["first_question"]["N1"]
+    assert e["nu.N1.or"] == pytest.approx(math.exp(main["log_odds_ratio"])) and e["nu.N1.decision"] in ("difference", "equivalent", "inconclusive")
+    assert e["nu.reading"] == raw["first_question"]["reading"]["row"] and e["nu.N1.nsdc"] == main["events_in_those_strata"]["sdc"]
+    assert {f"nu.{h}.{k}" for h in ("H2", "H3", "H4") for k in ("b", "ci", "pholm", "decision", "reading", "minus.ci")} <= set(e) and ("nu.H3.own.reading" in e) == (dry_run == "nuplan_h1_blind.json")
+    few = {k[:-len(".nsdc")] for k in e if re.match(r"(nu|kerb\.nu|like\.nu|step\.nu)\..*\.nsdc$", k) and e[k] < 15 and "nu.N1" not in k and not re.match(r"nu\.H[2-5]$", k[:-len(".nsdc")])}
+    assert not any(f"{k}.or" in e or f"{k}.over.or" in e for k in few)                 # the plan: fewer than 15 cut-ins of a kind, their numbers only
+    if dry_run == "nuplan_h1_womd_dev.json":                                       # the script run on the development subset: its estimates again
+        same = [k for k in e if re.match(r"(like|step|place)\.dev\..*\.(or|n|nsdc|nhdv)$", k) and k.replace(".dev.", ".nu.", 1) in e]
+        assert len(same) > 200 and all(e[k.replace(".dev.", ".nu.", 1)] == pytest.approx(e[k]) for k in same)
+        kerb = [k for k in e if re.match(r"kerb\.dev\..*\.(or|nsdc|nbeside|nelse|none|one|two|more)$", k)]
+        assert len(kerb) > 40 and all(e[k.replace(".dev.", ".nu.", 1)] == pytest.approx(e[k]) for k in kerb)
+        assert e["nu.H1.or"] == pytest.approx(e["H1.dev.or"], abs=1e-3) and e["nu.H4.minus.b"] == 0.0
+        assert "nu.n.segments" not in e and "like.nu.out.beside.reading" not in e   # D4's rule is for WOMD; nuPlan has the plan's
+    else:
+        assert e["nu.n.segments"] == 1272 and "nu.city.lasvegas.nsdc" in e and "nu.city.boston.or" not in e
+        assert len(few) > 50
+
+
+def test_the_results_of_the_bench_are_read_once_they_exist(numbers: pn.Numbers, tmp_path: Path) -> None:
+    if not (pn.RESULTS / pn.BENCH).exists():
+        assert not any(k.startswith("tg.") for k in numbers.entries) and any(pn.BENCH in p for p in numbers.pending)
+    results = tmp_path / "results"
+    shutil.copytree(pn.RESULTS, results)
+    shutil.copy(pn.RESULTS / "external" / "dev" / "tgsim_bench.json", results / pn.BENCH)
+    n = pn.build(results)
+    e = {k: v["value"] for k, v in n.entries.items() if k.startswith("tg.")}
+    main = json.loads((results / pn.BENCH).read_text())["main"]
+    assert not any(pn.BENCH in p for p in n.pending) and e["tg.womd.registered.B.or"] == main["odds_ratios"]["womd"]["registered"]["completed_unweighted"]["B"]["value"]
+    for setting in ("womd", "published"):
+        assert e[f"tg.{setting}.beside.left.ci"] == main["statements"][setting]["main"]["womd_over_B"]["ci95"]
+        assert e[f"tg.{setting}.registered.left.or"] == pytest.approx(n.entries["step.conf.out.registered.along.or"]["value"] / e[f"tg.{setting}.registered.B.or"], abs=2e-3)
+    assert e["tg.made.H3.b"] == main["statements"]["H3"]["made_by_measurement"] and set(e) >= {"tg.made.H2.ci", "tg.n.windows", "tg.womd.lane.try.B.or"}
+
+
+def test_the_external_table_has_every_number_once_both_results_exist(tmp_path: Path) -> None:
+    results = tmp_path / "results"
+    shutil.copytree(pn.RESULTS, results)
+    for name, dry_run in ((pn.NUPLAN, "nuplan_h1_blind.json"), (pn.BENCH, "tgsim_bench.json")):
+        shutil.copy(pn.RESULTS / "external" / "dev" / dry_run, results / name)
+    entries = pn.build(results).entries
+    keys = {k for r in (*tables.OUTSIDE, *tables.VIEWS) for c in r[1:] for k in tables.KEY.findall(tables.nv(c))}
+    assert len(keys) == 33 and keys <= set(entries) and all(entries[f"nu.{h}.decision"]["text"] in ("difference", "equivalent", "inconclusive") for h in ("N1", "N1.try", "H2", "H3", "H4"))
+    words = {"caption": "c", "label": "l", "wide": False, "columns": ["", "a", "b", "c"], "columns_tgsim": ["d", "e", "f"], "rows": {r[0]: r[0] for r in (*tables.OUTSIDE, *tables.VIEWS)}}
+    lines = [x for x in tables.table_external(words).splitlines() if x.endswith(r"\\")]
+    assert len(lines) == 9 and all(x.count("&") == 3 for x in lines)

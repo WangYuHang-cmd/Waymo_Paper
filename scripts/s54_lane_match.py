@@ -33,9 +33,9 @@ def _script(name: str):
 
 
 def lanes_to_the_kerb(acc: dict) -> dict:
-    """womdcut.beside for the rows collected: all its estimators, and how the lanes are spread."""
+    """womdcut.beside for the rows collected: all its estimators but that by other days, which needs segments that share a map, and how the lanes are spread."""
     c = beside.Comparison(acc)
-    return {"lanes": c.lanes(), **{outcome: {name: c.odds(name, outcome) for name in beside.ESTIMATORS} for outcome in ("completed", "attempts")}}
+    return {"lanes": c.lanes(), **{outcome: {name: c.odds(name, outcome) for name, (_, lanes) in beside.ESTIMATORS.items() if lanes != "other_days"} for outcome in ("completed", "attempts")}}
 
 
 def d4s_control(acc: dict) -> dict:
