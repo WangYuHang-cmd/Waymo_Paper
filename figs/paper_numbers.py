@@ -70,6 +70,9 @@ Keys are dotted, <subject>.<sample>.<detail>, sample = conf (confirmation part),
   shared.S.share|median        segments of the confirmation part on a stretch of 250 m that also holds segments of the development subset, and of how many
   habit.S.sdc|beside|else      the lane on other trips: share (of the trips past the place in the lane), others (median number of trips), none (share of
                                rows without one); habit.S.slope.or, .ci, habit.S.class0..3, how well it tells the lane of the SDC
+  manner.S.speed|room|nobody|known   how the SDC drives beside human followers, over all instants with both: m/s; m to the vehicle ahead, none within
+                               100 m counted as 100; share with nobody on record there; m where both have somebody: sdc, beside, less (beside it
+                               less the SDC), ci; manner.S.total|direct, D4's main comparison with the covariates of the registered models
   yard.sdc|human|beside|cutter   D4's control with others in the place of the SDC (s55, development subset): the SDC itself, every human
                                driver, those beside the SDC, those with a possible cutter of their own: or, ci, nin, nout; .try attempts
   yard.speed|room.sdc|ahead    m/s, and m of recorded room ahead of the cutter, at the instants with both kinds: the SDC (own) and the vehicles
@@ -205,9 +208,11 @@ PLACES = {"behind_more_than_45_m": "back45", "behind_30_45_m": "back30", "behind
           "in_the_sdcs_lane_within_15_m": "own", "ahead_15_30_m": "front15", "ahead_30_45_m": "front30", "ahead_more_than_45_m": "front45"}
 STREETS = {**{h: h for h in HYPOTHESES}, "added": "main", "by_place": "place", "lane": "own", "beyond_the_lane": "beyond", "sdc_vs_beside": "total"}      # deviation D6 (s65)
 HELD = {"nothing": "none", "own_lane": "lane", "habit": "habit", "speeds": "speed", "room": "room", "speeds_and_room": "drive", "all": "all", "all_in_curves": "curves", "habit_in_classes": "classes"}
-APART = {"apart": "lane", "all_apart": "all"}                          # by_place with the SDC apart by whether somebody is beside it
+SDC_APART = {"apart": "lane", "all_apart": "all"}                      # by_place with the SDC apart by whether somebody is beside it
 CHANGED = {k: "by_classes" if k == "habit_in_classes" else f"by_{k}" for k in HELD if k not in ("nothing", "own_lane")}
 CASES = {"added": "main", "by_place": "place", "lane": "own", "beyond_the_lane": "beyond"}
+MANNER = {"speed_m_s": ("speed", 1), "room_ahead_m": ("room", 0), "nobody_ahead_on_record": ("nobody", None), "room_ahead_where_both_have_somebody_m": ("known", 1)}      # of
+#                                                                        `driving` in s65, with the digits; None: a share
 LANE_ALONG = {"ahead": "", "ahead_and_behind": "both."}              # deviation D5 (womdcut/lane_match.py)
 LANE_WAYS = {"map": "", "place": ".place"}
 LANE_RATIOS = {"lane": "own", "beyond_the_lane": "beyond", "sdc_vs_beside": "total"}
@@ -1001,6 +1006,20 @@ def streets(n: Numbers, s: str) -> None:
         n.put(f"habit.{s}.{k}.share", q["share_in_the_lane"], percent())
         n.put(f"habit.{s}.{k}.others", q["other_trips_median"], fix(0))
         n.put(f"habit.{s}.{k}.none", q["without_another_trip"], percent())
+    for name, (k, nd) in MANNER.items():
+        fmt, ends = (percent(), interval(0, 100)) if nd is None else (fix(nd), interval(nd))
+        q = [f["driving"]["between"][name][u] for u in ("segment", unit)]
+        for of, who in (("first", "sdc"), ("second", "beside")):
+            n.put(f"manner.{s}.{k}.{who}", q[0][of], fmt)
+        less, se = -q[0]["difference"].value, max(r["se"].value for r in q)
+        n.derive(f"manner.{s}.{k}.less", less, fmt, f"-{q[0]['difference'].source}")
+        n.derive(f"manner.{s}.{k}.ci", [less - Z95 * se, less + Z95 * se], ends, f"95% interval of -{q[0]['difference'].source}, the larger of the errors over segment and {unit}")
+    for outcome in ("completed", "attempts"):
+        for k in ("total", "direct"):
+            q = [f["driving"]["registered"][u][outcome][k] for u in ("segment", unit)]
+            b, se = q[0]["log_odds_ratio"].value, max(r[e].value for r in q for e in ("se", "se_jackknife"))
+            n.derive(f"manner.{s}.{k}{OUTCOMES[outcome]}.or", math.exp(b), fix(2), f"exp of {q[0].source}")
+            n.derive(f"manner.{s}.{k}{OUTCOMES[outcome]}.ci", [math.exp(b - Z95 * se), math.exp(b + Z95 * se)], interval(2), f"95% interval of {q[0].source}, with the largest of its errors")
     q = f["explained"]["habits"]["tells_the_lane_of_the_sdc"]
     odds(n, f"habit.{s}.slope", q["slope"], "ci95")
     for j, v in enumerate(q["share_of_the_sdc_by_class"].value):
@@ -1029,7 +1048,7 @@ def left(n: Numbers, s: str, x: Node, units: tuple[str, str]) -> None:
                     if held in CHANGED:
                         put(f"{key}.change", [m[CHANGED[held]][of] for m in models], "log")
         models = [x["over"][u][outcome]["by_place"] for u in units]
-        for held, h in APART.items():
+        for held, h in SDC_APART.items():
             for of, k in {"sdc": "with", "sdc_where_nobody_is_beside_it": "without"}.items():
                 if of in models[0][held]:
                     put(f"left.{s}.place.{h}.{k}{OUTCOMES[outcome]}", [m[held][of] for m in models], "log_odds_ratio")

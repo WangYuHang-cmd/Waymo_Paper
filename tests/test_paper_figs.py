@@ -147,6 +147,9 @@ def test_what_is_left_of_the_excess_is_read_as_deviation_d6_says(numbers: pn.Num
         assert f"left.dev.{r}.none.change.or" not in e
     assert e["left.dev.place.none.or"] == pytest.approx(e["kerb.dev.along.or"], abs=1e-3) and e["left.dev.main.none.try.or"] == pytest.approx(e["like.dev.out.beside.try.or"], abs=1e-3)
     assert e["left.dev.own.none.or"] == pytest.approx(e["lane.dev.own.or"], abs=1e-3)
+    q = f["driving"]["between"]["speed_m_s"]
+    less, se = -q["segment"]["difference"], max(q["segment"]["se"], q["street_250_m"]["se"])
+    assert e["manner.dev.speed.less"] == pytest.approx(less) and e["manner.dev.speed.ci"] == pytest.approx([less - 1.96 * se, less + 1.96 * se], abs=1e-3) and e["manner.dev.known.sdc"] < e["manner.dev.room.sdc"]
     assert {e[f"left.dev.case.{r}{k}"] for r in ("main", "place", "own", "beyond") for k in ("", ".curves")} <= {"a", "b", "c"}
     low, high = sorted((e["left.dev.place.lane.with.or"], e["left.dev.place.lane.without.or"]))
     assert low < e["left.dev.place.lane.or"] < high

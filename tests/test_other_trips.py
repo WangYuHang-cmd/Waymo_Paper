@@ -317,6 +317,9 @@ def test_the_case_goes_by_the_larger_of_two_errors() -> None:
         wide = r(0.3, 0.1, -0.1, 0.02)
         wide[m]["sdc"]["se_jackknife"] = 0.16                                                       # or that of the jackknife
         assert read(m, wide, r(0.3, 0.1, -0.1, 0.02)) == ("b", False)
+    small = r(0.27, 0.12, -0.05, 0.02)                                                              # 0.035 is less than all of 0.05: b where the habit leaves half of a liking
+    letters = [ot.case([{k: {of: v["sdc"]} for k, v in small.items()}], of)["case"] for of in ("lane", "beyond_the_lane")]
+    assert letters == ["a", "b"]
 
 
 def test_the_rows_are_those_of_the_estimators_on_file(liked) -> None:

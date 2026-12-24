@@ -56,7 +56,8 @@ APART, TURNED = 4.0, math.pi / 3            # m along a path between its points;
 CHUNK = 400                                 # rows looked up at once
 DIVISIONS, DRAWS = 50, 20                   # of stays(): how often the drives are divided anew, and the simulated sets of cut-ins for each
 PARTS = {0.9: "habit_from_nine_tenths_of_the_trips", 0.5: "habit_from_half_of_them", 0.2: "habit_from_a_fifth"}       # the last: about as few trips as in validation
-MORE = 0.5                                  # of a fall that the habit makes: added to it before case a is read, for what the habit leaves (more than stays() finds, a quarter at most)
+MORE, BEYOND = 0.5, {"beyond_the_lane": 1.0}       # of a fall that the habit makes: added to it before case a is read, for what the habit leaves of a liking. More than stays()
+#                                             finds: a fifth or less, and a half in the ratio in BEYOND, which compares followers in one lane
 AT = (-2.2, -1.1, -0.4)                     # of the habit, between its classes: about a tenth, a third and two thirds of the other trips in the lane
 KNOTS = (0.05, 0.275, 0.5, 0.725, 0.95)     # of the curves: quantiles of the rows
 OWN, ALONE = ("own_ahead", "own_behind"), "sdc_alone"
@@ -338,12 +339,12 @@ def change(a: dict | None, b: dict | None, i: int | tuple[int, ...], j: int | tu
 
 def case(over: list[dict], of: str = "sdc", model: str = READ) -> dict:
     """The reading of a model, from the results of models() or lane_models() with either standard error. `case`: a, the odds ratio is above 1 with what is held;
-    b, otherwise, what is held lowers it; c, neither is shown. If it falls with the habit, case a must hold with this fall MORE times larger as well;
+    b, otherwise, what is held lowers it; c, neither is shown. If it falls with the habit, case a must hold with this fall MORE times (BEYOND) larger as well;
     `above_1_as_it_is`: whether it is above 1 without that. of: the ratio that is read."""
     rows = [(r[model].get(of), r[OF[model]].get(of), r["by_habit"].get(of)) for r in over]
     if any(r is None or r["log_odds_ratio"] is None or c is None or h is None for r, c, h in rows):
         return {"case": "c", "above_1_as_it_is": None}
     low = rows[0][0]["log_odds_ratio"] - 1.96 * max(r[k] for r, *_ in rows for k in ("se", "se_jackknife"))
-    fall = MORE * min(0.0, rows[0][2]["log"]) if "habit" in LANE_MODELS[model] else 0.0
+    fall = BEYOND.get(of, MORE) * min(0.0, rows[0][2]["log"]) if "habit" in LANE_MODELS[model] else 0.0
     high = rows[0][1]["log"] + 1.96 * max(c["se"] for _, c, _ in rows)
     return {"case": "a" if low + fall > 0 else "b" if high < 0 else "c", "above_1_as_it_is": bool(low > 0)}
