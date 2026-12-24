@@ -1,4 +1,4 @@
-"""Stage 65: do segments of one street go together? Deviations D6 and V4.
+"""Stage 65: do segments of one street go together, and what is left of the excess ahead of the SDC at equal speeds? Deviations D6 and V4.
 
     python scripts/s65_street_errors.py --link SPLIT                  # which segments lie on one stretch of street: derived/streets/SPLIT.parquet
     python scripts/s65_street_errors.py [--parts N]                   # development subset: results/dev/street_errors.json
@@ -10,7 +10,18 @@ drivers like about a street they like on each. Here H1 to H5 and the comparisons
 lane model) are computed again as they are, with standard errors over
   segment         as on file, which every estimate and standard error must equal (to TOL); otherwise nothing is printed or written;
   street_<m>_m    stretches of street: squares of that size, by the quarter of the compass (CELLS; MAIN is the one that is read).
-No estimate changes. --parts N: only the first N stored parts, a trial that writes nothing (development subset only).
+No estimate changes.
+
+`speeds`: the SDC drives slower than the vehicles beside it, and a driver who passes a slower vehicle may move in ahead of it whoever drives there. H1's
+bands hold the gap and the cutter's speed, not the follower's.
+  between     the speed of the SDC and of the human followers beside it, over all instants with both (near rows outside junctions)
+  held        D4's main comparison (`added`) and `by_place` with the speeds held (womdcut.beside, SPEEDS HELD): the cutter's own and the follower's less
+              the cutter's, and by how much the log of the odds ratio is above the one without them (one-step jackknife)
+  registered  `added` with the covariates of the registered hazard model (s45): those of its total model, as on file, and those of its direct one, which
+              holds the closing speed and both accelerations as well (FASTER)
+  case        of the reading of D6: `added` with the speeds held, completed cut-ins, by the larger of the two standard errors (segment, MAIN)
+
+--parts N: only the first N stored parts, a trial that writes nothing (development subset only).
 """
 from __future__ import annotations
 
@@ -23,15 +34,18 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from womdcut import beside, drives, kerb, lane_match, paths, sample, store, streets
+from womdcut import beside, clogit, drives, kerb, lane_match, paths, sample, store, streets
+from womdcut import like_for_like as lfl
+from womdcut import record_loss as rl
 
-ON_FILE = {"dev": ("confirmatory.json", "lane_match.json"), "confirm": ("confirmatory.json", "lane_match.D5.json"),
-           "validation": ("confirmatory.json", "lane_match.V3.json")}
+ON_FILE = {"dev": ("confirmatory.json", "lane_match.json", "cutin_checks.json"), "confirm": ("confirmatory.json", "lane_match.D5.json", "cutin_checks.D4.json"),
+           "validation": ("confirmatory.json", "lane_match.V3.json", "cutin_checks.V2.json")}
 SPLIT = sample.split() if hasattr(sample, "split") else "training_20s"        # the guard of the confirmation part (tag prereg-v1) has no split()
 CELLS, MAIN = (100, 250, 500, 1000), 250                                    # m
 TOL = 1e-6                                                                   # of an estimate and of a standard error, against those on file
 OUTCOMES = ("completed", "attempts")
 LANE = ("lane", "beyond_the_lane", "sdc_vs_beside")
+FASTER = ("closing_lag", "a_f", "a_c_f")                                     # of s45: v_F - v_C and the accelerations of F and C, in DIRECT but not in TOTAL
 
 
 def _script(name: str):
@@ -88,6 +102,45 @@ def alike(acc: dict, near: dict, unit: pd.Series) -> dict:
     return out
 
 
+def both_speeds(s55, rows: pd.DataFrame, x: pd.DataFrame) -> pd.DataFrame:
+    """uid, a, b: the speed of the SDC and the mean of those of the human followers beside it at each instant of a part with both."""
+    i = ((x["junction"] == 0) & (x["near"] == 1)).to_numpy()
+    d = x[i].assign(speed=rows["v_f"].to_numpy(float)[i], follower_id=rows["follower_id"].to_numpy()[i], step=np.rint(x["t"].to_numpy(float) * 10).astype(np.int64)[i])
+    d["now"], sdc = d.groupby(["uid", "step"]).ngroup(), (d["sdc"] == 1).to_numpy()
+    return s55.by_instant(d, sdc, lfl.followers(d, "beside_sdc") & ~sdc, "speed")
+
+
+def with_covariates(main: pd.DataFrame, weigh: tuple[np.ndarray, np.ndarray], outcome: str) -> dict:
+    """D4's main comparison, every row by itself, with the covariates of the total model of s45 and with those of its direct one."""
+    event, w, risk = lfl.outcomes(main, *rl.weights(main, *weigh))[outcome]
+    now, sdc = lfl.instants(main), (main["sdc"] == 1).to_numpy()
+    i = np.flatnonzero(risk)[lfl.useful(now[risk], sdc[risk], event[risk])]
+    d = main.iloc[i]
+    x = np.column_stack([sdc[i], *lfl.band_columns(d["band"].to_numpy(np.int64)), d[[*lfl.COVARIATES, *FASTER]].to_numpy(float)]).astype(float)
+    fits = [clogit.fit(z, np.ones(len(i)), (event * w)[i], now[i], d["unit"].to_numpy(), each=True) for z in (x[:, :-len(FASTER)], x)]
+    total, direct = map(lfl.coefficient, fits)
+    if total["log_odds_ratio"] is None or direct["log_odds_ratio"] is None:
+        return {"total": total, "direct": direct, "above_the_total": None}
+    off = np.subtract(*(clogit.moves(f["score"], f["information"], np.arange(len(f["score"])))[0][:, 0] for f in fits))
+    return {"total": total, "direct": direct, "above_the_total": {"log": direct["log_odds_ratio"] - total["log_odds_ratio"], "se": math.sqrt((len(off) - 1) / len(off) * (off ** 2).sum())}}
+
+
+def at_equal_speeds(acc: dict, near: dict, unit: pd.Series) -> dict:
+    c, main, weigh = beside.Comparison(near, unit), lane_match.frames(acc, unit)["main"], lane_match.curves(acc["records"], "main")
+    return {"held": {o: {name: c.at_equal_speeds(rows, o) for name, rows in (("added", "beside"), ("by_place", "along_the_road"))} for o in OUTCOMES},
+            "registered": {o: with_covariates(main, weigh, o) for o in OUTCOMES}}
+
+
+def case(over: list[dict]) -> str:
+    """Of the reading of D6, from `added` at equal speeds with either standard error: a, more cut-ins ahead of the SDC than its speed explains; b, its lower
+    speed accounts for a part of the excess, and none is shown beyond it; c, undecided."""
+    if any(r["log_odds_ratio"] is None or r["above_the_one_without"] is None for r in over):
+        return "c"
+    low = over[0]["log_odds_ratio"] - 1.96 * max(r["se"] for r in over)
+    change = over[0]["above_the_one_without"]["log"] + 1.96 * max(r["above_the_one_without"]["se"] for r in over)
+    return "a" if low > 0 else "b" if change < 0 else "c"
+
+
 def differs(res: dict, h: dict, lane: dict) -> list[str]:
     """What is not as on file when the segments are the units. h: s50's hypotheses; lane: s54's result."""
     bad = [k for k, r in res["registered"].items() if abs(r["estimate"] - h[k]["estimate"]) > TOL or abs(r["se"] - h[k]["se"]) > TOL]
@@ -95,6 +148,13 @@ def differs(res: dict, h: dict, lane: dict) -> list[str]:
         old = {"added": lane["main"][o], "by_place": lane["lanes_to_the_kerb"][o]["along_the_road"], **{k: lane["together"]["ahead"]["map"][o][k] for k in LANE}}
         bad += [f"{k} ({o})" for k, r in res["alike"][o].items() if r["log_odds_ratio"] is None or any(abs(r[v] - old[k][v]) > TOL for v in ("log_odds_ratio", "se"))]
     return bad
+
+
+def total_differs(registered: dict, checks: dict) -> list[str]:
+    """The outcomes for which `added` with the covariates of the total model is not as in s46's file (D4's conditional_logit_adjusted)."""
+    old = checks["post_hoc_h1_like_for_like"]["designs"]["outside_junctions"]["beside_sdc"]
+    return [f"added with covariates ({o})" for o, r in registered.items()
+            if r["total"]["log_odds_ratio"] is None or any(abs(r["total"][v] - old[o]["conditional_logit_adjusted"][v]) > TOL for v in ("log_odds_ratio", "se"))]
 
 
 def growth(by_unit: dict) -> dict:
@@ -116,6 +176,9 @@ def main(argv: list[str] | None = None) -> int:
         d = streets.table(a.link)
         d.to_parquet(link_file(a.link))
         print(len(d), "segments in", d["frame"].nunique(), "frames; the largest", d["frame"].value_counts().head(8).tolist())
+        q = streets.lane_table(a.link, d)
+        q.to_parquet(link_file(f"{a.link}_lanes"))
+        print(len(q), "lanes near the SDC's path,", q["road_lane"].nunique(), "of them different")
         return 0
     if a.parts is not None and sample.name() != "dev":
         raise SystemExit("--parts is for the development subset")
@@ -124,7 +187,8 @@ def main(argv: list[str] | None = None) -> int:
     s46, index, known = s50.s46, store.read_index(SPLIT), drives.components(SPLIT)
     unit = units(SPLIT, known.loc[sample.keep(known["dev"].to_numpy()), "uid"].to_numpy(np.int64))
     tell, count = lane_match.from_store(index), kerb.from_store(index)
-    acc, near, h1 = {}, {}, []
+    s55 = _script("s55_lane_yardstick")
+    acc, near, h1, pace = {}, {}, [], []
     files, filters = s46.s45._paths()
     if isinstance(filters, bool):                                           # the branch of the frozen code: the flag of the subset, not the filter
         filters = [("dev", "==", filters)]
@@ -133,21 +197,25 @@ def main(argv: list[str] | None = None) -> int:
         h1.append((pd.unique(rows["uid"]).astype(np.int64), s46.mh_segments(rows)))
         raw, att, rec = s46.companions(path, filters)
         x = s46.alike(rows, raw, att, rec, s46.lane_changes(path))
-        lane_match.collect(acc, x.assign(follower_id=rows["follower_id"].to_numpy()), rec, tell)
+        lane_match.collect(acc, x.assign(follower_id=rows["follower_id"].to_numpy(), **{k: rows[k].to_numpy(float) for k in FASTER}), rec, tell)
+        pace.append(both_speeds(s55, rows, x))
         beside.collect(near, rows, x, rec, count)
     ev = s50.s44.measure(s50.s43.load())
     cutter = ev[~ev["is_sdc"]].assign(follower_is_sdc=lambda z: z["lag_is_sdc"])
     events = {"human_cutter": cutter, "human_follower": ev[~ev["lag_is_sdc"]].assign(cutter_is_sdc=lambda z: z["is_sdc"]),
               "hc": s50.s48.measure(cutter[[c for c in cutter.columns if c not in ("a_before", "a_during", "response")]])}
     by_unit = {name: {"registered": registered(s50, h1, events, u), "alike": alike(acc, near, u)} for name, u in unit.items()}
-    uids = np.concatenate([u for u, _ in h1])
-    res = {"note": sample.describe() + "; post hoc, deviations D6 and V4", "main_unit": f"street_{MAIN}_m",
-           "units": {name: of_the_streets(u, uids) for name, u in unit.items()}, "growth_of_the_standard_errors": growth(by_unit), "over": by_unit}
+    uids, pace, main_unit = np.concatenate([u for u, _ in h1]), pd.concat(pace), f"street_{MAIN}_m"
+    speeds = {"between": {k: s55.difference(pace.assign(uid=pace["uid"].map(unit[k]))) for k in ("segment", main_unit)},
+              "over": {k: at_equal_speeds(acc, near, unit[k]) for k in ("segment", main_unit)}}
+    speeds["case"] = case([v["held"]["completed"]["added"] for v in speeds["over"].values()])
+    res = {"note": sample.describe() + "; post hoc, deviations D6 and V4", "main_unit": main_unit,
+           "units": {name: of_the_streets(u, uids) for name, u in unit.items()}, "growth_of_the_standard_errors": growth(by_unit), "over": by_unit, "speeds": speeds}
     if a.parts is None:
         here = paths.CODE / "results" / sample.name()
-        with open(here / ON_FILE[sample.name()][0]) as f, open(here / ON_FILE[sample.name()][1]) as g:
-            if bad := differs(by_unit["segment"], json.load(f)["hypotheses"], json.load(g)):
-                raise SystemExit(f"not as on file: {', '.join(bad)}. Nothing is shown or written.")
+        files = [json.loads((here / name).read_text()) for name in ON_FILE[sample.name()]]
+        if bad := differs(by_unit["segment"], files[0]["hypotheses"], files[1]) + total_differs(speeds["over"]["segment"]["registered"], files[2]):
+            raise SystemExit(f"not as on file: {', '.join(bad)}. Nothing is shown or written.")
         with open(out_file, "w") as fh:
             json.dump(sample.stamp(res), fh, indent=1)
     print(json.dumps(res, indent=1))

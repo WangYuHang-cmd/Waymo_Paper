@@ -8,7 +8,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+from test_like_for_like import run, world
 
+from womdcut import like_for_like as lfl
+from womdcut import record_loss as rl
 from womdcut import streets, synth
 from womdcut.proto_io import parse_scenario
 
@@ -149,3 +152,95 @@ def test_a_segment_that_was_not_linked_is_an_error(tmp_path, monkeypatch):
     assert [v.nunique() for v in u.values()] == [3, 3, 3, 3, 2] and s.of_the_streets(u["street_1000_m"], np.array([1, 2, 3])) == {"units": 2, "others_on_the_unit_of_a_segment": 0.67, "largest": 2}
     with pytest.raises(SystemExit, match="1 segments are not"):
         s.units("x", np.array([1, 2, 4]))
+
+
+# ---- the same script: the excess ahead of the SDC at equal speeds ----------------------------------------------
+
+def slower_sdc(n_seg: int, seed: int) -> pd.DataFrame:
+    """Rows of test_like_for_like.world outside junctions without an effect of the SDC, but it is slower than the others, and drivers move in more readily ahead of
+    a slower vehicle, whoever drives it."""
+    x = world(1.0, n_seg, seed)
+    rng, n = np.random.default_rng(seed + 1), len(x)
+    closing = rng.uniform(-4.0, 4.0, n) - 2.0 * (x["sdc"] == 1).to_numpy()
+    odds = np.exp(-0.25 * closing)
+    stays = rng.random(n) < odds / odds.max()
+    x = x.assign(junction=0, y=np.where(stays, x["y"], 0), **{k: np.where(stays, x[k], np.nan) for k in ("need", "line", "touch", "reach")})
+    return x.assign(closing_lag=closing, a_f=rng.normal(size=n), a_c_f=rng.normal(size=n))
+
+
+def as_lane_match_has_them(x: pd.DataFrame, unit: np.ndarray) -> pd.DataFrame:
+    x = x[(x["group"] <= 1).to_numpy()]
+    return x.assign(segment=x["uid"], unit=unit[x["uid"].to_numpy()], step=np.rint(x["t"] * 10).astype(np.int64), band=x["gb"] * lfl.SPEEDS + x["vb"])
+
+
+def test_the_registered_covariates_with_and_without_the_speeds():
+    s, x = s65(), slower_sdc(4000, 3)
+    acc: dict = {}
+    rl.collect(acc, x)
+    weigh, drive = rl.curves(acc), np.arange(4000) % 50
+    main = as_lane_match_has_them(x, np.arange(4000))
+    old = run(x, n_boot=2)["designs"]
+    for o in s.OUTCOMES:                                                                   # the total model is the one that D4 has on file
+        r = s.with_covariates(main, weigh, o)
+        want = old["outside_junctions"]["beside_sdc"][o]["conditional_logit_adjusted"]
+        assert r["total"]["log_odds_ratio"] == pytest.approx(want["log_odds_ratio"], abs=1e-9) and r["total"]["se"] == pytest.approx(want["se"], abs=1e-9)
+        assert s.total_differs({o: r}, {"post_hoc_h1_like_for_like": {"designs": old}}) == [] and s.total_differs({o: {"total": {"log_odds_ratio": None}}}, {"post_hoc_h1_like_for_like": {"designs": old}})
+        assert r["total"]["log_odds_ratio"] > 0.3 and abs(r["direct"]["log_odds_ratio"]) < 3 * r["direct"]["se"] < 0.4
+        assert r["above_the_total"]["log"] == pytest.approx(r["direct"]["log_odds_ratio"] - r["total"]["log_odds_ratio"]) and r["above_the_total"]["log"] < -4 * r["above_the_total"]["se"]
+    by_drive = as_lane_match_has_them(x, drive)
+    r, off = s.with_covariates(by_drive, weigh, "attempts"), []
+    for k in range(50):
+        q = s.with_covariates(by_drive[by_drive["unit"] != k], weigh, "attempts")
+        off.append(q["above_the_total"]["log"] - r["above_the_total"]["log"])
+    assert r["above_the_total"]["se"] == pytest.approx(np.sqrt(49 / 50 * np.square(off).sum()), rel=0.1)
+    nobody = main.assign(y=0, touch=np.nan)
+    assert s.with_covariates(nobody, weigh, "completed")["above_the_total"] is None
+
+
+def test_the_speeds_of_the_sdc_and_of_those_beside_it():
+    s = s65()
+    x = pd.DataFrame({"uid": 7, "t": [0.0, 0.0, 0.0, 0.0, 0.5, 1.0, 1.0], "junction": [0, 0, 0, 0, 0, 1, 1], "near": [1, 1, 1, 1, 1, 1, 1], "sdc": [1, 0, 0, 0, 1, 1, 0],
+                      "group": [0, 1, 1, 2, 0, 0, 1], "lon": [0.0, 5.0, -5.0, 30.0, 0.0, 0.0, 5.0], "lat": [0.0, 3.6, -3.6, 0.0, 0.0, 0.0, 3.6]})
+    rows = pd.DataFrame({"follower_id": [1, 2, 3, 4, 1, 1, 2], "v_f": [10.0, 12.0, 13.0, 40.0, 10.0, 10.0, 12.0]})      # the fourth is not beside it, the fifth alone, the last in a junction
+    d = s.both_speeds(s._script("s55_lane_yardstick"), rows, x)
+    assert d[["uid", "a", "b"]].to_numpy().tolist() == [[7.0, 10.0, 12.5]]
+
+
+def test_the_case_goes_by_the_larger_of_two_errors():
+    s = s65()
+
+    def r(log: float, se: float, change: float, of: float) -> dict:
+        return {"log_odds_ratio": log, "se": se, "above_the_one_without": {"log": change, "se": of}}
+
+    assert s.case([r(0.3, 0.1, -0.1, 0.02), r(0.3, 0.12, -0.1, 0.03)]) == "a"                # above 1 at equal speeds, whatever the change
+    assert s.case([r(0.3, 0.1, -0.1, 0.02), r(0.3, 0.16, -0.1, 0.03)]) == "b" and s.case([r(0.1, 0.1, -0.1, 0.02), r(0.1, 0.1, -0.1, 0.06)]) == "c"
+    assert s.case([r(0.1, 0.1, 0.1, 0.02)] * 2) == "c" and s.case([{"log_odds_ratio": None, "above_the_one_without": None}] * 2) == "c"
+
+
+# ---- the lanes themselves -------------------------------------------------------------------------------------
+
+def test_a_lane_has_one_number_in_every_segment_that_shows_it():
+    rng = np.random.default_rng(3)
+    town = np.column_stack([rng.integers(0, 10 ** 6, (200, 2)), rng.integers(0, 10 ** 6, (200, 2))])                    # starts and ends anywhere in 10 km
+    town = np.concatenate([town, town[:20] + np.array([0, 0, 0, 350]), town[20:40] + np.array([0, 350, 0, 350])])      # forks from one start; lanes side by side
+    seen = [np.flatnonzero(rng.random(len(town)) < 0.5) for _ in range(40)]
+    ends = np.concatenate([town[i] + rng.integers(-12, 13, (len(i), 4)) for i in seen])
+    frame, lane = np.repeat(np.arange(40) % 2, [len(i) for i in seen]), np.concatenate(seen)
+    code = streets.same_lanes(frame, ends)
+    d = pd.DataFrame({"code": code, "lane": frame * 1000 + lane})
+    assert (d.groupby("code")["lane"].nunique() == 1).all() and (d.groupby("lane")["code"].nunique() == 1).all()
+    assert streets.same_lanes(np.zeros(0, int), np.zeros((0, 4), int)).size == 0
+
+
+def test_the_lanes_near_the_path_of_the_sdc():
+    s = parse_scenario(synth.scene_cutin_curve()[0].SerializeToString(), "synthetic", 0, 0)
+    q = streets.lanes_near(s)
+    m, path = s.map, s.global_xy(s.sdc_track_index)[s.valid[s.sdc_track_index]]
+    want = set()
+    for f in np.flatnonzero((m.kind == streets.KIND_LANE) & ~m.interpolating):
+        p = m.points[m.pt_start[f]:m.pt_start[f] + m.n_pts[f], :2] + s.origin[:2]
+        if min(np.hypot(*(path - x).T).min() for x in p) <= streets.REACH - 2:
+            want.add(int(m.feat_id[f]))
+            row = q[q[:, 0] == m.feat_id[f]][0]
+            assert np.allclose(row[1:], np.concatenate([p[0], p[-1]]) * 100, atol=1)
+    assert want and want <= set(q[:, 0].tolist())
