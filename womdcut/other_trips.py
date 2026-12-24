@@ -49,8 +49,9 @@ ONE, LANES = 1.0, 3.0                       # trips, added to S and to T: withou
 HALF, ROAD = 1.75, 15.0                     # m aside of a follower: in its lane; on its road
 APART, TURNED = 4.0, math.pi / 3            # m along a path between its points; how far the direction of a trip may be from that of the SDC now
 CHUNK = 400                                 # rows looked up at once
-DRAWS = 600                                 # of simulated cut-ins, in stays()
-MORE = 0.5                                  # of a fall that the habit makes: added to it before case a is read, for what the habit leaves (stays(): up to a third)
+DIVISIONS, DRAWS = 50, 20                   # of stays(): how often the drives are divided anew, and the simulated sets of cut-ins for each
+PARTS = {0.9: "habit_from_nine_tenths_of_the_trips", 0.5: "habit_from_half_of_them", 0.2: "habit_from_a_fifth"}       # the last: about as few trips as in validation
+MORE = 0.5                                  # of a fall that the habit makes: added to it before case a is read, for what the habit leaves (more than stays() finds, a quarter at most)
 AT = (-2.2, -1.1, -0.4)                     # of the habit, between its classes: about a tenth, a third and two thirds of the other trips in the lane
 OWN, ALONE = ("own_ahead", "own_behind"), "sdc_alone"
 CLASSES = tuple(f"class_{j}" for j in range(1, len(AT) + 1))
@@ -90,20 +91,19 @@ def places(rows: pd.DataFrame, path: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame({"x": d["x_cm"].to_numpy() / 100 + lon * np.cos(h) - lat * np.sin(h), "y": d["y_cm"].to_numpy() / 100 + lon * np.sin(h) + lat * np.cos(h), "heading": h})
 
 
-def on_other_trips(at: pd.DataFrame, points: pd.DataFrame, half: pd.Series) -> np.ndarray:
-    """[rows, 2, 2]: by the half of the drives, S and T (see HELD) of the followers `at` (x, y, heading, frame, drive). points: along(), with frame and drive;
-    half: drive -> 0 or 1."""
+def passes(at: pd.DataFrame, points: pd.DataFrame) -> pd.DataFrame:
+    """row, drive, lane: every segment of another drive that passes the follower of a row of `at` (x, y, heading, frame, drive) as T of HELD wants it, its drive,
+    and whether it does so in the lane of the follower (S). points: along(), with frame and drive."""
     def xyz(d: pd.DataFrame) -> np.ndarray:
         return np.column_stack([d["x"], d["y"], d["frame"].to_numpy(float) * 1e6])           # frames are 1,000 km apart
 
-    out = np.zeros((len(at), 2, 2))
+    out = [pd.DataFrame({"row": np.zeros(0, np.int64), "drive": np.zeros(0, np.int64), "lane": np.zeros(0, bool)})]
     if not len(points) or not len(at):
-        return out
+        return out[0]
     tree, where = cKDTree(xyz(points)), xyz(at)
     px, py, ph = (points[k].to_numpy(float) for k in ("x", "y", "heading"))
     pu, pd_ = (points[k].to_numpy(np.int64) for k in ("uid", "drive"))
     ax, ay, ah, ad = *(at[k].to_numpy(float) for k in ("x", "y", "heading")), at["drive"].to_numpy(np.int64)
-    of_drive = half.reindex(pd_).to_numpy(np.int64)
     for start in range(0, len(at), CHUNK):
         found = tree.query_ball_point(where[start:start + CHUNK], math.hypot(ROAD, APART), return_sorted=False)
         r, p = np.repeat(np.arange(start, start + len(found)), [len(f) for f in found]), np.concatenate([np.asarray(f, dtype=np.int64) for f in found])
@@ -114,9 +114,14 @@ def on_other_trips(at: pd.DataFrame, points: pd.DataFrame, half: pd.Series) -> n
         order = np.lexsort((on, pu[p], r))                                                    # the point of each trip that is nearest along its path
         first = order[np.append(True, (np.diff(r[order]) != 0) | (np.diff(pu[p][order]) != 0))] if len(order) else order
         first = first[(on[first] <= 0.75 * APART) & (aside[first] <= ROAD)]
-        for v, m in ((0, aside[first] <= HALF), (1, np.ones(len(first), dtype=bool))):
-            np.add.at(out, (r[first][m], of_drive[p[first]][m], v), 1.0)
-    return out
+        out.append(pd.DataFrame({"row": r[first], "drive": pd_[p[first]], "lane": aside[first] <= HALF}))
+    return pd.concat(out, ignore_index=True)
+
+
+def trips_of(p: pd.DataFrame, n: int, among: np.ndarray | None = None) -> np.ndarray:
+    """[n, 2]: S and T of n rows from their passes(), or from those `among` them."""
+    row, lane = (p[k].to_numpy() if among is None else p[k].to_numpy()[among] for k in ("row", "lane"))
+    return np.column_stack([np.bincount(row, lane, n), np.bincount(row, minlength=n)]).astype(float)
 
 
 def habit(trips: np.ndarray) -> np.ndarray:
@@ -131,14 +136,11 @@ def pace(x: pd.DataFrame) -> dict[str, np.ndarray]:
 
 
 class Trips:
-    def __init__(self, near: dict, path: pd.DataFrame, table: pd.DataFrame, drive: pd.Series, seed: int = 1) -> None:
+    def __init__(self, near: dict, path: pd.DataFrame, table: pd.DataFrame, drive: pd.Series) -> None:
         x, points = pd.concat(near["rows"], ignore_index=True), along(path)
         self.path, self.known = path, pd.DataFrame({"frame": table.set_index("uid")["frame"], "drive": drive})       # by uid
         self.points = points.assign(**self.known.reindex(points["uid"]).reset_index(drop=True))
-        drives = np.unique(self.points["drive"])
-        self.half = pd.Series(np.random.default_rng(seed).integers(0, 2, len(drives)), index=drives)
-        self.trips = self.passed(x)
-        place, trips, lon = lfl.places(x), self.trips.sum(1), x["lon"].to_numpy(float)
+        place, trips, lon = lfl.places(x), trips_of(self.passed(x), len(x)), x["lon"].to_numpy(float)
         own = (place > 2) & (np.abs(x["lat"].to_numpy(float)) < rl.BESIDE_LAT)
         self.comparison = beside.Comparison({**near, "rows": [x]})
         now = self.comparison.rows["now"].to_numpy(np.int64)
@@ -147,10 +149,9 @@ class Trips:
             own_ahead=(own & (lon > 0)).astype(float), own_behind=(own & (lon < 0)).astype(float), sdc_alone=((place == 0) & ~np.isin(now, now[place == 1])).astype(float),
             **{k: (np.searchsorted(AT, habit(trips), side="right") == j).astype(float) for j, k in enumerate(CLASSES, 1)}, **pace(x))
 
-    def passed(self, rows: pd.DataFrame) -> np.ndarray:
-        """[rows, half of the drives, S and T] for the follower of each row (uid, step, lon, lat)."""
-        at = places(rows, self.path)
-        return on_other_trips(at.assign(**self.known.reindex(rows["uid"]).reset_index(drop=True)), self.points, self.half)
+    def passed(self, rows: pd.DataFrame) -> pd.DataFrame:
+        """passes() of the follower of each row (uid, step, lon, lat)."""
+        return passes(places(rows, self.path).assign(**self.known.reindex(rows["uid"]).reset_index(drop=True)), self.points)
 
     def among(self, rows: str, outcome: str) -> tuple[pd.DataFrame, np.ndarray, np.ndarray]:
         """The rows of the instants that tell of the outcome, as womdcut.beside takes them, and the events with and without their weights."""
@@ -168,10 +169,9 @@ class Trips:
         fits = {name: fit(x, weighted, held) for name, held in MODELS.items()}
         out = {"events": {k: int(events[m].sum()) for k, m in (("sdc", x["place"] == 0), ("human_beside_sdc", x["place"] == 1), ("human_elsewhere", x["place"] > 1))}}
         for name, (r, names) in fits.items():
-            out[name] = {"sdc": lfl.coefficient(r), **{k: slope(r, j) for j, k in enumerate(names[1:], 1) if k in MODELS[name]}}
-            if ALONE in names and out[name][ALONE]["log_odds_ratio"] is not None:           # the SDC where nobody is beside it, against followers elsewhere
-                j = [0, names.index(ALONE)]
-                out[name]["sdc_where_nobody_is_beside_it"] = lfl.ratio(float(r["beta"][j].sum()), math.sqrt(r["cov"][np.ix_(j, j)].sum()))
+            out[name] = {k: level(r, j) for j, k in enumerate(names) if k == "sdc" or k in MODELS[name]}
+            if ALONE in names:                                                             # the SDC where nobody is beside it, against followers elsewhere
+                out[name]["sdc_where_nobody_is_beside_it"] = level(r, (0, names.index(ALONE)))
         for name, (a, b) in CHANGES.items():
             out[name] = {"sdc": change(fits[a][0], fits[b][0], 0, 0)}
             out[name] |= {k: change(fits[a][0], fits[b][0], fits[a][1].index(k), fits[b][1].index(k)) for k in OWN if k in fits[b][1]}
@@ -179,8 +179,7 @@ class Trips:
 
     def held(self, rows: pd.DataFrame) -> pd.DataFrame:
         """The rows of D5's model (lane_match.frames, `together`, with the `speed` of the follower) with the habit and the speeds."""
-        trips = self.passed(rows)
-        return rows.assign(habit=habit(trips.sum(1)), **{f"trips_{h}{v}": trips[:, h, v] for h in (0, 1) for v in (0, 1)}, drive=self.known["drive"].reindex(rows["uid"]).to_numpy(), **pace(rows))
+        return rows.assign(habit=habit(trips_of(self.passed(rows), len(rows))), **pace(rows))
 
     def habits(self) -> dict:
         """By kind of follower, over the rows: the habit, the share of the other trips past the place that were in the lane, and how many passed there."""
@@ -200,51 +199,50 @@ class Trips:
         x = beside.at_both(x)
         r = clogit.fit(x[["habit"]].to_numpy(float), np.ones(len(x)), x["sdc"].to_numpy(float), x["now"].to_numpy(np.int64), x["unit"].to_numpy(np.int64), each=True)
         there = np.searchsorted(AT, x["habit"].to_numpy(), side="right")
-        return {"instants": int(x["now"].nunique()), "slope": slope(r, 0),
+        return {"instants": int(x["now"].nunique()), "slope": level(r, 0),
                 "share_of_the_sdc_by_class": [round(float(x["sdc"][there == j].mean()), 3) if (there == j).any() else None for j in range(len(AT) + 1)]}
 
     def remains(self, rows: str = "by_place", outcome: str = "attempts", draws: int = DRAWS, seed: int = 1) -> dict:
         """stays() for the SDC in `added` or `by_place`."""
-        i = pd.Series(np.arange(len(self.rows)), index=self.rows.index)
         x, _, w = self.among(rows, outcome)
         plain, names = fit(x, w, MODELS["own_lane"])
-        return stays(design(x, MODELS["own_lane"], names), plain["beta"], (0,), {"sdc": (0,)}, self.trips[i.loc[x.index].to_numpy()], self.half.reindex(x["drive"]).to_numpy(),
-                     x["now"].to_numpy(np.int64), draws, seed)["sdc"]
+        return stays(design(x, MODELS["own_lane"], names), plain["beta"], (0,), {"sdc": (0,)}, self.passed(x), x["now"].to_numpy(np.int64), draws, seed)["sdc"]
 
     def remains_in_the_lane(self, rows: pd.DataFrame, weigh: dict, outcome: str = "attempts", draws: int = DRAWS, seed: int = 1) -> dict:
         """The same for the three ratios of D5's model. rows: of held()."""
         r = lane_match.together(rows, weigh, lane_match.ALONG["ahead"], "map", outcome, models={"nothing": ()})["fits"]["nothing"]
-        x = rows.loc[r["rows"]]
-        trips = np.stack([np.stack([x[f"trips_{h}{v}"] for v in (0, 1)], axis=1) for h in (0, 1)], axis=1)
-        return stays(r["x"], r["beta"], (0, 1), {k: lane_match.OF_RATIO[k] for k in RATIOS}, trips, self.half.reindex(x["drive"]).to_numpy(), r["stratum"], draws, seed)
+        return stays(r["x"], r["beta"], (0, 1), {k: lane_match.OF_RATIO[k] for k in RATIOS}, self.passed(rows.loc[r["rows"]]), r["stratum"], draws, seed)
 
 
-def stays(x: np.ndarray, beta: np.ndarray, none: tuple[int, ...], read: dict[str, tuple[int, ...]], trips: np.ndarray, of: np.ndarray, now: np.ndarray, draws: int, seed: int) -> dict:
+def stays(x: np.ndarray, beta: np.ndarray, none: tuple[int, ...], read: dict[str, tuple[int, ...]], p: pd.DataFrame, now: np.ndarray, draws: int, seed: int) -> dict:
     """How much of a liking for the lanes of the SDC the habit leaves in the ratios `read` (names -> the coefficients whose sum is the log): cut-ins simulated on
-    the rows of a fit, x [rows, p] and its beta, by which the coefficients `none` are 0 but drivers like the lanes in which the SDC drives on trips of one half
-    of the drives: their log odds rise with the habit there, one for one. The rows and the habit that is held constant are those of the other half, so
-    nothing of a trip is both in the liking and in the habit. For either half in turn, the mean of the logs over the draws with and without the habit held.
-    With all drives the habit is known better than from half of them, so `share_that_stays` is, if anything, too large. trips [rows, 2, 2]: S and T by half;
-    of [rows]: the half of the row itself. The errors are those of the draws, not of the choice of the rows."""
-    rng, found = np.random.default_rng(seed), {held: [] for held in ("without_the_habit", "with_it")}
-    base = x @ np.where(np.isin(np.arange(x.shape[1]), none), 0.0, np.nan_to_num(beta))
-    for h in (0, 1):
-        i = np.flatnonzero(of == h)
-        i = i[np.argsort(now[i], kind="stable")]
-        first = np.flatnonzero(np.diff(now[i], prepend=now[i][:1] - 1))
-        odds, models = np.exp(base[i] + habit(trips[i, 1 - h])), {"without_the_habit": x[i], "with_it": np.column_stack([x[i], habit(trips[i, h])])}
-        total = np.cumsum(odds)
-        for _ in range(draws // 2):
-            at = np.searchsorted(total, np.append(0.0, total[first[1:] - 1]) + rng.random(len(first)) * np.add.reduceat(odds, first))
-            drawn = np.bincount(np.minimum(at, len(i) - 1), minlength=len(i)).astype(float)
-            for name, z in models.items():
-                found[name].append(clogit.fit(z, np.ones(len(i)), drawn, now[i], now[i])["beta"][:x.shape[1]])
-    out = {}
-    for k, of_k in read.items():
-        v = {name: np.array(b)[:, list(of_k)].sum(1) for name, b in found.items()}
-        mean, se = ({name: float(f(b)) for name, b in v.items()} for f in (np.mean, lambda b: np.std(b, ddof=1) / math.sqrt(len(b))))
-        out[k] = {"draws": len(v["with_it"]), **{f"log_{name}": round(m, 3) for name, m in mean.items()}, "se": {name: round(e, 3) for name, e in se.items()},
-                  "share_that_stays": round(mean["with_it"] / mean["without_the_habit"], 3) if abs(mean["without_the_habit"]) > 4 * se["without_the_habit"] else None}
+    the rows of a fit, x [rows, q] and its beta, by which the coefficients `none` are 0 but drivers like the lanes in which the SDC drives on some of the other
+    trips: their log odds rise with the habit there, one for one. The habit that is held constant comes from the rest of them, and the trip of a row is in neither,
+    so nothing of a trip is both in the liking and in the habit. The drives are divided anew DIVISIONS times, by PARTS: the share of them that gives the habit. For
+    each part the mean of the logs over the draws with and without the habit held, and `share_that_stays`, with its standard error over the divisions.
+    p: passes() of the rows; now [rows]: their instant; draws: sets of cut-ins for each division."""
+    rng, n, out = np.random.default_rng(seed), len(x), {k: {} for k in read}
+    base, (drives, of) = x @ np.where(np.isin(np.arange(x.shape[1]), none), 0.0, np.nan_to_num(beta)), np.unique(p["drive"].to_numpy(), return_inverse=True)
+    i = np.argsort(now, kind="stable")
+    first = np.flatnonzero(np.diff(now[i], prepend=now[i][:1] - 1))
+    for part, name in PARTS.items():
+        logs = np.zeros((DIVISIONS, 2, len(read)))
+        for k in range(DIVISIONS):
+            gives = (rng.random(len(drives)) < part)[of]
+            known, liked = habit(trips_of(p, n, gives))[i], habit(trips_of(p, n, ~gives))[i]
+            odds, held = np.exp(base[i] + liked), (x[i], np.column_stack([x[i], known]))
+            total = np.cumsum(odds)
+            for _ in range(draws):
+                at = np.searchsorted(total, np.append(0.0, total[first[1:] - 1]) + rng.random(len(first)) * np.add.reduceat(odds, first))
+                drawn = np.bincount(np.minimum(at, n - 1), minlength=n).astype(float)
+                for m, z in enumerate(held):
+                    b = clogit.fit(z, np.ones(n), drawn, now[i], now[i])["beta"]
+                    logs[k, m] += [b[list(c)].sum() / draws for c in read.values()]
+        for q, k in enumerate(read):
+            without, with_it = logs[:, :, q].T
+            rest = [(with_it.sum() - b) / (without.sum() - a) for a, b in zip(without, with_it, strict=True)]
+            out[k][name] = {"draws": draws * DIVISIONS, "log_without_the_habit": round(float(without.mean()), 3), "log_with_it": round(float(with_it.mean()), 3),
+                            "share_that_stays": round(float(with_it.sum() / without.sum()), 3), "se": round(math.sqrt((DIVISIONS - 1) * np.var(rest)), 3)}
     return out
 
 
@@ -253,6 +251,7 @@ def lane_models(rows: pd.DataFrame, weigh: dict, outcome: str) -> dict:
     RATIOS and by how much the log of each changes. rows: of Trips.held(), with the unit of the standard errors; weigh: lane_match.curves by source."""
     r = lane_match.together(rows, weigh, lane_match.ALONG["ahead"], "map", outcome, models=LANE_MODELS)
     fits = r.pop("fits")
+    r |= {name: {k: level(f, lane_match.OF_RATIO[k]) for k in RATIOS} for name, f in fits.items() if f is not None}
     return r | {name: {k: change(fits[model], fits["nothing"], lane_match.OF_RATIO[k], lane_match.OF_RATIO[k]) for k in RATIOS} for model, name in OF.items()}
 
 
@@ -274,23 +273,34 @@ def fit(x: pd.DataFrame, events: np.ndarray, held: tuple[str, ...]) -> tuple[dic
     return clogit.fit(design(x, held, names), np.ones(len(x)), events, x["now"].to_numpy(np.int64), x["unit"].to_numpy(np.int64), each=True), names
 
 
-def slope(r: dict, j: int) -> dict:
-    """The coefficient of a column that is not an odds ratio of two kinds of follower but may be read as one per unit."""
-    return lfl.coefficient(r, j)
+def moved(r: dict | None, k: int | tuple[int, ...]) -> np.ndarray | None:
+    """How far coefficient k of a fit, or the sum of several, moves when each unit is left out (one Newton step). None where the fit has no such number."""
+    k = np.atleast_1d(k)
+    free = np.isfinite(np.diag(r["cov"])) if r is not None and r["converged"] else np.zeros(1 + k.max(), dtype=bool)
+    if not free[k].all():
+        return None
+    return clogit.moves(r["score"], r["information"], np.arange(len(r["score"])))[0][:, (np.cumsum(free) - 1)[k]].sum(1)               # its columns are the free ones
+
+
+def jackknife(off: np.ndarray) -> float:
+    return float(np.sqrt((len(off) - 1) / len(off) * np.square(off).sum()))
+
+
+def level(r: dict | None, k: int | tuple[int, ...]) -> dict:
+    """Coefficient k of a fit, or the sum of several, as like_for_like has it, with the sandwich `se` of the results on file, and `se_jackknife`, the error that the
+    changes have. With few cut-ins either is off by some percent; the reading takes the larger one."""
+    off, k = moved(r, k), np.atleast_1d(k)
+    if off is None:
+        return {"log_odds_ratio": None}
+    return {**lfl.ratio(float(r["beta"][k].sum()), math.sqrt(r["cov"][np.ix_(k, k)].sum())), "se_jackknife": jackknife(off)}
 
 
 def change(a: dict | None, b: dict | None, i: int | tuple[int, ...], j: int | tuple[int, ...]) -> dict | None:
     """By how much coefficient i of the fit a, or the sum of several, is above coefficient j of the fit b, of the same rows and units."""
-    logs, off = [], []
-    for r, k in ((a, i), (b, j)):
-        k = np.atleast_1d(k)
-        free = np.isfinite(np.diag(r["cov"])) if r is not None and r["converged"] else np.zeros(1 + k.max(), dtype=bool)
-        if not free[k].all():
-            return None
-        logs.append(float(r["beta"][k].sum()))
-        off.append(clogit.moves(r["score"], r["information"], np.arange(len(r["score"])))[0][:, (np.cumsum(free) - 1)[k]].sum(1))          # its columns are the free ones
-    off = off[0] - off[1]
-    return {"log": logs[0] - logs[1], "se": float(np.sqrt((len(off) - 1) / len(off) * np.square(off).sum()))}
+    off = moved(a, i), moved(b, j)
+    if off[0] is None or off[1] is None:
+        return None
+    return {"log": float(a["beta"][np.atleast_1d(i)].sum() - b["beta"][np.atleast_1d(j)].sum()), "se": jackknife(off[0] - off[1])}
 
 
 def case(over: list[dict], model: str, of: str = "sdc") -> dict:
@@ -300,7 +310,7 @@ def case(over: list[dict], model: str, of: str = "sdc") -> dict:
     rows = [(r[model].get(of), r[OF[model]].get(of)) for r in over]
     if any(r is None or r["log_odds_ratio"] is None or c is None for r, c in rows):
         return {"case": "c", "above_1_as_it_is": None}
-    low = rows[0][0]["log_odds_ratio"] - 1.96 * max(r["se"] for r, _ in rows)
+    low = rows[0][0]["log_odds_ratio"] - 1.96 * max(r[k] for r, _ in rows for k in ("se", "se_jackknife"))
     fall = MORE * min(0.0, over[0]["by_habit"][of]["log"]) if "habit" in MODELS[model] else 0.0
     high = rows[0][1]["log"] + 1.96 * max(c["se"] for _, c in rows)
     return {"case": "a" if low + fall > 0 else "b" if high < 0 else "c", "above_1_as_it_is": bool(low > 0)}

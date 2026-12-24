@@ -146,6 +146,8 @@ def test_h1_over_streets_is_the_bootstrap_over_streets_and_over_segments_that_of
     assert a["estimate"] == pytest.approx(plan["estimate"], abs=1e-12) and b["estimate"] == pytest.approx(plan["estimate"], abs=1e-12)
     assert a["se"] == pytest.approx(plan["se"], rel=1e-9)
     assert b["se"] > 1.3 * a["se"] and len(ols) == 8 and list(ols[0][0]["uid"]) == [0, 1]
+    assert all(r["se_linear"] == pytest.approx(r["se"], rel=0.12) for r in (a, b)) and s.growth({"segment": {"registered": {"H1": a}, "alike": {o: {} for o in s.OUTCOMES}},
+                                                                                                "x": {"registered": {"H1": b}, "alike": {o: {} for o in s.OUTCOMES}}}) == {"x": {"H1": round(b["se_linear"] / a["se_linear"], 3)}}
     with pytest.raises(ValueError, match="no unit"):
         s.registered(s50, parts, events, segment.iloc[1:])
 

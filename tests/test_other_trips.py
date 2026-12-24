@@ -96,8 +96,8 @@ def test_the_habit_and_the_speeds_in_the_model_of_the_lane(liked) -> None:
         assert r["nothing"][k]["log_odds_ratio"] == pytest.approx(old[k]["log_odds_ratio"], abs=1e-8) and r["nothing"][k]["se"] == pytest.approx(old[k]["se"], rel=1e-6)
         assert near(r["habit"][k], 1.0, 0.15)
     assert r["nothing"]["lane"]["log_odds_ratio"] > 0.3 and letter(r, "habit", "lane") == "b" and letter(r, "speeds", "lane") == "a"
-    left = liked.remains_in_the_lane(rows, weigh, draws=20)
-    assert set(left) == set(ot.RATIOS) and left["lane"]["log_without_the_habit"] > 0.3 and abs(left["lane"]["share_that_stays"]) < 0.2
+    left = liked.remains_in_the_lane(rows, weigh, draws=1)
+    assert set(left) == set(ot.RATIOS) and left["lane"]["habit_from_half_of_them"]["log_without_the_habit"] > 0.3 and abs(left["lane"]["habit_from_half_of_them"]["share_that_stays"]) < 0.2
 
     w = world(1.4, 6000, seed=2, draws_in=1.6, slower=0.1)
     r = ot.lane_models(*in_d5(w, trips(w)), "completed")
@@ -197,12 +197,12 @@ def test_which_trips_count() -> None:
     want = {1: (1, 0), 2: (0, 1), 3: (1, 0), 10: (1, 0), 11: (1, 0)}                            # in the lane of the first and of the second follower
     for name, p in trip.items():
         uid = int(p["uid"].iloc[0])
-        points = ot.along(p).assign(frame=int(uid == 8), drive=0 if uid == 7 else uid)
-        got = ot.on_other_trips(at, points, pd.Series(1, index=range(12)))
-        assert got[:, 1, 0].tolist() == list(want.get(uid, (0, 0))) and got[:, 1, 1].tolist() == [float(uid in want)] * 2 and not got[:, 0].any(), name
+        got = ot.passes(at, ot.along(p).assign(frame=int(uid == 8), drive=0 if uid == 7 else uid))
+        assert ot.trips_of(got, 2).tolist() == [[s, float(uid in want)] for s in want.get(uid, (0, 0))] and set(got["drive"]) == ({uid} if uid in want else set()), name
     every = pd.concat([ot.along(p).assign(frame=int(k == 7), drive=0 if k == 6 else k + 1) for k, p in enumerate(trip.values())])
-    assert ot.on_other_trips(at, every, pd.Series(np.arange(12) % 2, index=range(12))).sum(1).tolist() == [[4, 5], [1, 5]]
-    assert not ot.on_other_trips(at, every.iloc[:0], pd.Series(dtype=int)).any()
+    got = ot.passes(at, every)
+    assert ot.trips_of(got, 2).tolist() == [[4, 5], [1, 5]] and ot.trips_of(got, 2, got["drive"].to_numpy() != 2).tolist() == [[4, 4], [0, 4]]
+    assert ot.trips_of(ot.passes(at, every.iloc[:0]), 2).tolist() == [[0, 0], [0, 0]]
 
 
 def test_parts_units_and_places_that_no_other_trip_passes() -> None:
@@ -238,6 +238,22 @@ def test_the_change_between_two_models_has_the_error_of_complete_refits() -> Non
     assert got["se"] == pytest.approx(math.sqrt((n - 1) / n * np.square(off).sum()), rel=0.05)
 
 
+def test_the_change_of_a_later_coefficient_where_an_earlier_one_has_no_variance() -> None:
+    w = world(1.0, 900, seed=11, liked=0.5)                                                     # nobody cuts in ahead of the follower that is ahead in the SDC's lane; the
+    x = w["x"].assign(y=np.where(w["x"]["cutter_id"] == 1002, 0, w["x"]["y"]), touch=np.where(w["x"]["cutter_id"] == 1002, np.nan, w["x"]["touch"]))       # last one is
+    last, third = (x["cutter_id"] == 1003).to_numpy(), x["uid"].to_numpy() % 3                    # ahead in another lane, behind in the SDC's or behind in another, by segment
+    x = x.assign(lon=np.where(last & (third > 0), -30.0, x["lon"]), lat=np.where(last & (third == 1), 0.2, x["lat"]))
+    c = trips({**w, "x": x})
+    q, _, weight = c.among("by_place", "attempts")
+    (a, names), (b, _) = (ot.fit(q, weight, ot.MODELS[m]) for m in ("habit", "own_lane"))
+    k = names.index("own_behind")
+    assert names[1] == "own_ahead" and np.isnan(a["cov"][1, 1]) and np.isfinite(a["cov"][k, k])
+    got = c.models("by_place", "attempts")
+    assert got["habit"]["own_ahead"] == {"log_odds_ratio": None} and got["by_habit"]["own_ahead"] is None
+    off = [clogit.moves(r["score"], r["information"], np.arange(len(r["score"])))[0][:, k - 1] for r in (a, b)]      # the columns of the coefficients with a variance
+    assert got["by_habit"]["own_behind"]["se"] == pytest.approx(ot.jackknife(off[0] - off[1]))
+
+
 def test_the_habit_tells_the_lane_of_the_sdc(liked) -> None:
     r = liked.tells()
     share = r["share_of_the_sdc_by_class"]
@@ -247,8 +263,9 @@ def test_the_habit_tells_the_lane_of_the_sdc(liked) -> None:
 
 
 def test_what_a_liking_leaves_in_the_odds_ratio(liked) -> None:
-    r = liked.remains(draws=20)
-    assert r["draws"] == 20 and r["log_without_the_habit"] > 0.4 and -0.1 < r["share_that_stays"] < 0.2 and r["se"]["with_it"] < 0.03
+    most, half, few = (liked.remains(draws=1)[k] for k in ot.PARTS.values())
+    assert all(r["draws"] == 50 and r["se"] < 0.1 for r in (most, half, few)) and -0.1 < most["share_that_stays"] < 0.2 and -0.1 < half["share_that_stays"] < 0.2
+    assert 0.2 < most["log_without_the_habit"] < half["log_without_the_habit"] < few["log_without_the_habit"]       # the few trips of the liking tell less of the lanes
 
 
 def test_no_event_gives_no_number() -> None:
@@ -261,7 +278,7 @@ def test_no_event_gives_no_number() -> None:
 
 def test_the_case_goes_by_the_larger_of_two_errors() -> None:
     def r(log: float, se: float, change: float, of: float) -> dict:
-        return {m: {"sdc": {"log_odds_ratio": log, "se": se}} for m in ("habit", "habit_and_speeds")} | {k: {"sdc": {"log": change, "se": of}} for k in ("by_habit", "by_both")}
+        return {m: {"sdc": {"log_odds_ratio": log, "se": se, "se_jackknife": se * 0.9}} for m in ("habit", "habit_and_speeds")} | {k: {"sdc": {"log": change, "se": of}} for k in ("by_habit", "by_both")}
 
     def read(m: str, *over: dict) -> tuple[str, bool]:
         q = ot.case(list(over), m)
@@ -271,6 +288,9 @@ def test_the_case_goes_by_the_larger_of_two_errors() -> None:
         assert read(m, r(0.3, 0.1, -0.1, 0.02), r(0.3, 0.12, -0.1, 0.03)) == ("a", True) and read(m, r(0.3, 0.1, 0.1, 0.02)) == ("a", True)
         assert read(m, r(0.27, 0.12, -0.05, 0.02)) == ("a", True) and read(m, r(0.27, 0.12, -0.1, 0.02)) == ("b", True)      # 0.27 - 0.235 = 0.035: more than half of 0.05, not of 0.1
         assert read(m, r(0.3, 0.1, -0.1, 0.02), r(0.3, 0.16, -0.1, 0.03)) == ("b", False) and read(m, r(0.1, 0.1, -0.1, 0.02), r(0.1, 0.1, -0.1, 0.06)) == ("c", False)
+        wide = r(0.3, 0.1, -0.1, 0.02)
+        wide[m]["sdc"]["se_jackknife"] = 0.16                                                       # or that of the jackknife
+        assert read(m, wide, r(0.3, 0.1, -0.1, 0.02)) == ("b", False)
 
 
 def test_the_rows_are_those_of_the_estimators_on_file(liked) -> None:

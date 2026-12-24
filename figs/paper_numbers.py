@@ -1008,8 +1008,8 @@ def left(n: Numbers, s: str, x: Node, units: tuple[str, str]) -> None:
     def put(key: str, over: list[Node], log: str) -> None:
         if any(r.value is None or r[log].value is None for r in over):
             return
-        b, se = over[0][log].value, max(r["se"].value for r in over)
-        source = f"{over[0].source}, with the larger of its standard errors over {' and '.join(units)}"
+        b, se = over[0][log].value, max(r[k].value for r in over for k in ("se", "se_jackknife") if k in r)
+        source = f"{over[0].source}, with the largest of its standard errors (sandwich and jackknife) over {' and '.join(units)}"
         n.derive(f"{key}.or", math.exp(b), fix(2), f"exp of {source}")
         n.derive(f"{key}.ci", [math.exp(b - Z95 * se), math.exp(b + Z95 * se)], interval(2), f"95% interval of {source}")
 

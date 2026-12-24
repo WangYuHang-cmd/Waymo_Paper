@@ -107,8 +107,10 @@ def registered(s50, h1: list[tuple[np.ndarray, dict]], events: dict[str, pd.Data
     draws: list[float] = []
     r = s50.s46.mh_combine([whole], s50.BOOT, draws_out=draws)
     lb = np.log(np.asarray(draws))
+    inf = whole["num"] / whole["num"].sum() - whole["den"] / whole["den"].sum()                         # what each unit adds to the log, to first order
     cutter, headway, follower = (events[k].assign(uid=events[k]["uid"].astype(np.int64).map(unit)) for k in ("human_cutter", "hc", "human_follower"))
-    return s50.decide({"H1": {"estimate": r["log_odds_ratio"], "se": float(np.std(lb[np.isfinite(lb)], ddof=1))},
+    first = {"se_linear": math.sqrt(len(inf) / (len(inf) - 1) * np.square(inf).sum())}
+    return s50.decide({"H1": {"estimate": r["log_odds_ratio"], "se": float(np.std(lb[np.isfinite(lb)], ddof=1)), **first},
                        "H2": s50.ols(cutter, "follower_is_sdc", "response"), "H3": s50.ols(cutter, "follower_is_sdc", "f_min_after"),
                        "H4": s50.ols(headway, "follower_is_sdc", "open_3", thw0="thw_0"), "H5": s50.ols(follower, "cutter_is_sdc", "response")})
 
@@ -140,11 +142,7 @@ def with_covariates(main: pd.DataFrame, weigh: tuple[np.ndarray, np.ndarray], ou
     d = main.iloc[i]
     x = np.column_stack([sdc[i], *lfl.band_columns(d["band"].to_numpy(np.int64)), d[[*lfl.COVARIATES, *FASTER]].to_numpy(float)]).astype(float)
     fits = [clogit.fit(z, np.ones(len(i)), (event * w)[i], now[i], d["unit"].to_numpy(), each=True) for z in (x[:, :-len(FASTER)], x)]
-    total, direct = map(lfl.coefficient, fits)
-    if total["log_odds_ratio"] is None or direct["log_odds_ratio"] is None:
-        return {"total": total, "direct": direct, "above_the_total": None}
-    off = np.subtract(*(clogit.moves(f["score"], f["information"], np.arange(len(f["score"])))[0][:, 0] for f in fits))
-    return {"total": total, "direct": direct, "above_the_total": {"log": direct["log_odds_ratio"] - total["log_odds_ratio"], "se": math.sqrt((len(off) - 1) / len(off) * (off ** 2).sum())}}
+    return {**{k: other_trips.level(f, 0) for k, f in zip(("total", "direct"), fits, strict=True)}, "above_the_total": other_trips.change(*fits[::-1], 0, 0)}
 
 
 def explained(c: other_trips.Trips, unit: dict[str, pd.Series], lane: dict[str, pd.DataFrame], weigh: dict) -> dict:
@@ -173,9 +171,9 @@ def total_differs(registered: dict, checks: dict) -> list[str]:
 
 
 def growth(by_unit: dict) -> dict:
-    """The standard errors over each unit against those over segments."""
+    """The standard errors over each unit against those over segments; for H1 the linear ones, because the bootstrap has a noise of its own (some 2%)."""
     def errors(r: dict) -> dict:
-        return {**{k: v["se"] for k, v in r["registered"].items()}, **{f"{k} ({o})": v["se"] for o in OUTCOMES for k, v in r["alike"][o].items()}}
+        return {**{k: v.get("se_linear", v["se"]) for k, v in r["registered"].items()}, **{f"{k} ({o})": v["se"] for o in OUTCOMES for k, v in r["alike"][o].items()}}
 
     one = errors(by_unit["segment"])
     return {name: {k: round(v / one[k], 3) for k, v in errors(r).items() if v and one[k] and math.isfinite(v)} for name, r in by_unit.items() if name != "segment"}
@@ -224,7 +222,7 @@ def main(argv: list[str] | None = None) -> int:
     uids, pace, main_unit = np.concatenate([u for u, _ in h1]), pd.concat(pace), f"street_{MAIN}_m"
     two = {k: unit[k] for k in ("segment", main_unit)}
     weigh, frames = {k: lane_match.curves(acc["records"], k) for k in lane_match.SOURCES}, {k: lane_match.frames(acc, u) for k, u in two.items()}
-    speeds = {"between": {k: s55.difference(pace.assign(uid=pace["uid"].map(u))) for k, u in two.items()},
+    speeds = {"between": {k: {"units" if m == "segments" else m: v for m, v in s55.difference(pace.assign(uid=pace["uid"].map(u))).items()} for k, u in two.items()},
               "registered": {k: {o: with_covariates(f["main"], weigh["main"], o) for o in OUTCOMES} for k, f in frames.items()}}
     trips = other_trips.Trips(near, pd.read_parquet(link_file(f"{SPLIT}_path")), pd.read_parquet(link_file(SPLIT)), known.set_index("uid")["drive"])
     lane = trips.held(frames["segment"]["together"])
