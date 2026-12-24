@@ -444,7 +444,7 @@ is in simulated views, not that none is left in WOMD.
    and of the recording cars that others detected by scripts/s58. No lane change, gap or response of the ego is analysed on them before the
    tag; what was read is in section 2. One check reads the parts and measures the lane changes behind H2 to H5 the way the analysis does
    (`scripts/s62_nuplan_h1.py --check`), with the ego's rows and events dropped, to find errors that only these tables can cause; it
-   estimates nothing and prints how many parts were read (342 on 2026-12-23). The manifest holds the hash of every file that the scripts
+   estimates nothing and prints how many parts were read (342 on 2026-12-24). The manifest holds the hash of every file that the scripts
    read.
 3. Analysis scripts `scripts/s62_nuplan_h1.py` and `scripts/s63_tgsim_bench.py`, tested on synthetic data, on the TGSIM development
    site, on the WOMD development subset and, with scrambled labels, on nuPlan mini.
