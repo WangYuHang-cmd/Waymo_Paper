@@ -1,0 +1,151 @@
+"""womdcut.streets: segments with coordinates of their own, cut from one made-up town whose lanes keep their shape."""
+from __future__ import annotations
+
+import dataclasses
+import importlib.util
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from womdcut import streets, synth
+from womdcut.proto_io import parse_scenario
+
+
+@pytest.fixture(scope="module")
+def town() -> np.ndarray:
+    """[lanes, 3] of a strip of 3 km x 200 m: one lane every 10 m, each with a shape of its own but for every tenth, which looks like many others."""
+    rng = np.random.default_rng(5)
+    n = 300
+    code = np.arange(1, n + 1) * 7919
+    code[::10] = 1
+    return np.column_stack([code, np.arange(n) * 1000 + rng.integers(-200, 200, n), rng.integers(0, 20_000, n)]).astype(np.int64)
+
+
+def view(town: np.ndarray, at_m: float, move: tuple[int, int], rng: np.random.Generator) -> np.ndarray:
+    """The lanes within 100 m of a place, in coordinates of the segment's own; starts are known to about a centimetre."""
+    seen = town[np.abs(town[:, 1] - at_m * 100) <= 10_000].copy()
+    seen[:, 1:] -= np.array(move)
+    seen[:, 1:] += rng.integers(-1, 2, (len(seen), 2))
+    return seen
+
+
+def test_segments_of_one_town_come_into_one_frame_and_lie_where_they_were(town):
+    rng = np.random.default_rng(1)
+    at = {u: float(x) for u, x in enumerate(np.arange(100, 2900, 60))}                    # neighbours show 14 lanes both do, the others none
+    move = {u: tuple(int(v) for v in rng.integers(-500_000, 500_000, 2)) for u in at}
+    other = town.copy()
+    other[:, 0] += 10 ** 9                                                                # a town of other shapes, one of them the common one
+    other[::10, 0] = 1
+    lanes = {u: view(town, x, move[u], rng) for u, x in at.items()} | {100 + u: view(other, x, (5, 7), rng) for u, x in at.items() if u < 5} | {999: np.zeros((0, 3), np.int64)}
+    for seed in (1, 2, 3):                                                                # the order in which they come does not matter
+        found = streets.common_frames(lanes, seed)
+        assert set(found) == set(lanes)
+        assert len({found[u][0] for u in at}) == 1 and len({found[100 + u][0] for u in range(5)}) == 1
+        assert len({found[0][0], found[100][0], found[999][0]}) == 3
+        # the shift found less the true one is the same for all: they lie as they did in the town
+        off = np.array([[found[u][1] - move[u][0], found[u][2] - move[u][1]] for u in at])
+        assert np.abs(off - np.median(off, axis=0)).max() <= 5
+
+
+def test_too_few_shapes_in_common_are_no_street(town):
+    rng = np.random.default_rng(2)
+    few = town[(town[:, 0] != 1)][:streets.LEAST - 1]                                     # one shape less than it takes
+    lanes = {1: few, 2: few - np.array([0, 300, 400]), 3: np.repeat(few[:1], 9, axis=0) - np.array([0, 5, 5])}
+    assert len({f for f, _, _ in streets.common_frames(lanes).values()}) == 3
+    lanes = {1: view(town, 500, (0, 0), rng), 2: view(town, 500, (40, -90), rng)}
+    assert len({f for f, _, _ in streets.common_frames(lanes).values()}) == 1
+
+
+def test_a_stretch_is_a_square_of_one_frame_in_one_direction():
+    d = pd.DataFrame({"uid": [1, 2, 3, 4, 5], "frame": [0, 0, 0, 0, 1], "x_m": [10.0, 240.0, 260.0, 20.0, 10.0], "y_m": 5.0, "heading": [0.1, -0.2, 0.0, 3.1, 0.1]})
+    s = streets.stretches(d, 250.0)
+    assert s[1] == s[2] and len({s[1], s[3], s[4], s[5]}) == 4
+
+
+def test_lanes_keep_their_shape_when_the_coordinates_move():
+    s = parse_scenario(synth.scene_cutin_curve()[0].SerializeToString(), "synthetic", 0, 0)
+    here, there = streets.lanes_of(s), streets.lanes_of(dataclasses.replace(s, origin=s.origin + np.array([1234.0, -567.0, 0.0])))
+    assert len(here) >= 3 and np.array_equal(here[:, 0], there[:, 0]) and len(np.unique(here[:, 0])) > 1
+    assert np.array_equal(there[:, 1:] - here[:, 1:], np.tile([123_400, -56_700], (len(here), 1)))
+    x, y, heading = streets.place_of(s)
+    middle = np.flatnonzero(s.valid[s.sdc_track_index])
+    assert np.allclose([x, y], s.global_xy(s.sdc_track_index)[middle[len(middle) // 2]] * 100, atol=1) and abs(heading) <= np.pi
+
+
+# ---- scripts/s65_street_errors.py: the same estimates with errors over streets ---------------------------------
+
+def s65():
+    spec = importlib.util.spec_from_file_location("s65", Path(__file__).resolve().parents[1] / "scripts" / "s65_street_errors.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def one_result(se: float = 0.1) -> dict:
+    odds = {"log_odds_ratio": 0.3, "se": se}
+    return {"registered": {h: {"estimate": 0.2, "se": se} for h in ("H1", "H2", "H3", "H4", "H5")},
+            "alike": {o: {k: dict(odds) for k in ("added", "by_place", "lane", "beyond_the_lane", "sdc_vs_beside")} for o in ("completed", "attempts")}}
+
+
+def on_file(se: float = 0.1) -> tuple[dict, dict]:
+    odds = {"log_odds_ratio": 0.3, "se": se}
+    lane = {"main": {o: odds for o in ("completed", "attempts")}, "lanes_to_the_kerb": {o: {"along_the_road": odds} for o in ("completed", "attempts")},
+            "together": {"ahead": {"map": {o: {k: odds for k in ("lane", "beyond_the_lane", "sdc_vs_beside")} for o in ("completed", "attempts")}}}}
+    return {h: {"estimate": 0.2, "se": se} for h in ("H1", "H2", "H3", "H4", "H5")}, lane
+
+
+def test_errors_over_segments_must_be_those_on_file():
+    s = s65()
+    assert s.differs(one_result(), *on_file()) == []
+    assert set(s.differs(one_result(0.1001), *on_file())) == {"H1", "H2", "H3", "H4", "H5"} | {f"{k} ({o})" for k in ("added", "by_place", *s.LANE) for o in s.OUTCOMES}
+    none = one_result()
+    none["alike"]["completed"]["lane"] = {"log_odds_ratio": None}
+    assert s.differs(none, *on_file()) == ["lane (completed)"]
+
+
+def test_the_growth_of_an_error_is_its_ratio_to_the_one_over_segments():
+    g = s65().growth({"segment": one_result(0.1), "street_250_m": one_result(0.12)})
+    assert set(g) == {"street_250_m"} and len(g["street_250_m"]) == 15 and set(g["street_250_m"].values()) == {1.2}
+
+
+def test_h1_over_streets_is_the_bootstrap_over_streets_and_over_segments_that_of_the_plan():
+    s = s65()
+    s50 = s._script("s50_confirmatory")
+    rng, rows = np.random.default_rng(4), []
+    for uid in range(300):
+        street = uid % 30
+        for sdc in (0, 1):
+            n = 60
+            liked = 0.25 * (street % 5 == 0) * sdc                                        # on some streets drivers cut in ahead of the SDC more often, every time
+            rows.append(pd.DataFrame({"uid": uid, "sdc": sdc, "y": (rng.random(n) < 0.1 + liked).astype(int), "lag_gap": 12.0, "v_c": 10.0, "weight": 1.0}))
+    d = pd.concat(rows, ignore_index=True)
+    parts = [(np.unique(x["uid"]).astype(np.int64), s50.s46.mh_segments(x)) for _, x in d.groupby(d["uid"] // 100)]
+    s50.s44 = s50.s48 = None
+    ols, decide = [], []
+    s50.ols, s50.decide = (lambda *a, **k: ols.append(a) or {}), (lambda r: decide.append(r) or r)
+    ev = pd.DataFrame({"uid": [0, 1]})
+    events = {"human_cutter": ev, "hc": ev, "human_follower": ev}
+    uid = np.arange(300)
+    segment, street = pd.Series(uid, index=uid), pd.Series(uid % 30, index=uid)
+    a, b = (s.registered(s50, parts, events, u)["H1"] for u in (segment, street))
+    plan = s50._mh(d)
+    assert a["estimate"] == pytest.approx(plan["estimate"], abs=1e-12) and b["estimate"] == pytest.approx(plan["estimate"], abs=1e-12)
+    assert a["se"] == pytest.approx(plan["se"], rel=1e-9)
+    assert b["se"] > 1.3 * a["se"] and len(ols) == 8 and list(ols[0][0]["uid"]) == [0, 1]
+    with pytest.raises(ValueError, match="no unit"):
+        s.registered(s50, parts, events, segment.iloc[1:])
+
+
+def test_a_segment_that_was_not_linked_is_an_error(tmp_path, monkeypatch):
+    s = s65()
+    monkeypatch.setattr(s.paths, "DERIVED", tmp_path)
+    (tmp_path / "streets").mkdir()
+    d = pd.DataFrame({"uid": [1, 2, 3], "frame": [0, 0, 1], "x_m": [10.0, 700.0, 10.0], "y_m": 5.0, "heading": 0.1})
+    d.to_parquet(s.link_file("x"))
+    u = s.units("x", np.array([1, 2, 3]))
+    assert list(u) == ["segment", "street_100_m", "street_250_m", "street_500_m", "street_1000_m"]
+    assert [v.nunique() for v in u.values()] == [3, 3, 3, 3, 2] and s.of_the_streets(u["street_1000_m"], np.array([1, 2, 3])) == {"units": 2, "others_on_the_unit_of_a_segment": 0.67, "largest": 2}
+    with pytest.raises(SystemExit, match="1 segments are not"):
+        s.units("x", np.array([1, 2, 4]))

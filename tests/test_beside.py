@@ -209,8 +209,8 @@ def test_a_run_that_does_not_repeat_d4_shows_nothing(monkeypatch, tmp_path, caps
     assert s54.main([]) == 0 and (tmp_path / "lane_match.json").exists() and '"main"' in capsys.readouterr().out
 
 
-@pytest.mark.parametrize(("named", "goes_on"), [("D5", True), ("V3", True), ("D4", False), ("", False)])
-def test_s46_hands_over_to_s54_for_d5_and_v3_only(monkeypatch, named: str, goes_on: bool) -> None:
+@pytest.mark.parametrize(("named", "to"), [("D5", "s54_lane_match"), ("V3", "s54_lane_match"), ("D6", "s65_street_errors"), ("V4", "s65_street_errors"), ("D4", None), ("", None)])
+def test_s46_hands_over_what_the_tags_do_not_have(monkeypatch, named: str, to: str | None) -> None:
     s46 = script("s46_dev_cutin_checks")
     called = []
 
@@ -223,8 +223,8 @@ def test_s46_hands_over_to_s54_for_d5_and_v3_only(monkeypatch, named: str, goes_
     monkeypatch.setattr(s46, "_script", lambda name: called.append(name) or Other)
     monkeypatch.setattr(sample, "output_file", stop)
     monkeypatch.setenv("WOMD_ALLOW_DEVIATION", named)
-    if goes_on:
-        assert s46.main([]) == 0 and called == ["s54_lane_match", []]
+    if to:
+        assert s46.main([]) == 0 and called == [to, []]
     else:
         with pytest.raises(RuntimeError, match="s46 itself"):
             s46.main([])

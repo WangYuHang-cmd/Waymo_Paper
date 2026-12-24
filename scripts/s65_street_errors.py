@@ -1,0 +1,158 @@
+"""Stage 65: do segments of one street go together? Deviations D6 and V4.
+
+    python scripts/s65_street_errors.py --link SPLIT                  # which segments lie on one stretch of street: derived/streets/SPLIT.parquet
+    python scripts/s65_street_errors.py [--parts N]                   # development subset: results/dev/street_errors.json
+    WOMD_SAMPLE=confirm WOMD_ALLOW_DEVIATION=D6 python scripts/s46_dev_cutin_checks.py        # held-out data: the guard reads them only from a
+    WOMD_SAMPLE=validation WOMD_ALLOW_DEVIATION=V4 python scripts/s46_dev_cutin_checks.py     # script of the tag, which hands over to this one
+
+Post hoc. All standard errors so far take the segments as independent, but WOMD's vehicles pass the same streets on many trips (womdcut.streets), and what
+drivers like about a street they like on each. Here H1 to H5 and the comparisons of followers that are recorded alike (D4's main one and by place, D5's
+lane model) are computed again as they are, with standard errors over
+  segment         as on file, which every estimate and standard error must equal (to TOL); otherwise nothing is printed or written;
+  street_<m>_m    stretches of street: squares of that size, by the quarter of the compass (CELLS; MAIN is the one that is read).
+No estimate changes. --parts N: only the first N stored parts, a trial that writes nothing (development subset only).
+"""
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from womdcut import beside, drives, kerb, lane_match, paths, sample, store, streets
+
+ON_FILE = {"dev": ("confirmatory.json", "lane_match.json"), "confirm": ("confirmatory.json", "lane_match.D5.json"),
+           "validation": ("confirmatory.json", "lane_match.V3.json")}
+SPLIT = sample.split() if hasattr(sample, "split") else "training_20s"        # the guard of the confirmation part (tag prereg-v1) has no split()
+CELLS, MAIN = (100, 250, 500, 1000), 250                                    # m
+TOL = 1e-6                                                                   # of an estimate and of a standard error, against those on file
+OUTCOMES = ("completed", "attempts")
+LANE = ("lane", "beyond_the_lane", "sdc_vs_beside")
+
+
+def _script(name: str):
+    spec = importlib.util.spec_from_file_location(name, Path(__file__).with_name(f"{name}.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def link_file(split: str) -> Path:
+    return paths.DERIVED / "streets" / f"{split}.parquet"
+
+
+def units(split: str, uids: np.ndarray) -> dict[str, pd.Series]:
+    """name -> (uid -> unit of the standard errors) for the segments of the sample."""
+    d = pd.read_parquet(link_file(split)).set_index("uid").reindex(uids)
+    if d["frame"].isna().any():
+        raise SystemExit(f"{int(d['frame'].isna().sum())} segments are not in {link_file(split)}: run --link again")
+    d = d.reset_index()
+    return {"segment": pd.Series(np.arange(len(uids)), index=uids), **{f"street_{c}_m": streets.stretches(d, float(c)) for c in CELLS}}
+
+
+def of_the_streets(unit: pd.Series, uids: np.ndarray) -> dict:
+    """How the segments with rows of H1 are spread over the units."""
+    n = unit.reindex(uids).value_counts().to_numpy()
+    return {"units": len(n), "others_on_the_unit_of_a_segment": round(float((n ** 2).sum() / n.sum() - 1), 2), "largest": int(n.max())}
+
+
+def registered(s50, h1: list[tuple[np.ndarray, dict]], events: dict[str, pd.DataFrame], unit: pd.Series) -> dict:
+    """H1 to H5 as s50 has them, clustered by unit: H1 by a bootstrap over the units, H2 to H5 by least squares."""
+    uids, parts = np.concatenate([u for u, _ in h1]), [p for _, p in h1]
+    code = pd.factorize(unit.reindex(uids))[0]
+    if (code < 0).any():
+        raise ValueError("a segment of the rows has no unit")
+    whole = {k: sum(p[k] for p in parts) for k in ("strata_with_both", "segments_with_both", "e1_both", "e0_both")}
+    whole |= {k: np.bincount(code, weights=np.concatenate([p[k] for p in parts])) for k in ("num", "den")}
+    draws: list[float] = []
+    r = s50.s46.mh_combine([whole], s50.BOOT, draws_out=draws)
+    lb = np.log(np.asarray(draws))
+    cutter, headway, follower = (events[k].assign(uid=events[k]["uid"].astype(np.int64).map(unit)) for k in ("human_cutter", "hc", "human_follower"))
+    return s50.decide({"H1": {"estimate": r["log_odds_ratio"], "se": float(np.std(lb[np.isfinite(lb)], ddof=1))},
+                       "H2": s50.ols(cutter, "follower_is_sdc", "response"), "H3": s50.ols(cutter, "follower_is_sdc", "f_min_after"),
+                       "H4": s50.ols(headway, "follower_is_sdc", "open_3", thw0="thw_0"), "H5": s50.ols(follower, "cutter_is_sdc", "response")})
+
+
+def alike(acc: dict, near: dict, unit: pd.Series) -> dict:
+    """The comparisons of followers that are recorded alike."""
+    rows, weigh = lane_match.frames(acc, unit), {k: lane_match.curves(acc["records"], k) for k in lane_match.SOURCES}
+    by_place = beside.Comparison(near, unit)
+    out = {}
+    for o in OUTCOMES:
+        q = lane_match.together(rows["together"], weigh, lane_match.ALONG["ahead"], "map", o)
+        out[o] = {"added": lane_match.alone(rows["main"], weigh["main"], o), "by_place": by_place.odds("along_the_road", o), **{k: q[k] for k in LANE}}
+    return out
+
+
+def differs(res: dict, h: dict, lane: dict) -> list[str]:
+    """What is not as on file when the segments are the units. h: s50's hypotheses; lane: s54's result."""
+    bad = [k for k, r in res["registered"].items() if abs(r["estimate"] - h[k]["estimate"]) > TOL or abs(r["se"] - h[k]["se"]) > TOL]
+    for o in OUTCOMES:
+        old = {"added": lane["main"][o], "by_place": lane["lanes_to_the_kerb"][o]["along_the_road"], **{k: lane["together"]["ahead"]["map"][o][k] for k in LANE}}
+        bad += [f"{k} ({o})" for k, r in res["alike"][o].items() if r["log_odds_ratio"] is None or any(abs(r[v] - old[k][v]) > TOL for v in ("log_odds_ratio", "se"))]
+    return bad
+
+
+def growth(by_unit: dict) -> dict:
+    """The standard errors over each unit against those over segments."""
+    def errors(r: dict) -> dict:
+        return {**{k: v["se"] for k, v in r["registered"].items()}, **{f"{k} ({o})": v["se"] for o in OUTCOMES for k, v in r["alike"][o].items()}}
+
+    one = errors(by_unit["segment"])
+    return {name: {k: round(v / one[k], 3) for k, v in errors(r).items() if v and one[k] and math.isfinite(v)} for name, r in by_unit.items() if name != "segment"}
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--parts", type=int, default=None)
+    ap.add_argument("--link", default=None)
+    a = ap.parse_args(argv)
+    if a.link:                                                              # maps and the SDC's own place alone, of every segment of the split
+        link_file(a.link).parent.mkdir(parents=True, exist_ok=True)
+        d = streets.table(a.link)
+        d.to_parquet(link_file(a.link))
+        print(len(d), "segments in", d["frame"].nunique(), "frames; the largest", d["frame"].value_counts().head(8).tolist())
+        return 0
+    if a.parts is not None and sample.name() != "dev":
+        raise SystemExit("--parts is for the development subset")
+    out_file = sample.output_file("street_errors.json")                     # refuses before any work if a frozen result exists
+    s50 = _script("s50_confirmatory")
+    s46, index, known = s50.s46, store.read_index(SPLIT), drives.components(SPLIT)
+    unit = units(SPLIT, known.loc[sample.keep(known["dev"].to_numpy()), "uid"].to_numpy(np.int64))
+    tell, count = lane_match.from_store(index), kerb.from_store(index)
+    acc, near, h1 = {}, {}, []
+    files, filters = s46.s45._paths()
+    if isinstance(filters, bool):                                           # the branch of the frozen code: the flag of the subset, not the filter
+        filters = [("dev", "==", filters)]
+    for path, d in zip(files[:a.parts], s46.s45.parts(), strict=False):
+        rows = d[(d["sdc_dist"] <= s46.NEAR) & (d["mining"] == "neither")]
+        h1.append((pd.unique(rows["uid"]).astype(np.int64), s46.mh_segments(rows)))
+        raw, att, rec = s46.companions(path, filters)
+        x = s46.alike(rows, raw, att, rec, s46.lane_changes(path))
+        lane_match.collect(acc, x.assign(follower_id=rows["follower_id"].to_numpy()), rec, tell)
+        beside.collect(near, rows, x, rec, count)
+    ev = s50.s44.measure(s50.s43.load())
+    cutter = ev[~ev["is_sdc"]].assign(follower_is_sdc=lambda z: z["lag_is_sdc"])
+    events = {"human_cutter": cutter, "human_follower": ev[~ev["lag_is_sdc"]].assign(cutter_is_sdc=lambda z: z["is_sdc"]),
+              "hc": s50.s48.measure(cutter[[c for c in cutter.columns if c not in ("a_before", "a_during", "response")]])}
+    by_unit = {name: {"registered": registered(s50, h1, events, u), "alike": alike(acc, near, u)} for name, u in unit.items()}
+    uids = np.concatenate([u for u, _ in h1])
+    res = {"note": sample.describe() + "; post hoc, deviations D6 and V4", "main_unit": f"street_{MAIN}_m",
+           "units": {name: of_the_streets(u, uids) for name, u in unit.items()}, "growth_of_the_standard_errors": growth(by_unit), "over": by_unit}
+    if a.parts is None:
+        here = paths.CODE / "results" / sample.name()
+        with open(here / ON_FILE[sample.name()][0]) as f, open(here / ON_FILE[sample.name()][1]) as g:
+            if bad := differs(by_unit["segment"], json.load(f)["hypotheses"], json.load(g)):
+                raise SystemExit(f"not as on file: {', '.join(bad)}. Nothing is shown or written.")
+        with open(out_file, "w") as fh:
+            json.dump(sample.stamp(res), fh, indent=1)
+    print(json.dumps(res, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
