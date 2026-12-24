@@ -1,7 +1,9 @@
 """womdcut.lane_match: the lane control matched to the main comparison of D4 (deviations D5, V3)."""
 from __future__ import annotations
 
+import importlib.util
 import math
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -217,6 +219,29 @@ def test_the_control_alone_has_the_standard_error_of_d4() -> None:
     for outcome in lm.OUTCOMES:
         assert got[outcome]["log_odds_ratio"] == pytest.approx(want[outcome]["conditional_logit"]["log_odds_ratio"], abs=1e-7)
         assert got[outcome]["se"] == pytest.approx(want[outcome]["conditional_logit"]["se"], rel=1e-6)
+
+
+def test_d4s_control_is_repeated_where_a_follower_is_near_both_lanes() -> None:
+    """In every fourth segment the vehicle beside the SDC is 2.4 m aside and the follower ahead 1.2 m: near both lanes. D4 counts it in the SDC's lane, the
+    lanes told by place leave it out. The first start of D5 ended at this difference."""
+    spec = importlib.util.spec_from_file_location("s54", Path(__file__).resolve().parents[1] / "scripts" / "s54_lane_match.py")
+    s54 = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(s54)
+    x, records = world(1.5, 1.0, 1200, seed=31)
+    x = x.assign(lat=np.where((x["uid"] % 4 == 0) & (x["follower_id"] == 200), 1.2, x["lat"]))
+    records = records.assign(place_lat=[v * 2 / 3 if u % 4 == 0 else v for u, v in zip(records["uid"], records["place_lat"], strict=True)])
+    acc, same = {}, {}
+    lm.collect(acc, x, records, lambda rows, beside: rows["follower_id"].map({200: 0, 201: 1, 202: 2}).to_numpy())
+    lfl.collect(same, x)
+    r, again, d4 = lm.estimates(acc), s54.d4s_control(acc), lfl.result(same, 20)
+    assert again["near_both"] > 50 and s54.differs({"main": r["main"], "d4s_control": again}, d4) == []
+    without = r["lane"]["ahead_15_40_m"]["place"]["sdc_vs_others"]
+    assert len(s54.differs({"main": r["main"], "d4s_control": without}, d4)) == 3                     # what the first start compared
+    x, records = world(1.5, 1.0, 1200, seed=31)                                                       # without such followers the two are one
+    acc = {}
+    lm.collect(acc, x, records, known)
+    again, r = s54.d4s_control(acc), lm.estimates(acc)["lane"]["ahead_15_40_m"]["place"]["sdc_vs_others"]
+    assert again["near_both"] == 0 and all(again[o]["log_odds_ratio"] == r[o]["log_odds_ratio"] and again[o]["se"] == r[o]["se"] for o in lm.OUTCOMES)
 
 
 def test_covariates_that_do_nothing_change_little() -> None:
