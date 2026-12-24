@@ -8,11 +8,12 @@ The covariance is the sandwich over clusters of strata. `influence` [clusters, p
 what each adds to beta to first order (its score x bread; NaN where cov is, None without convergence). cov is the sum of the
 products of its rows x m / (m - 1), m clusters; the influences of a difference of two fits are the differences of theirs.
 two_ways() is the covariance for strata that go together in two ways, e.g. within a day and within a stretch of road, for few
-units of unlike size: by the jackknife in place of the sandwich.
+units of unlike size: by the jackknife in place of the sandwich, and with the quantiles of the t distribution, reach().
 """
 from __future__ import annotations
 
 import numpy as np
+from scipy.stats import t as student
 
 LARGEST = 12.0        # the largest coefficient, up or down
 FLAT = 1e-6           # information along a direction, against that of the single covariates, below which the strata say nothing about it
@@ -100,29 +101,45 @@ def fit(x: np.ndarray, n: np.ndarray, d: np.ndarray, stratum: np.ndarray, cluste
     return r
 
 
+def moves(score: np.ndarray, information: np.ndarray, unit: np.ndarray) -> tuple[np.ndarray, int]:
+    """[units, q]: how far each coefficient moves (its sign reversed) by one Newton step from the estimate when a unit is left out, from the score [clusters,
+    q] and the information [clusters, q, q] of the clusters there; unit [clusters]. For least squares, with the products of the rows of x with the
+    residuals and with themselves, this is exact. A direction that the other units say nothing about stays as it is. And the number of units that tell
+    of any coefficient."""
+    whole = information.sum(0)
+    scale = 1 / np.sqrt(np.diag(whole))
+    code = np.unique(unit, return_inverse=True)[1]
+    order = np.argsort(code, kind="stable")
+    start = np.flatnonzero(np.diff(code[order], prepend=-1))
+    score, own = (np.add.reduceat(v[order], start, axis=0) for v in (score, information))
+    value, along = np.linalg.eigh((whole - own) * np.outer(scale, scale))
+    back = np.divide(1.0, value, out=np.zeros_like(value), where=value > FLAT)                           # [units, q]
+    return scale * np.einsum("uij,uj,ukj,uk->ui", along, back, along, score * scale), int((np.diagonal(own, axis1=1, axis2=2) * scale ** 2 > FLAT).any(1).sum())
+
+
 def two_ways(r: dict, first: np.ndarray, second: np.ndarray) -> dict:
     """The fit r (made with `each`), whose clusters are the pairs of two kinds of unit, with the covariance for strata that go together within a unit of
     either kind: that over the first plus that over the second less that over the pairs (Cameron, Gelbach and Miller 2011). Each is that of the jackknife
     about the estimate, with every unit left out by one Newton step, and no variance is less than that over either kind alone (MacKinnon, Nielsen and Webb
     2024, 2025): the sandwich is too small where few units hold most of the information. first, second [clusters]: the units of each pair, in the order of
-    the clusters. What the strata without a unit say nothing about stays as it is when the unit is left out."""
+    the clusters. What the strata without a unit say nothing about stays as it is when the unit is left out. `df`: the degrees of freedom of the t
+    distribution that goes with it (reach()), one less than the units, of the kind with fewer, whose strata tell of any covariate."""
     if not r["converged"]:
         return r
-    free, whole = np.isfinite(np.diag(r["cov"])), r["information"].sum(0)
-    scale = 1 / np.sqrt(np.diag(whole))
+    free = np.isfinite(np.diag(r["cov"]))
 
-    def over(unit: np.ndarray) -> np.ndarray:
-        code = np.unique(unit, return_inverse=True)[1]
-        order = np.argsort(code, kind="stable")
-        start = np.flatnonzero(np.diff(code[order], prepend=-1))
-        score, own = (np.add.reduceat(r[k][order], start, axis=0) for k in ("score", "information"))
-        value, along = np.linalg.eigh((whole - own) * np.outer(scale, scale))
-        back = np.divide(1.0, value, out=np.zeros_like(value), where=value > FLAT)                       # [units, q]
-        step = scale * np.einsum("uij,uj,ukj,uk->ui", along, back, along, score * scale)
-        return step.T @ step * ((len(start) - 1) / len(start))
+    def over(unit: np.ndarray) -> tuple[np.ndarray, int]:
+        step, telling = moves(r["score"], r["information"], unit)
+        return step.T @ step * ((len(step) - 1) / len(step)), telling
 
-    one, two, both = over(first), over(second), over(np.arange(len(first)))
+    (one, days), (two, roads), (both, _) = over(first), over(second), over(np.arange(len(first)))
     v, cov = one + two - both, r["cov"].copy()
     np.fill_diagonal(v, np.maximum.reduce([np.diag(v), np.diag(one), np.diag(two)]))
     cov[np.ix_(free, free)] = v
-    return {**r, "cov": cov}
+    return {**r, "cov": cov, "df": max(min(days, roads) - 1, 1)}
+
+
+def reach(level: float, df: float | None = None) -> float:
+    """How many standard errors an interval of this level goes to either side: by the t distribution with df degrees of freedom, or, without them, by the
+    normal distribution to the digits of the plan of WOMD."""
+    return {0.95: 1.96, 0.90: 1.645}[level] if df is None else float(student.ppf((1 + level) / 2, df))

@@ -106,6 +106,7 @@ def test_two_ways_with_one_kind_of_unit_is_the_jackknife_over_it() -> None:
     for first, second in ((unit, unit), (unit, np.zeros_like(unit)), (np.zeros_like(unit), unit)):          # one unit that holds all tells nothing
         both = clogit.two_ways(r, first, second)
         assert np.sqrt(np.diag(both["cov"])) == pytest.approx(want, rel=0.02) and both["beta"] is r["beta"]
+        assert both["df"] == (len(size) - 1 if first is second else 1)                    # at least one, also where one unit holds all
     assert (want > 0.98 * np.sqrt(np.diag(r["cov"]))).all() and (want > 1.02 * np.sqrt(np.diag(r["cov"]))).any()
     assert clogit.two_ways({"converged": False}, unit, unit) == {"converged": False}
 
@@ -118,6 +119,22 @@ def test_a_unit_that_alone_tells_of_a_covariate_can_be_left_out() -> None:
     unit = np.arange(len(r["influence"]))
     with_it, alone = (np.sqrt(np.diag(clogit.two_ways(q, unit, unit)["cov"])) for q in (r, plain))
     assert np.isfinite(with_it).all() and with_it[:-1] == pytest.approx(alone, rel=0.1)
+
+
+def test_units_without_information_do_not_count() -> None:
+    x, y, st = rows(11, strata=60, one_event=False)
+    idle = np.arange(4)                                                                   # strata of like rows: nothing to tell
+    x, y = np.vstack([x, np.repeat(x[:4], 3, axis=0)]), np.r_[y, np.tile([1.0, 0.0, 0.0], 4)]
+    code = np.r_[np.unique(st, return_inverse=True)[1], 1000 + np.repeat(idle, 3)]
+    r = clogit.fit(x, np.ones(len(x)), y, code, np.where(code < 1000, code % 20, code), each=True)
+    unit = np.arange(len(r["influence"]))
+    assert len(unit) == 24 and clogit.two_ways(r, unit, unit)["df"] == 19
+
+
+def test_the_reach_of_an_interval() -> None:
+    assert (clogit.reach(0.95), clogit.reach(0.90)) == (1.96, 1.645)
+    assert clogit.reach(0.95, 35) == pytest.approx(2.0301, abs=1e-4) and clogit.reach(0.90, 35) == pytest.approx(1.6896, abs=1e-4)
+    assert clogit.reach(0.95, 1e9) == pytest.approx(1.96, abs=1e-4)
 
 
 def test_the_influence_of_a_cluster_is_what_beta_loses_without_it() -> None:

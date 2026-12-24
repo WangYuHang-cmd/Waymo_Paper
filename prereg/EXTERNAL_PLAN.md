@@ -143,7 +143,11 @@ square of 250 m by 250 m together with one of four directions of travel; a segme
 Its square is the variance over the days plus that over the stretches less that over both at once (Cameron, Gelbach and Miller 2011), each
 by the jackknife, with every unit left out by one Newton step, because few units hold much of the information, and never less than that over
 either alone (MacKinnon, Nielsen and Webb, arXiv 2406.08880v4 and 2406.00650v2). Errors over the days alone would be too small, because the
-days share their streets (WOMD clusters by segment; its segments share no coordinates).
+days share their streets (WOMD clusters by segment; its segments share no coordinates). Intervals and p-values of both questions use Student's
+t distribution with one degree of freedom less than there are units, of the kind with fewer units, that tell of any coefficient of the model, as
+these authors recommend with this error; for logit models they find that the normal distribution "always makes matters even worse". WOMD's own
+intervals, over thousands of segments, keep the normal distribution. In a ratio to WOMD, or a difference from it, the degrees of freedom are
+those of Welch and Satterthwaite.
 
 The form was chosen on mini without the ego's outcomes, among six (`womdcut/beside.py`, ESTIMATORS), by the simulated studies described
 under Power: with lanes that count differently along the road and are liked for themselves it is centred at the true value and scatters
@@ -205,8 +209,8 @@ this average in 92%: the first question is about the average over cut-ins, not a
 
 ### Second question: do the responses of H2 to H4 come out for the ego as well?
 
-H2, H3 and H4 with the models of `scripts/s50_confirmatory.py`: the ego against human followers after a cut-in. Standard errors allow for
-the same two kinds of unit as in the first question, here by the sandwich of least squares. A question of its own, with Holm's correction
+H2, H3 and H4 with the models of `scripts/s50_confirmatory.py`: the ego against human followers after a cut-in. Standard errors are those of
+the first question: by the jackknife over the same two kinds of unit, here exact. A question of its own, with Holm's correction
 over the three two-sided tests at the level 0.05; none between the two questions. "Equivalent" if not different and the 90% interval lies
 inside 0.10 m/s² (H2, H3) or 0.10 s (H4) to either side of 0, as for WOMD. On nuPlan as on WOMD one vehicle measures itself and the others
 are tracked, and here a professional drives it. The difference from WOMD's estimate is given with its interval, for H3 in both versions
@@ -264,8 +268,8 @@ roughness of their tracks), so a trend over the three limits is not read as beha
 ### Secondary (no correction for multiple tests, labelled as such)
 
 An odds ratio that rests on fewer than 15 cut-ins ahead of one of the kinds of follower that it compares is given as numbers of cut-ins
-only. The standard errors are those of the first question in 1 to 4, those of the second for H5, and over the days of each vehicle alone in
-5, in 6 and in 8 near the ego.
+only. The standard errors are those of the first question in 1 to 4, those of the second for H5, and over the days of each vehicle alone, by
+the sandwich and with the normal distribution as in the scripts of WOMD, in 5, in 6 and in 8 near the ego.
 1. Attempts in place of completed cut-ins in the first question, read by the rule of N1 and given beside it whatever N1 gives. If the two
    disagree, N1 decides.
 2. The first question by each of the six estimators of `womdcut/beside.py`: without the cut-ins of other days, without the lanes, and from

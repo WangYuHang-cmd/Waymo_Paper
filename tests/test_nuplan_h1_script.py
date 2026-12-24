@@ -249,6 +249,19 @@ def test_the_registered_estimate_is_set_beside_womds(result):
     assert result["registered"]["over_womd"]["log_ratio"] == pytest.approx(result["registered"]["log_odds_ratio"] - 0.5)
 
 
+@pytest.mark.parametrize("thw", [None, "thw_0"])
+def test_the_errors_of_the_responses_are_by_the_jackknife_on_nuplan(thw):
+    rng = np.random.default_rng(4)
+    n = 900
+    d = pd.DataFrame({"uid": rng.integers(0, 40, n), "mining": np.where(rng.random(n) < 0.9, "neither", "pair"), "lag_gap_path_on": rng.uniform(2, 40, n), "lag_v_rear_on": rng.uniform(0, 20, n),
+                      "lag_closing_on": rng.normal(size=n), "duration": rng.uniform(1, 6, n), "ego": rng.random(n) < 0.2, "thw_0": rng.uniform(0.3, 5, n)})
+    d = d.assign(what=0.1 * d["ego"] + 0.02 * d["lag_v_rear_on"] + rng.normal(0, 0.2, 40)[d["uid"]] + rng.normal(size=n)).assign(what=lambda x: x["what"].where(rng.random(n) > 0.05))
+    frozen, ours = s62.s50.ols(d, "ego", "what", thw), s62.ols(d, "ego", "what", thw, jackknife=True)
+    assert ours["estimate"] == pytest.approx(frozen["estimate"], abs=1e-8) and ours["units"] == 40 and (ours["n_sdc"], ours["n_hdv"]) == (frozen["n_sdc"], frozen["n_hdv"])
+    assert ours["se"] == pytest.approx(frozen["se"], rel=0.15) and ours["se"] != frozen["se"]
+    assert s62.ols(d, "ego", "what", thw) == frozen                                                        # WOMD's keep the errors of the frozen runs
+
+
 def test_the_second_question_reads_the_responses(result):
     q = result["second_question"]
     assert {h: q[h]["estimate"] for h in ("H2", "H4")} == {h: result["responses"][h]["estimate"] for h in ("H2", "H4")} and q["H3"]["estimate"] == 0.1

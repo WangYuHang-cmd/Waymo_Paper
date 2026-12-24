@@ -11,6 +11,7 @@ import pandas as pd
 import pytest
 import statsmodels.formula.api as smf
 from scipy.stats import norm
+from scipy.stats import t as student
 
 from womdcut import events, paths, sample, store
 from womdcut import nuplan_h1 as nh
@@ -63,6 +64,18 @@ def test_decision_and_reading_of_the_first_question(nuplan, decision, row, small
     assert f["N1"]["p"] == pytest.approx(2 * norm.sf(abs(nuplan["log_odds_ratio"] / nuplan["se"])))
 
 
+def test_the_first_question_by_the_t_distribution():
+    """With degrees of freedom the p, both intervals and the row of the table go by them."""
+    near = est(1.22, 0.10)                                                      # z 1.99: beyond 1.96, not beyond 2.03
+    assert nh.first_question(near, WOMD)["N1"]["decision"] == "difference"
+    n1 = nh.first_question({**near, "df": 35}, WOMD)["N1"]
+    assert n1["decision"] == "inconclusive" and n1["p"] == pytest.approx(2 * student.sf(math.log(1.22) / 0.10, 35)) and n1["p"] > 0.05
+    assert n1["ci90"] == pytest.approx([1.22 * math.exp(s * 1.6896 * 0.10) for s in (-1, 1)], abs=2e-4)
+    assert nh.first_question(est(1.0, 0.134), WOMD)["N1"]["decision"] == "equivalent" and nh.first_question({**est(1.0, 0.134), "df": 35}, WOMD)["N1"]["decision"] == "inconclusive"
+    edge = est(1.085, 0.10)                                                     # to 1.320 by the normal distribution, to 1.329 by the other
+    assert nh.first_question(edge, WOMD)["reading"]["row"] == "none_shown_womds_left_out" and nh.first_question({**edge, "df": 35}, WOMD)["reading"]["row"] == "undecided"
+
+
 def test_the_ratio_to_womd_is_an_estimate_and_decides_nothing():
     both = nh.mean_of(WOMD, est(1.0410, 0.2562))
     assert both["odds_ratio"] == pytest.approx(1.27, abs=0.005) and both["ci95"] == pytest.approx([1.02, 1.58], abs=0.01)
@@ -97,6 +110,15 @@ def test_second_question():
     assert [(v["decision"], v["row"]) for v in r.values()] == [("difference", "also_by_hand"), ("difference", "also_by_hand"), ("difference", "also_by_hand")]
     r = nh.second_question(resp(H2=(-0.07, 0.035), H3=(-0.06, 0.03), H4=(-0.12, 0.03)), WOMD_H)
     assert [(v["decision"], v["row"]) for v in r.values()] == [("inconclusive", "undecided"), ("inconclusive", "undecided"), ("difference", "other_sign")]
+
+
+def test_the_second_question_by_the_t_distribution():
+    r = resp(H2=(-0.0600, 0.03), H3=(0.0, 0.0595), H4=(0.0, 0.03))
+    r = {h: {**v, "df": 5 if h == "H3" else 67} for h, v in r.items()}
+    out = nh.second_question(r, WOMD_H)
+    assert out["H2"]["p_holm"] == pytest.approx(3 * 2 * student.sf(2.0, 67))
+    assert out["H3"]["ci90"] == pytest.approx([-0.0595 * student.ppf(0.95, 5), 0.0595 * student.ppf(0.95, 5)], abs=1e-4) and out["H3"]["decision"] == "inconclusive"
+    assert nh.second_question(resp(H2=(-0.06, 0.03), H3=(0.0, 0.0595), H4=(0.0, 0.03)), WOMD_H)["H3"]["decision"] == "equivalent"
 
 
 def test_no_relevant_difference_tells_nothing_about_womds_where_the_interval_holds_it():
@@ -154,16 +176,30 @@ def test_two_ways_is_that_of_statsmodels():
 
     def estimates(unit):
         m = smf.ols("y ~ g", d).fit(cov_type="cluster", cov_kwds={"groups": d["uid"].map(unit).to_numpy()})
-        return {"H2": {"estimate": float(m.params["g"]), "se": float(m.bse["g"])}}
+        return {"H2": {"estimate": float(m.params["g"]), "se": float(m.bse["g"]), "units": d["uid"].map(unit).nunique()}}
 
     drive, road = d.set_index("uid")["drive"].astype(str), d.set_index("uid")["road"]
     got = nh.two_ways(estimates, drive, road.sample(frac=1.0, random_state=1))["H2"]
     want = smf.ols("y ~ g", d).fit(cov_type="cluster", cov_kwds={"groups": d[["drive", "road"]].to_numpy()})
-    assert got["se"] == pytest.approx(float(want.bse["g"]), rel=1e-6) and got["se"] > got["se_over_days"] == estimates(drive)["H2"]["se"]
+    assert got["se"] == pytest.approx(float(want.bse["g"]), rel=1e-6) and got["se"] > got["se_over_days"] == estimates(drive)["H2"]["se"] and got["df"] == 24
     assert nh.two_ways(estimates, drive, drive.map(hash))["H2"]["se"] == pytest.approx(got["se_over_days"])
     few = drive.map(lambda v: int(v) % 2)                                                                       # never less than over one kind alone, be it the first or the second
     for a, b in ((few, road), (road, few), (few, drive), (drive, few)):
         assert nh.two_ways(estimates, a, b)["H2"]["se"] >= max(estimates(a)["H2"]["se"], estimates(b)["H2"]["se"])
+
+
+def test_least_squares_leaves_every_unit_out_in_turn():
+    rng = np.random.default_rng(3)
+    n, unit = 400, np.sort(rng.integers(0, 23, 400)) * 7
+    x = np.column_stack([np.ones(n), np.zeros(n), rng.random(n) < 0.3, rng.normal(size=n), unit == 14])                      # nothing in one column; one of a single unit
+    y = x @ [1.0, 0.0, 0.2, -0.5, 0.7] + rng.normal(0, 0.4, 170)[unit] + rng.normal(size=n)
+    got = nh.least_squares(x, y, unit, 2)
+    b = np.linalg.lstsq(x, y, rcond=None)[0]
+    moved = [np.linalg.lstsq(x[unit != u], y[unit != u], rcond=None)[0][2] - b[2] for u in np.unique(unit)]
+    assert got["estimate"] == pytest.approx(b[2]) and got["units"] == len(moved) == 23
+    assert got["se"] == pytest.approx(math.sqrt(22 / 23 * np.square(moved).sum()), rel=1e-9)
+    order = rng.permutation(n)
+    assert nh.least_squares(x[order], y[order], unit[order], 2)["se"] == pytest.approx(got["se"])
 
 
 def test_the_date_is_that_of_the_city_and_the_vehicles_day_goes_by_it():
@@ -191,6 +227,9 @@ def test_ratio_of_two_independent_odds_ratios():
     r = nh.ratio(est(1.0, 0.03), est(2.0, 0.04))
     assert r["ratio"] == 0.5 and r["se"] == pytest.approx(0.05)
     assert r["ci95"] == [round(0.5 * math.exp(-1.96 * 0.05), 4), round(0.5 * math.exp(1.96 * 0.05), 4)]
+    few = nh.ratio({**est(1.0, 0.03), "df": 8}, est(2.0, 0.04))                  # Welch and Satterthwaite: 0.05 ** 4 / (0.03 ** 4 / 8)
+    assert few["se"] == r["se"] and few["p"] == pytest.approx(2 * student.sf(math.log(2) / 0.05, 8 * (0.05 / 0.03) ** 4)) and few["ci95"][0] < r["ci95"][0]
+    assert nh.apart({"se": 0.1, "df": 35}, {"se": 0.0}) == (0.1, pytest.approx(35)) and nh.apart({"se": 0.1}, {"se": 0.1})[1] is None
 
 
 def test_h1_rows_keep_the_sample_of_h1():

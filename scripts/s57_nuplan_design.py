@@ -218,10 +218,11 @@ def summary(found: list[dict], ratio: float) -> dict:
     for name in (*beside.ESTIMATORS, BY_DAY):
         r = [f[name] for f in found if f[name]["log_odds_ratio"] is not None]
         b, se = (np.array([x[k] for x in r]) for k in ("log_odds_ratio", "se"))
-        low, high = np.exp(b - nh.Z90 * se), np.exp(b + nh.Z90 * se)
-        different = np.abs(b / se) > nh.Z95
+        z95, z90 = (np.array([clogit.reach(level, x.get("df")) for x in r]) for level in (0.95, 0.90))
+        low, high = np.exp(b - z90 * se), np.exp(b + z90 * se)
+        different = np.abs(b / se) > z95
         out[name] = {"studies": len(r), "odds_ratio": round(float(np.exp(b.mean())), 3), "sd_of_the_log": round(float(b.std(ddof=1)), 4), "mean_se": round(float(se.mean()), 4),
-                     "interval_holds_the_truth": round(float((np.abs(b - math.log(ratio)) <= nh.Z95 * se).mean()), 3),
+                     "interval_holds_the_truth": round(float((np.abs(b - math.log(ratio)) <= z95 * se).mean()), 3),
                      "difference_above_1": round(float((different & (b > 0)).mean()), 3), "difference_below_1": round(float((different & (b < 0)).mean()), 3),
                      "equivalent": round(float((~different & (low > nh.BOUNDS[0]) & (high < nh.BOUNDS[1])).mean()), 3),
                      "cut_ins": {k: round(float(np.mean([x["events_in_those_strata"][k] for x in r]))) for k in r[0]["events_in_those_strata"]}}

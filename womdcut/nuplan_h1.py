@@ -27,9 +27,11 @@ from typing import NamedTuple
 import numpy as np
 import pandas as pd
 from scipy.stats import norm
+from scipy.stats import t as student
 
-from womdcut import paths, sample, store
+from womdcut import clogit, paths, sample, store
 from womdcut import record_loss as rl
+from womdcut.clogit import reach
 from womdcut.scenario import ScenarioArrays, split_uid
 
 ALPHA = 0.05
@@ -41,7 +43,6 @@ NEAR = 60.0                    # m, the cutter's distance from the reference veh
 PRIMARY = "along_the_road, lanes by place and other days"                            # of womdcut.beside.ESTIMATORS; WOMD's counterpart is like_for_like.by_place
 CELL_M = 250.0                 # m, the side of a cell of stretch()
 ZONE = {"las_vegas": "America/Los_Angeles", "boston": "America/New_York", "pittsburgh": "America/New_York", "singapore": "Asia/Singapore"}
-Z95, Z90 = 1.96, 1.645
 
 # The texts are those of the tables in prereg/EXTERNAL_PLAN.md, section 3 (tests/test_nuplan_h1.py compares them).
 READINGS = {
@@ -113,24 +114,32 @@ def holm(p: list[float]) -> list[float]:
 def ratio(a: dict, b: dict) -> dict:
     """The odds ratio of `a` over that of `b` (log_odds_ratio, se each; independent samples) with 95% and 90% intervals and the
     two-sided p of equality."""
-    d, se = a["log_odds_ratio"] - b["log_odds_ratio"], math.hypot(a["se"], b["se"])
-    return {"log_ratio": d, "se": se, "ratio": round(math.exp(d), 4), "ci95": _exp_ci(d, se, Z95), "ci90": _exp_ci(d, se, Z90),
-            "p": two_sided(d / se)}
+    d, (se, df) = a["log_odds_ratio"] - b["log_odds_ratio"], apart(a, b)
+    return {"log_ratio": d, "se": se, "ratio": round(math.exp(d), 4), "ci95": _exp_ci(d, se, reach(0.95, df)), "ci90": _exp_ci(d, se, reach(0.90, df)),
+            "p": two_sided(d / se, df)}
 
 
-def two_sided(z: float) -> float:
-    return float(2 * norm.sf(abs(z)))
+def apart(a: dict, b: dict) -> tuple[float, float | None]:
+    """The standard error of the difference of two independent estimates (se each, and `df` where the t distribution goes with it), and its degrees of
+    freedom by Welch and Satterthwaite: None, the normal distribution, where neither has any."""
+    se, rest = math.hypot(a["se"], b["se"]), sum(v["se"] ** 4 / v["df"] for v in (a, b) if v.get("df"))
+    return se, se ** 4 / rest if rest else None
+
+
+def two_sided(z: float, df: float | None = None) -> float:
+    """The two-sided p of an estimate z standard errors from the value tested, by the t distribution with df degrees of freedom; None: by the normal one."""
+    return float(2 * (norm.sf(abs(z)) if df is None else student.sf(abs(z), df)))
 
 
 def first_question(nuplan: dict, womd: dict, both: dict | None = None) -> dict:
-    """N1: is the odds ratio of nuPlan 1 (log_odds_ratio, se)? Two-sided at ALPHA, one test, as deviation D4 has it for WOMD. "difference" if
+    """N1: is the odds ratio of nuPlan 1 (log_odds_ratio, se, df)? Two-sided at ALPHA, one test, as deviation D4 has it for WOMD. "difference" if
     p < ALPHA, "equivalent" if not and the 90% interval lies strictly inside BOUNDS, "inconclusive" otherwise. Beside it the ratio to WOMD's
     confirmation part `womd`, and to `both` samples of WOMD together, as estimates; and the reading."""
     if nuplan["log_odds_ratio"] is None:
         return {"N1": {**nuplan, "decision": "no estimate"}, "over_womd": None, "over_both_womd_samples": None, "reading": {"row": "no_estimate", "text": READINGS["no_estimate"]}}
-    b, se = nuplan["log_odds_ratio"], nuplan["se"]
-    ci90 = _exp_ci(b, se, Z90)
-    n1 = {"what": "odds ratio of nuPlan against 1", **nuplan, "ci90": ci90, "p": two_sided(b / se), "bounds": list(BOUNDS),
+    b, se, df = nuplan["log_odds_ratio"], nuplan["se"], nuplan.get("df")
+    ci90 = _exp_ci(b, se, reach(0.90, df))
+    n1 = {"what": "odds ratio of nuPlan against 1", **nuplan, "ci90": ci90, "p": two_sided(b / se, df), "bounds": list(BOUNDS),
           "inside": BOUNDS[0] < ci90[0] and ci90[1] < BOUNDS[1]}
     n1["decision"] = "difference" if n1["p"] < ALPHA else ("equivalent" if n1["inside"] else "inconclusive")
     return {"N1": n1, "over_womd": {**ratio(nuplan, womd), "womd": womd}, "over_both_womd_samples": both and {**ratio(nuplan, both), "womd": both},
@@ -145,19 +154,19 @@ def reading(n1: dict, womd: dict) -> dict:
     elif n1["decision"] == "equivalent":
         key = "none_of_relevant_size"
     else:
-        key = "none_shown_womds_left_out" if b + Z95 * n1["se"] < womd["log_odds_ratio"] else "undecided"
+        key = "none_shown_womds_left_out" if b + reach(0.95, n1.get("df")) * n1["se"] < womd["log_odds_ratio"] else "undecided"
     return {"row": key, "text": READINGS[key], **({"adds": SMALL} if n1["decision"] == "difference" and n1["inside"] else {})}
 
 
 def second_question(r: dict[str, dict], womd: dict[str, dict], alike: dict | None = None) -> dict:
-    """H2 to H4 (estimate, se): two-sided, Holm over the three at ALPHA; "equivalent" if not different and the 90% interval lies strictly
+    """H2 to H4 (estimate, se, df): two-sided, Holm over the three at ALPHA; "equivalent" if not different and the 90% interval lies strictly
     inside -RESPONSE_BOUND to RESPONSE_BOUND; with the row of the plan's second table for each, for which WOMD's estimates `womd` are needed.
     alike: H3 with the ego's values as they would have come out, had it been detected like the other followers (womdcut.seen_twice). It then
     decides on H3; H3 of r, by the ego's own track, is put beside it, and OWN_TRACK is added to the reading if that leads to another row."""
     out = decisions({**r, "H3": alike} if alike else r, womd)
     if alike:
         own = decisions(r, womd)["H3"]
-        out["H3"]["by_its_own_track"] = {k: own[k] for k in ("estimate", "se", "ci90", "p_holm", "decision", "row")}
+        out["H3"]["by_its_own_track"] = {k: own[k] for k in ("estimate", "se", "df", "ci90", "p_holm", "decision", "row") if k in own}
         if own["row"] != out["H3"]["row"]:
             out["H3"]["adds"] = OWN_TRACK
     return out
@@ -165,17 +174,17 @@ def second_question(r: dict[str, dict], womd: dict[str, dict], alike: dict | Non
 
 def decisions(r: dict[str, dict], womd: dict[str, dict]) -> dict:
     """The decision and the reading of each of H2 to H4 (second_question)."""
-    p = holm([two_sided(r[h]["estimate"] / r[h]["se"]) for h in WOMD_SIGN])
+    p = holm([two_sided(r[h]["estimate"] / r[h]["se"], r[h].get("df")) for h in WOMD_SIGN])
     out = {}
     for (h, sign), adjusted in zip(WOMD_SIGN.items(), p, strict=True):
-        b, se = r[h]["estimate"], r[h]["se"]
-        ci90 = [round(b - Z90 * se, 4), round(b + Z90 * se, 4)]
+        b, se, df = r[h]["estimate"], r[h]["se"], r[h].get("df")
+        ci90 = [round(b + s * reach(0.90, df) * se, 4) for s in (-1, 1)]
         inside = -RESPONSE_BOUND < ci90[0] and ci90[1] < RESPONSE_BOUND
         decision = "difference" if adjusted < ALPHA else ("equivalent" if inside else "inconclusive")
         row = {"difference": "also_by_hand" if b * sign > 0 else "other_sign", "equivalent": "none_of_relevant_size", "inconclusive": "undecided"}[decision]
-        if decision == "equivalent" and abs(b - womd[h]["estimate"]) <= Z95 * se:
+        if decision == "equivalent" and abs(b - womd[h]["estimate"]) <= reach(0.95, df) * se:
             row = "womds_not_left_out"
-        out[h] = {"estimate": b, "se": se, "ci90": ci90, "p_holm": adjusted, "decision": decision, "row": row, "text": RESPONSE_READINGS[row]}
+        out[h] = {"estimate": b, "se": se, **({"df": df} if df else {}), "ci90": ci90, "p_holm": adjusted, "decision": decision, "row": row, "text": RESPONSE_READINGS[row]}
     return out
 
 
@@ -183,7 +192,7 @@ def mean_of(a: dict, b: dict) -> dict:
     """The mean of two independent log odds ratios, each weighted by its precision."""
     w = np.array([1 / a["se"] ** 2, 1 / b["se"] ** 2])
     log, se = float(w @ [a["log_odds_ratio"], b["log_odds_ratio"]] / w.sum()), float(1 / math.sqrt(w.sum()))
-    return {"log_odds_ratio": log, "se": se, "odds_ratio": round(math.exp(log), 4), "ci95": _exp_ci(log, se, Z95)}
+    return {"log_odds_ratio": log, "se": se, "odds_ratio": round(math.exp(log), 4), "ci95": _exp_ci(log, se, reach(0.95))}
 
 
 def scramble(rows: pd.DataFrame, rng: np.random.Generator, eligible: np.ndarray | None = None) -> pd.DataFrame:
@@ -264,11 +273,21 @@ def stretches(split: str, root: Path) -> pd.Series:
     return pd.Series(pd.factorize(pd.Series(list(found.values()), dtype=object))[0], index=pd.Index(list(found), dtype=np.int64))
 
 
+def least_squares(x: np.ndarray, y: np.ndarray, unit: np.ndarray, column: int) -> dict:
+    """The least-squares coefficient of a column of x [rows, columns] with its standard error by the jackknife about the estimate, every unit [rows] left
+    out in turn: estimate, se, and the number of `units` that tell of any coefficient."""
+    b, used = np.linalg.lstsq(x, y, rcond=None)[0], (x != 0).any(0)
+    z, rest = x[:, used], y - x @ b
+    step, units = clogit.moves(z * rest[:, None], z[:, :, None] * z[:, None, :], unit)
+    return {"estimate": float(b[column]), "se": math.sqrt((len(step) - 1) / len(step) * np.square(step[:, used[:column].sum()]).sum()), "units": units}
+
+
 def two_ways(estimates: Callable[[pd.Series], dict], day: pd.Series, road: pd.Series) -> dict:
-    """estimates(uid -> cluster) -> {name: {estimate, se, ...}} with standard errors for events that go together within a unit of `day` and within a stretch
-    of road, as womdcut.clogit.two_ways but by the sandwich: the squares over days plus those over stretches less those over the pairs, never less than
-    over days or over stretches."""
+    """estimates(uid -> cluster) -> {name: {estimate, se, units, ...}} with standard errors for events that go together within a unit of `day` and within a
+    stretch of road, as womdcut.clogit.two_ways: the squares over days plus those over stretches less those over the pairs, never less than over days or
+    over stretches. `df` as there, from the number of `units` behind each estimate."""
     road = road.reindex(day.index)
     pair = pd.Series(pd.factorize(pd.MultiIndex.from_arrays([day.to_numpy(), road.to_numpy()]))[0], index=day.index)
     one, two, both = (estimates(c) for c in (day, road, pair))
-    return {k: {**r, "se": math.sqrt(max(r["se"] ** 2 + two[k]["se"] ** 2 - both[k]["se"] ** 2, r["se"] ** 2, two[k]["se"] ** 2)), "se_over_days": r["se"]} for k, r in one.items()}
+    return {k: {**r, "se": math.sqrt(max(r["se"] ** 2 + two[k]["se"] ** 2 - both[k]["se"] ** 2, r["se"] ** 2, two[k]["se"] ** 2)), "se_over_days": r["se"],
+                "df": max(min(r["units"], two[k]["units"]) - 1, 1)} for k, r in one.items()}

@@ -34,6 +34,7 @@ OUTCOMES    those of like_for_like, e.g. `completed` and `attempts`.
 """
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 
 import numpy as np
@@ -221,8 +222,17 @@ def fit_parts(t: dict, lanes: str, parts: list[np.ndarray], roads: int = 1) -> l
     if roads > 1:
         pairs = np.unique(t["unit"])                                                   # the clusters of the fit, in their order
         r = clogit.two_ways(r, pairs // roads, pairs % roads)
-    odds = {name: {CLASSES[k]: lfl.coefficient(r, len(parts) + j) for j, (n, k) in enumerate(of_lane) if n == name} for name in where}
+    odds = {name: {CLASSES[k]: coefficient(r, len(parts) + j) for j, (n, k) in enumerate(of_lane) if n == name} for name in where}
     more = {"lanes_to_the_kerb": odds.get("", odds)} if len(parts) == 1 and where else {}
     if more and days:                                          # the odds rise with this power of the ratio in entered(); gain: in the log likelihood
         more["other_days"] = {"power": round(float(r["beta"][-1]), 4), "gain": round(r["log_likelihood"] - without, 4)}
-    return [{**lfl.coefficient(r, j), **h, **more} for j, h in enumerate(held)]
+    return [{**coefficient(r, j), **h, **more} for j, h in enumerate(held)]
+
+
+def coefficient(r: dict, j: int) -> dict:
+    """like_for_like.coefficient(); after clogit.two_ways with its degrees of freedom `df`, and the interval by them."""
+    c = lfl.coefficient(r, j)
+    if "df" not in r or c["log_odds_ratio"] is None:
+        return c
+    z = clogit.reach(0.95, r["df"]) * c["se"]
+    return {**c, "ci95": [round(math.exp(c["log_odds_ratio"] + s * z), 4) for s in (-1, 1)], "df": r["df"]}

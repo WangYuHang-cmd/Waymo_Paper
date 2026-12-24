@@ -41,19 +41,20 @@ import argparse
 import contextlib
 import importlib.util
 import json
-import math
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import NamedTuple
 
 import numpy as np
 import pandas as pd
+import patsy
 import pyarrow.parquet as pq
 
 from womdcut import beside, drives, external, kerb, lane_match, paths, seen_twice, store
 from womdcut import like_for_like as lfl
 from womdcut import nuplan_h1 as nh
 from womdcut.beside import ESTIMATORS
+from womdcut.clogit import reach
 
 _spec = importlib.util.spec_from_file_location("s50", Path(__file__).resolve().parent / "s50_confirmatory.py")
 s50 = importlib.util.module_from_spec(_spec)
@@ -138,22 +139,36 @@ def measured(drop: set[int], scramble: np.random.Generator | None = None, detect
 def responses(cluster: pd.Series, drop: set[int], scramble: np.random.Generator | None = None, road: pd.Series | None = None,
               detection: seen_twice.Detection | None = None) -> tuple[dict, dict, dict | None]:
     """The estimates of H2-H5 with the models of s50, s48.near_sdc, and H3 with the ego detected_like_the_others (None without `detection`), from the
-    lane changes measured(); standard errors clustered by `cluster` (uid -> unit), but for near_sdc also by `road` (uid -> stretch) where that is given."""
+    lane changes measured(); standard errors clustered by `cluster` (uid -> unit); where `road` (uid -> stretch) is given, for H2-H5 by the jackknife over
+    both kinds of unit (nh.two_ways)."""
     ev, hw, alike, counts = measured(drop, scramble, detection)
-    hc, hf = ev[~ev["is_sdc"]], ev[~ev["lag_is_sdc"]]
+    hc, hf, few = ev[~ev["is_sdc"]], ev[~ev["lag_is_sdc"]], road is not None
 
     def on(d: pd.DataFrame, unit: pd.Series) -> pd.DataFrame:                           # the models cluster on uid
         return d.assign(uid=d["uid"].astype(np.int64).map(unit), follower_is_sdc=d["lag_is_sdc"], cutter_is_sdc=d["is_sdc"])
 
     def fits(unit: pd.Series) -> dict:
-        own = {h: s50.ols(on(d, unit), *RESPONSES[h], thw0="thw_0" if h == "H4" else None) for h, d in {"H2": hc, "H3": hc, "H4": hw, "H5": hf}.items()}
-        return own if alike is None else own | {"H3 alike": s50.ols(on(hc.assign(f_min_after=alike), unit), *RESPONSES["H3"])}
+        own = {h: ols(on(d, unit), *RESPONSES[h], thw0="thw_0" if h == "H4" else None, jackknife=few) for h, d in {"H2": hc, "H3": hc, "H4": hw, "H5": hf}.items()}
+        return own if alike is None else own | {"H3 alike": ols(on(hc.assign(f_min_after=alike), unit), *RESPONSES["H3"], jackknife=few)}
 
     r = fits(cluster) if road is None else nh.two_ways(fits, cluster, road)
-    out = {h: {"what": s50.SPEC[h][0], **r[h], "ci95": [round(r[h]["estimate"] + z * r[h]["se"], 4) for z in (-1.96, 1.96)],
-               "p_uncorrected": nh.two_sided(r[h]["estimate"] / r[h]["se"])} for h in RESPONSES}
+    out = {h: {"what": s50.SPEC[h][0], **r[h], "ci95": [round(r[h]["estimate"] + s * reach(0.95, r[h].get("df")) * r[h]["se"], 4) for s in (-1, 1)],
+               "p_uncorrected": nh.two_sided(r[h]["estimate"] / r[h]["se"], r[h].get("df"))} for h in RESPONSES}
     near = s48.near_sdc(on(ev[ev["mining"] == "neither"], cluster), on(hw, cluster))
-    return out, near, None if alike is None else {**{k: r["H3 alike"][k] for k in ("estimate", "se")}, "detection": counts}
+    return out, near, None if alike is None else {**{k: r["H3 alike"][k] for k in ("estimate", "se", "df") if k in r["H3 alike"]}, "detection": counts}
+
+
+def ols(d: pd.DataFrame, group: str, col: str, thw0: str | None = None, jackknife: bool = False) -> dict:
+    """s50.ols(); jackknife: with the standard error by the jackknife over the clusters (the column uid), womdcut.nuplan_h1.least_squares()."""
+    r = s50.ols(d, group, col, thw0)
+    if not jackknife:
+        return r
+    x = d[(d["mining"] == "neither") & np.isfinite(d[[col, *s50.MODEL_COLS, *([thw0] if thw0 else [])]].to_numpy(float)).all(axis=1)]
+    y, z = patsy.dmatrices(s50.BASE + (" + bs(thw_spline, df=4)" if thw0 else ""), x.assign(g=x[group].astype(int), y=x[col], thw_spline=x[thw0] if thw0 else 0.0))
+    again = nh.least_squares(np.asarray(z), np.asarray(y)[:, 0], pd.factorize(x["uid"])[0], z.design_info.column_names.index("g"))
+    if len(x) != r["n_sdc"] + r["n_hdv"] or abs(again["estimate"] - r["estimate"]) > 1e-8:
+        raise ValueError(f"not the model of s50.ols for {col}: {len(x)} rows, {again['estimate']} against {r['estimate']}")
+    return {**r, **again}
 
 
 def womd_files(folder: Path) -> dict[str, Path]:
@@ -280,8 +295,8 @@ def taken_apart(c: beside.Comparison, near: dict, met: Met | None, where: Where 
 
 
 def difference(r: dict, womd: dict) -> dict:
-    d, se = r["estimate"] - womd["estimate"], math.hypot(r["se"], womd["se"])
-    return {"estimate": d, "se": se, "ci95": [round(d - 1.96 * se, 4), round(d + 1.96 * se, 4)], "p_uncorrected": nh.two_sided(d / se)}
+    d, (se, df) = r["estimate"] - womd["estimate"], nh.apart(r, womd)
+    return {"estimate": d, "se": se, "ci95": [round(d + s * reach(0.95, df) * se, 4) for s in (-1, 1)], "p_uncorrected": nh.two_sided(d / se, df)}
 
 
 def analyse(parts: Iterable[nh.Part], resp: tuple[dict, dict, dict | None], cluster: pd.Series, womd: dict, sums: Sums, met: Met | None = None,
