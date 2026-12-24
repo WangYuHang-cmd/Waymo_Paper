@@ -1,5 +1,5 @@
-"""Stage 65: do segments of one street go together, and do drivers cut in ahead of the SDC, or into the lanes that it takes on every trip, or ahead of a
-slower vehicle? Deviations D6 and V4.
+"""Stage 65: do segments of one street go together, and do drivers cut in ahead of the SDC, or into the lanes that it takes on every trip, or ahead of any
+vehicle that is slower and has more room ahead of it? Deviations D6 and V4.
 
     python scripts/s65_street_errors.py --link SPLIT                  # where the segments lie and the SDC drives, in common coordinates: derived/streets/SPLIT*.parquet
     python scripts/s65_street_errors.py [--parts N]                   # development subset: results/dev/street_errors.json
@@ -9,28 +9,36 @@ slower vehicle? Deviations D6 and V4.
 Post hoc. All standard errors so far take the segments as independent, but WOMD's vehicles pass the same streets on many trips (womdcut.streets), and what
 drivers like about a street they like on each. Here H1 to H5 and the comparisons of followers that are recorded alike (D4's main one and by place, D5's
 lane model) are computed again as they are, with standard errors over
-  segment         as on file, which every estimate and standard error must equal (to TOL); otherwise nothing is printed or written;
+  segment         as on file, which every estimate and standard error must equal (to TOL); otherwise nothing is shown or written;
   street_<m>_m    stretches of street: squares of that size, by the quarter of the compass (CELLS; MAIN is the one that is read).
 No estimate changes.
 
-`explained`: what is left of the excess ahead of the SDC (womdcut.other_trips, for D4's main rows, `added`, and those of all followers, `by_place`)
+`explained`: what is left of the excess ahead of the SDC (womdcut.other_trips), in three sets of rows: D4's main comparison (`added`), all followers with their
+place along the road (`by_place`), and D5's model of the lane (`lane`)
   habit    at equal habit: how often the SDC takes the lane of a follower on its other trips past that place
   speeds   at equal speeds: H1's bands hold the gap and the cutter's speed, not the follower's, and a driver who passes a slower vehicle may move in
            ahead of it whoever drives there
-  habit_and_speeds, with both. Each comes with its change against `own_lane`, the model without them; READ is the one that decides (case), for the SDC and
-           for the human followers ahead in its lane (`own_ahead`)
+  room     with equal room ahead of the followers: a vehicle that wants to drive slower has more of it, and drivers move into room (s66)
+  habit_and_speeds, speeds_and_room, all. Each comes with its change against the model without them; `case`: the reading of each set of rows, from the models
+           other_trips.READ and the outcome READ (not on the validation split, where the habit is known too badly)
   nothing  the model before anything is held, which must equal those on file
-  remains  development subset: how much of a liking for the lanes of the SDC stays in the odds ratio at equal habit, by simulated cut-ins
-`speeds`: how the SDC drives
-  between     the speed of the SDC and of the human followers beside it, over all instants with both (near rows outside junctions)
+  habit_in_classes, all_in_curves  other forms of the covariates
+  apart, all_apart                 in `by_place`: the SDC at the instants with a human beside it and at the others by itself
+  remains  development subset: how much of a liking for the lanes of the SDC stays in the odds ratios at equal habit, by simulated cut-ins
+`streets_of_the_development_subset`: how many segments of the confirmation part lie on streets that the development subset has too
+`driving`: how the SDC drives
+  between     its speed and the room ahead of it, and those of the human followers beside it, over all instants with both (near rows outside junctions); a
+              vehicle that is not on record cannot be ahead, so also the share with nobody on record within beside.FAR, and the room where both have somebody
   registered  `added` with the covariates of the registered hazard model (s45): those of its total model, as on file, and those of its direct one, which
               holds the closing speed and both accelerations as well (FASTER)
 
+The tables of --link must be those of prereg/street_tables.json, for every sample.
 --parts N: only the first N stored parts, a trial that writes nothing (development subset only).
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
 import json
 import math
@@ -48,9 +56,11 @@ ON_FILE = {"dev": ("confirmatory.json", "lane_match.json", "cutin_checks.json"),
 SPLIT = sample.split() if hasattr(sample, "split") else "training_20s"        # the guard of the confirmation part (tag prereg-v1) has no split()
 CELLS, MAIN = (100, 250, 500, 1000), 250                                    # m
 TOL = 1e-6                                                                   # of an estimate and of a standard error, against those on file
+PINNED = paths.CODE / "prereg" / "street_tables.json"                        # the sha256 of the tables of --link
 OUTCOMES = ("completed", "attempts")
 LANE = ("lane", "beyond_the_lane", "sdc_vs_beside")
-READ = ("by_place", "completed")                                             # the rows and the outcome by which `explained` is read
+READ = "completed"                                                           # the outcome by which `explained` is read
+READS = {"added": ("added", "sdc"), "by_place": ("by_place", "sdc"), "lane": ("lane", "lane")}       # rows and ratio
 FASTER = ("closing_lag", "a_f", "a_c_f")                                     # of s45: v_F - v_C and the accelerations of F and C, in DIRECT but not in TOTAL
 
 
@@ -63,6 +73,17 @@ def _script(name: str):
 
 def link_file(split: str) -> Path:
     return paths.DERIVED / "streets" / f"{split}.parquet"
+
+
+def pinned(split: str) -> dict[str, str]:
+    """The sha256 of the two tables of a split; SystemExit if they are not those of PINNED: a wrong table would show in no estimate over segments."""
+    out, want = {}, json.loads(PINNED.read_text())
+    for p in (link_file(split), link_file(f"{split}_path")):
+        with open(p, "rb") as fh:
+            out[p.name] = hashlib.file_digest(fh, "sha256").hexdigest()
+    if out != {k: want.get(k) for k in out}:
+        raise SystemExit(f"{', '.join(out)} are not the tables that {PINNED.name} holds")
+    return out
 
 
 def units(split: str, uids: np.ndarray) -> dict[str, pd.Series]:
@@ -80,6 +101,20 @@ def of_the_streets(unit: pd.Series, uids: np.ndarray) -> dict:
     return {"units": len(n), "others_on_the_unit_of_a_segment": round(float((n ** 2).sum() / n.sum() - 1), 2), "largest": int(n.max())}
 
 
+def shared_streets(known: pd.DataFrame) -> dict | None:
+    """Of the segments of training_20s outside the development subset, the share whose stretch of street also holds development segments, by CELLS, and the median
+    number of those. From the tables of the streets alone. known: drives.components()."""
+    if SPLIT != "training_20s":
+        return None
+    d, dev = pd.read_parquet(link_file(SPLIT)), known.set_index("uid")["dev"]
+    dev, out = dev.reindex(d["uid"]).to_numpy(bool), {}
+    for c in CELLS:
+        there = streets.stretches(d, float(c)).reindex(d["uid"]).to_numpy()
+        n = pd.Series(dev.astype(int)).groupby(there).sum().reindex(there[~dev]).to_numpy()
+        out[f"street_{c}_m"] = {"share": round(float((n > 0).mean()), 4), "median": float(np.median(n))}
+    return out
+
+
 def registered(s50, h1: list[tuple[np.ndarray, dict]], events: dict[str, pd.DataFrame], unit: pd.Series) -> dict:
     """H1 to H5 as s50 has them, clustered by unit: H1 by a bootstrap over the units, H2 to H5 by least squares."""
     uids, parts = np.concatenate([u for u, _ in h1]), [p for _, p in h1]
@@ -91,8 +126,10 @@ def registered(s50, h1: list[tuple[np.ndarray, dict]], events: dict[str, pd.Data
     draws: list[float] = []
     r = s50.s46.mh_combine([whole], s50.BOOT, draws_out=draws)
     lb = np.log(np.asarray(draws))
+    inf = whole["num"] / whole["num"].sum() - whole["den"] / whole["den"].sum()                         # what each unit adds to the log, to first order
     cutter, headway, follower = (events[k].assign(uid=events[k]["uid"].astype(np.int64).map(unit)) for k in ("human_cutter", "hc", "human_follower"))
-    return s50.decide({"H1": {"estimate": r["log_odds_ratio"], "se": float(np.std(lb[np.isfinite(lb)], ddof=1))},
+    first = {"se_linear": math.sqrt(len(inf) / (len(inf) - 1) * np.square(inf).sum())}
+    return s50.decide({"H1": {"estimate": r["log_odds_ratio"], "se": float(np.std(lb[np.isfinite(lb)], ddof=1)), **first},
                        "H2": s50.ols(cutter, "follower_is_sdc", "response"), "H3": s50.ols(cutter, "follower_is_sdc", "f_min_after"),
                        "H4": s50.ols(headway, "follower_is_sdc", "open_3", thw0="thw_0"), "H5": s50.ols(follower, "cutter_is_sdc", "response")})
 
@@ -108,12 +145,12 @@ def alike(acc: dict, near: dict, unit: pd.Series) -> dict:
     return out
 
 
-def both_speeds(s55, rows: pd.DataFrame, x: pd.DataFrame) -> pd.DataFrame:
-    """uid, a, b: the speed of the SDC and the mean of those of the human followers beside it at each instant of a part with both."""
-    i = ((x["junction"] == 0) & (x["near"] == 1)).to_numpy()
-    d = x[i].assign(speed=rows["v_f"].to_numpy(float)[i], follower_id=rows["follower_id"].to_numpy()[i], step=np.rint(x["t"].to_numpy(float) * 10).astype(np.int64)[i])
+def with_both(s55, x: pd.DataFrame, column: str) -> pd.DataFrame:
+    """uid, a, b: a column (`speed`, `gap`) of the SDC and the mean of those of the human followers beside it at each instant of a part with both."""
+    d = x[((x["junction"] == 0) & (x["near"] == 1)).to_numpy()]
+    d = d.assign(step=np.rint(d["t"].to_numpy(float) * 10).astype(np.int64))
     d["now"], sdc = d.groupby(["uid", "step"]).ngroup(), (d["sdc"] == 1).to_numpy()
-    return s55.by_instant(d, sdc, lfl.followers(d, "beside_sdc") & ~sdc, "speed")
+    return s55.by_instant(d, sdc, lfl.followers(d, "beside_sdc") & ~sdc, column)
 
 
 def with_covariates(main: pd.DataFrame, weigh: tuple[np.ndarray, np.ndarray], outcome: str) -> dict:
@@ -124,42 +161,49 @@ def with_covariates(main: pd.DataFrame, weigh: tuple[np.ndarray, np.ndarray], ou
     d = main.iloc[i]
     x = np.column_stack([sdc[i], *lfl.band_columns(d["band"].to_numpy(np.int64)), d[[*lfl.COVARIATES, *FASTER]].to_numpy(float)]).astype(float)
     fits = [clogit.fit(z, np.ones(len(i)), (event * w)[i], now[i], d["unit"].to_numpy(), each=True) for z in (x[:, :-len(FASTER)], x)]
-    total, direct = map(lfl.coefficient, fits)
-    if total["log_odds_ratio"] is None or direct["log_odds_ratio"] is None:
-        return {"total": total, "direct": direct, "above_the_total": None}
-    off = np.subtract(*(clogit.moves(f["score"], f["information"], np.arange(len(f["score"])))[0][:, 0] for f in fits))
-    return {"total": total, "direct": direct, "above_the_total": {"log": direct["log_odds_ratio"] - total["log_odds_ratio"], "se": math.sqrt((len(off) - 1) / len(off) * (off ** 2).sum())}}
+    return {**{k: other_trips.level(f, 0) for k, f in zip(("total", "direct"), fits, strict=True)}, "above_the_total": other_trips.change(*fits[::-1], 0, 0)}
 
 
-def explained(c: other_trips.Trips, unit: dict[str, pd.Series]) -> dict:
-    """What is left of the excess at equal habit, at equal speeds, and at both, over each of the units, and the cases of the reading: of the SDC and of the
-    human followers ahead in its lane."""
-    over = {k: {o: {rows: c.models(rows, o, u) for rows in other_trips.ROWS} for o in OUTCOMES} for k, u in unit.items()}
-    read = [v[READ[1]][READ[0]] for v in over.values()]
-    return {"habits": c.habits(), "over": over, "case": {of: {m: other_trips.case(read, m, of) for m in other_trips.OF} for of in ("sdc", "own_ahead")}}
+def explained(c: other_trips.Trips, unit: dict[str, pd.Series], lane: dict[str, pd.DataFrame], weigh: dict) -> dict:
+    """What is left of the excess at equal habit, speeds and room, over each of the units, in D4's main comparison, by place and in D5's model of the lane, and
+    the cases of the reading. lane: the rows of the last by unit; weigh: their curves."""
+    over = {k: {o: {**{rows: c.models(rows, o, u) for rows in other_trips.ROWS}, "lane": other_trips.lane_models(lane[k], weigh, o)} for o in OUTCOMES} for k, u in unit.items()}
+    cases = {k: other_trips.case([v[READ][rows] for v in over.values()], of) for k, (rows, of) in READS.items()}
+    return {"habits": c.habits(), "over": over, **({} if sample.name() == "validation" else {"case": cases})}
+
+
+def off(r: dict, old: dict, names: tuple[str, str] = ("log_odds_ratio", "se")) -> bool:
+    """Whether the estimate or the standard error of r is missing or not that of `old`."""
+    return any(r.get(k) is None or not abs(r[k] - old[k]) <= TOL for k in names)
 
 
 def differs(res: dict, h: dict, lane: dict, before: dict) -> list[str]:
     """What is not as on file when the segments are the units. h: s50's hypotheses; lane: s54's result; before: of explained(), over segments."""
-    bad = [k for k, r in res["registered"].items() if abs(r["estimate"] - h[k]["estimate"]) > TOL or abs(r["se"] - h[k]["se"]) > TOL]
+    bad = [k for k, r in res["registered"].items() if off(r, h[k], ("estimate", "se"))]
     for o in OUTCOMES:
         old = {"added": lane["main"][o], "by_place": lane["lanes_to_the_kerb"][o]["along_the_road"], **{k: lane["together"]["ahead"]["map"][o][k] for k in LANE}}
-        new = [*res["alike"][o].items(), *((k, before[o][k]["nothing"]["sdc"]) for k in ("added", "by_place"))]
-        bad += [f"{k} ({o})" for k, r in new if r["log_odds_ratio"] is None or any(abs(r[v] - old[k][v]) > TOL for v in ("log_odds_ratio", "se"))]
+        new = [*res["alike"][o].items(), *((k, before[o][k]["nothing"]["sdc"]) for k in ("added", "by_place")), *((k, before[o]["lane"]["nothing"][k]) for k in LANE)]
+        bad += [f"{k} ({o})" for k, r in new if off(r, old[k])]
     return bad
 
 
 def total_differs(registered: dict, checks: dict) -> list[str]:
     """The outcomes for which `added` with the covariates of the total model is not as in s46's file (D4's conditional_logit_adjusted)."""
     old = checks["post_hoc_h1_like_for_like"]["designs"]["outside_junctions"]["beside_sdc"]
-    return [f"added with covariates ({o})" for o, r in registered.items()
-            if r["total"]["log_odds_ratio"] is None or any(abs(r["total"][v] - old[o]["conditional_logit_adjusted"][v]) > TOL for v in ("log_odds_ratio", "se"))]
+    return [f"added with covariates ({o})" for o, r in registered.items() if off(r["total"], old[o]["conditional_logit_adjusted"])]
+
+
+def write(out_file: Path, res: dict) -> None:
+    """The whole file or none: one that is cut off would stand in the way of a frozen run that is started again."""
+    part = out_file.with_suffix(".part")
+    part.write_text(json.dumps(sample.stamp(res), indent=1))
+    part.replace(out_file)
 
 
 def growth(by_unit: dict) -> dict:
-    """The standard errors over each unit against those over segments."""
+    """The standard errors over each unit against those over segments; for H1 the linear ones, because the bootstrap has a noise of its own (some 2%)."""
     def errors(r: dict) -> dict:
-        return {**{k: v["se"] for k, v in r["registered"].items()}, **{f"{k} ({o})": v["se"] for o in OUTCOMES for k, v in r["alike"][o].items()}}
+        return {**{k: v.get("se_linear", v["se"]) for k, v in r["registered"].items()}, **{f"{k} ({o})": v["se"] for o in OUTCOMES for k, v in r["alike"][o].items()}}
 
     one = errors(by_unit["segment"])
     return {name: {k: round(v / one[k], 3) for k, v in errors(r).items() if v and one[k] and math.isfinite(v)} for name, r in by_unit.items() if name != "segment"}
@@ -171,6 +215,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--link", default=None)
     a = ap.parse_args(argv)
     if a.link:                                                              # maps and the SDC's own place alone, of every segment of the split
+        if link_file(a.link).exists():
+            raise SystemExit(f"{link_file(a.link)} exists")
         link_file(a.link).parent.mkdir(parents=True, exist_ok=True)
         d = streets.table(a.link)
         d.to_parquet(link_file(a.link))
@@ -181,13 +227,13 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if a.parts is not None and sample.name() != "dev":
         raise SystemExit("--parts is for the development subset")
-    out_file = sample.output_file("street_errors.json")                     # refuses before any work if a frozen result exists
+    out_file, tables = sample.output_file("street_errors.json"), pinned(SPLIT)          # refuses before any work if a frozen result exists
     s50 = _script("s50_confirmatory")
     s46, index, known = s50.s46, store.read_index(SPLIT), drives.components(SPLIT)
     unit = units(SPLIT, known.loc[sample.keep(known["dev"].to_numpy()), "uid"].to_numpy(np.int64))
     tell, count = lane_match.from_store(index), kerb.from_store(index)
     s55 = _script("s55_lane_yardstick")
-    acc, near, h1, pace = {}, {}, [], []
+    acc, near, h1, driving = {}, {}, [], {k: [] for k in ("speed_m_s", "room_ahead_m", "nobody_ahead_on_record", "room_ahead_where_both_have_somebody_m")}
     files, filters = s46.s45._paths()
     if isinstance(filters, bool):                                           # the branch of the frozen code: the flag of the subset, not the filter
         filters = [("dev", "==", filters)]
@@ -196,33 +242,38 @@ def main(argv: list[str] | None = None) -> int:
         h1.append((pd.unique(rows["uid"]).astype(np.int64), s46.mh_segments(rows)))
         raw, att, rec = s46.companions(path, filters)
         x = s46.alike(rows, raw, att, rec, s46.lane_changes(path))
-        lane_match.collect(acc, x.assign(follower_id=rows["follower_id"].to_numpy(), **{k: rows[k].to_numpy(float) for k in FASTER}), rec, tell)
-        pace.append(both_speeds(s55, rows, x))
+        more = {"follower_id": rows["follower_id"].to_numpy(), "speed": rows["v_f"].to_numpy(float), "gap": beside.room_ahead(rows, rec), **{k: rows[k].to_numpy(float) for k in FASTER}}
+        wide = x.assign(**more)
+        lane_match.collect(acc, wide, rec, tell)
+        nobody = wide["gap"] >= beside.FAR
+        for v, (of, column) in zip(driving.values(), ((wide, "speed"), (wide, "gap"), (wide.assign(nobody=nobody.astype(float)), "nobody"), (wide[~nobody], "gap")), strict=True):
+            v.append(with_both(s55, of, column))
         beside.collect(near, rows, x, rec, count)
     ev = s50.s44.measure(s50.s43.load())
     cutter = ev[~ev["is_sdc"]].assign(follower_is_sdc=lambda z: z["lag_is_sdc"])
     events = {"human_cutter": cutter, "human_follower": ev[~ev["lag_is_sdc"]].assign(cutter_is_sdc=lambda z: z["is_sdc"]),
               "hc": s50.s48.measure(cutter[[c for c in cutter.columns if c not in ("a_before", "a_during", "response")]])}
     by_unit = {name: {"registered": registered(s50, h1, events, u), "alike": alike(acc, near, u)} for name, u in unit.items()}
-    uids, pace, main_unit = np.concatenate([u for u, _ in h1]), pd.concat(pace), f"street_{MAIN}_m"
+    uids, driving, main_unit = np.concatenate([u for u, _ in h1]), {k: pd.concat(v) for k, v in driving.items()}, f"street_{MAIN}_m"
     two = {k: unit[k] for k in ("segment", main_unit)}
-    weigh = lane_match.curves(acc["records"], "main")
-    speeds = {"between": {k: s55.difference(pace.assign(uid=pace["uid"].map(u))) for k, u in two.items()},
-              "registered": {k: {o: with_covariates(lane_match.frames(acc, u)["main"], weigh, o) for o in OUTCOMES} for k, u in two.items()}}
+    weigh, frames = {k: lane_match.curves(acc["records"], k) for k in lane_match.SOURCES}, {k: lane_match.frames(acc, u) for k, u in two.items()}
+    between = {name: {k: {"units" if m == "segments" else m: v for m, v in s55.difference(d.assign(uid=d["uid"].map(u))).items()} for k, u in two.items()} for name, d in driving.items()}
+    registered_ones = {k: {o: with_covariates(f["main"], weigh["main"], o) for o in OUTCOMES} for k, f in frames.items()}
     trips = other_trips.Trips(near, pd.read_parquet(link_file(f"{SPLIT}_path")), pd.read_parquet(link_file(SPLIT)), known.set_index("uid")["drive"])
-    what = explained(trips, two)
+    lane = trips.held(frames["segment"]["together"])
+    what = explained(trips, two, {k: lane.assign(unit=f["together"]["unit"]) for k, f in frames.items()}, weigh)
     if sample.name() == "dev":                                             # simulated cut-ins: how much of a liking for the lanes of the SDC the habit takes out
-        what["remains"] = {rows: trips.remains(rows) for rows in other_trips.ROWS}
+        what["remains"] = {o: {**{rows: trips.remains(rows, o) for rows in other_trips.ROWS}, **trips.remains_in_the_lane(lane, weigh, o)} for o in OUTCOMES}
     res = {"note": sample.describe() + "; post hoc, deviations D6 and V4", "main_unit": main_unit,
-           "units": {name: of_the_streets(u, uids) for name, u in unit.items()}, "growth_of_the_standard_errors": growth(by_unit), "over": by_unit,
-           "explained": what, "speeds": speeds}
+           "units": {name: of_the_streets(u, uids) for name, u in unit.items()}, "streets_of_the_development_subset": shared_streets(known),
+           "growth_of_the_standard_errors": growth(by_unit), "over": by_unit, "explained": what,
+           "driving": {"between": between, "registered": registered_ones}, "street_tables_sha256": tables}
     if a.parts is None:
         here = paths.CODE / "results" / sample.name()
         files = [json.loads((here / name).read_text()) for name in ON_FILE[sample.name()]]
-        if bad := differs(by_unit["segment"], files[0]["hypotheses"], files[1], what["over"]["segment"]) + total_differs(speeds["registered"]["segment"], files[2]):
+        if bad := differs(by_unit["segment"], files[0]["hypotheses"], files[1], what["over"]["segment"]) + total_differs(registered_ones["segment"], files[2]):
             raise SystemExit(f"not as on file: {', '.join(bad)}. Nothing is shown or written.")
-        with open(out_file, "w") as fh:
-            json.dump(sample.stamp(res), fh, indent=1)
+        write(out_file, res)
     print(json.dumps(res, indent=1))
     return 0
 

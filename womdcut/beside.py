@@ -22,17 +22,21 @@ ESTIMATORS  (rows, lanes): conditional logit within the instant (womdcut.clogit)
             Without the lanes these are the estimates of like_for_like, from the instants with followers at two places. With them an instant also
             counts if its followers are at one place but in lanes of two CLASSES: it tells the odds of the lanes, not those of the reference vehicle.
             One whose followers are at one place and in one class, though in different lanes of the map, does not count, nor do its cut-ins in entered().
-SPEEDS HELD  each of them also with the speeds of the follower and of the cutter held constant: the cutter's own, and the follower's less the cutter's with one
-            slope where the follower is faster and one where it is slower. A driver who passes a slower vehicle and moves in ahead of it does so whoever
-            drives there, and H1's bands hold the gap and the cutter's speed only. How fast the reference vehicle drives is a part of how it is driven,
-            so the estimate without these speeds is not wrong for leaving them out: the two answer different questions.
+HELD        each of them also with what the follower does at that instant held constant. `speeds`: the cutter's own, and the follower's less the cutter's with one
+            slope where the follower is faster and one where it is slower. `speeds_and_room`: also the room from the follower to the vehicle ahead of it, by the
+            distance, by its log, and by whether there is none on record within FAR. A driver who passes a slower vehicle and moves in ahead of it does
+            so whoever drives there, and H1's bands hold the gap and the cutter's speed only; and a vehicle that wants to drive slower has more room
+            ahead of it, into which drivers move. In simulated traffic in which nobody knows the reference vehicle the speeds alone leave most of what
+            such a wish does to its odds ratio, and the speeds with the room take it out (scripts/s66_slower_simulation.py). How the reference vehicle
+            is driven is a part of it, so the estimate without them is not wrong for leaving them out: the two answer different questions.
 OUTCOMES    those of like_for_like, e.g. `completed` and `attempts`.
 
     acc = {}
     for each part of whole scenarios:   collect(acc, rows, x, records, count)
     c = Comparison(acc, cluster, stretch, days)     standard errors over the units `cluster` (e.g. days) and, if given, over stretches of road as well
         .odds(estimator, outcome)               the odds ratio, the odds of the CLASSES against two lanes to the kerb, and the cut-ins behind it
-        .at_equal_speeds(estimator, outcome)    the odds ratio with the speeds held, and by how much it differs from the one without
+        .at_equal_speeds(estimator, outcome)    the odds ratio with the speeds held, and by how much it differs from the one without; with room=True the
+                                                room ahead of the follower as well
         .by_band(estimator, outcome)            the odds ratio in each band of the cutter's speed, and in each band of the lag gap
         .without_one_unit(estimator, outcome)   the smallest and the largest when one unit of `cluster` is left out, or one stretch of road
         .lanes()                                how the reference vehicle and those beside it are spread over the CLASSES
@@ -65,9 +69,10 @@ GAPS = ("below_5_m", "5_to_10_m", "10_to_20_m", "20_to_40_m", "above_40_m")     
 FAR, LONG, SLOW = 100.0, 10.0, 1.0       # m and s: the gap and the headway ahead of a follower count as at most this; m/s: the least speed in a headway
 HOW = {"speed_m_s": "speed", "gap_ahead_m": "gap", "headway_s": "headway"}
 FASTER, FINE = 10.0, 0.5                 # m/s: the follower's speed less the cutter's counts as at most this, either way, and in steps of FINE
-OWN = 36                                 # m/s: codes of the cutter's speed, in steps of 1 m/s
-PACES = (int(2 * FASTER / FINE) + 1) * OWN                                           # codes of both in counted()
-PACE = ("follower_faster", "follower_slower", "cutter")                              # its columns: the difference above 0 and below 0, the cutter's speed
+FASTEST = 35.0                           # m/s: the cutter's speed counts as at most this, and in steps of 1 m/s
+PACE = ("follower_faster", "follower_slower", "cutter")                              # the columns of the speeds: the difference above 0 and below 0, the cutter's speed
+ROOM = ("room", "room_log", "room_free")                                             # of the room ahead of the follower, in steps of 1 m: each 10 m of it, its log, none ahead
+HELD = {"": (), "speeds": PACE, "speeds_and_room": (*PACE, *ROOM)}
 KEPT = ["uid", "step", "sdc", "y", "group", "cell", "lon", "lat", "need", "line", "touch", "reach", "inside", "band", "lag_gap", "v_c", "vb"]
 
 
@@ -92,13 +97,24 @@ def near_rows(rows: pd.DataFrame, x: pd.DataFrame, records: pd.DataFrame, count:
         i[i] = (np.bincount(now, weights=event) > 0)[now]
     d, rows = d[i], rows[i]
     lanes = np.asarray(count(rows[["uid", "t", "follower_id", "lane_b"]]), dtype=np.int64)
-    length = {who: ar.tracked(rows, records, who)["length"].to_numpy(float) for who in ("follower", "cutter")}
-    # from the follower to the vehicle ahead of it in its lane: the cutter's gaps to both and its own length
-    gap = np.where(rows["has_lead"].to_numpy() == 1, (rows["lag_gap"] + rows["lead_gap"]).to_numpy(float) + length["cutter"], FAR).clip(max=FAR)
-    speed = rows["v_f"].to_numpy(float)
-    more = {"follower": rows["follower_id"].to_numpy(), "length": length["follower"], "speed": speed, "gap": gap, "headway": (gap / np.maximum(speed, SLOW)).clip(max=LONG),
+    length = ar.tracked(rows, records, "follower")["length"].to_numpy(float)
+    gap, speed = room_ahead(rows, records), rows["v_f"].to_numpy(float)
+    more = {"follower": rows["follower_id"].to_numpy(), "length": length, "speed": speed, "gap": gap, "headway": (gap / np.maximum(speed, SLOW)).clip(max=LONG),
             "lane": rows["lane_b"].to_numpy(np.int64), "lanes": lanes, "kerb": np.minimum(lanes, KERB - 1)}
     return d[KEPT].assign(**more)[lanes >= 0].reset_index(drop=True)
+
+
+def room_ahead(rows: pd.DataFrame, records: pd.DataFrame) -> np.ndarray:
+    """m from the follower of each opportunity row to the vehicle ahead of it in its lane, at most FAR: the cutter's gaps to both and its own length."""
+    length = ar.tracked(rows, records, "cutter")["length"].to_numpy(float)
+    return np.where(rows["has_lead"].to_numpy() == 1, (rows["lag_gap"] + rows["lead_gap"]).to_numpy(float) + length, FAR).clip(max=FAR)
+
+
+def driven(x: pd.DataFrame) -> dict[str, np.ndarray]:
+    """The columns PACE and ROOM of rows with the `speed` of the follower and the `gap` ahead of it, and the speed of the cutter, v_c."""
+    faster = np.rint((x["speed"] - x["v_c"]).to_numpy(float).clip(-FASTER, FASTER) / FINE) * FINE
+    cutter, room = np.rint(x["v_c"].to_numpy(float)).clip(0.0, FASTEST), np.rint(x["gap"].to_numpy(float).clip(max=FAR))
+    return dict(zip(HELD["speeds_and_room"], (faster.clip(min=0.0), faster.clip(max=0.0), cutter, room / 10, np.log(np.maximum(room, 1.0)), (room >= FAR).astype(float)), strict=True))
 
 
 # ---- the estimates ------------------------------------------------------------------------------------------
@@ -121,24 +137,25 @@ class Comparison:
                              lane=pd.MultiIndex.from_arrays([city[of_row], x["lane"]]).factorize()[0])
         self.beside, self.outcomes = lfl.followers(self.rows, "beside_sdc"), lfl.outcomes(self.rows, *rl.weights(self.rows, *rl.curves(acc["records"])))
 
-    def counted(self, estimator: str, outcome: str, among: np.ndarray | None = None, band: np.ndarray | None = None, speeds: bool = False) -> dict:
-        """counted() for the rows of an estimator, or those `among` them; band: other bands than H1's own for the rows; speeds: counted by them as well."""
+    def counted(self, estimator: str, outcome: str, among: np.ndarray | None = None, band: np.ndarray | None = None, held: str = "") -> dict:
+        """counted() for the rows of an estimator, or those `among` them; band: other bands than H1's own for the rows; held: of HELD, counted by it as well."""
         event, weight, risk = self.outcomes[outcome]
         i = risk & self.beside if ESTIMATORS[estimator][0] == "beside" else risk.copy()
         if among is not None:
             i &= among
         x = self.rows if band is None else self.rows.assign(band=band)
-        return counted(x[i], event[i], weight[i], ESTIMATORS[estimator][1], speeds)
+        return counted(x[i], event[i], weight[i], ESTIMATORS[estimator][1], held)
 
     def odds(self, estimator: str, outcome: str = "completed", among: np.ndarray | None = None, band: np.ndarray | None = None) -> dict:
         return fit(self.counted(estimator, outcome, among, band), ESTIMATORS[estimator][1], self.roads)
 
-    def at_equal_speeds(self, estimator: str, outcome: str = "completed") -> dict:
-        """The odds ratio with SPEEDS HELD, with its slopes, and by how much its log is above the one without: the difference of two estimates from the
-        same rows, with the standard errors of the one-step jackknife (clogit.moves) over the units of `cluster` and over the stretches of road; `se` is
-        the larger one."""
-        t, lanes = self.counted(estimator, outcome, speeds=True), ESTIMATORS[estimator][1]
-        both, out = [{k: v for k, v in t.items() if k not in PACE}, t], fit(t, lanes, self.roads)
+    def at_equal_speeds(self, estimator: str, outcome: str = "completed", room: bool = False) -> dict:
+        """The odds ratio with the speeds HELD, or these and the room, with their slopes, and by how much its log is above the one without: the difference of two
+        estimates from the same rows, with the standard errors of the one-step jackknife (clogit.moves) over the units of `cluster` and over the
+        stretches of road; `se` is the larger one."""
+        what = "speeds_and_room" if room else "speeds"
+        t, lanes = self.counted(estimator, outcome, held=what), ESTIMATORS[estimator][1]
+        both, out = [{k: v for k, v in t.items() if k not in HELD[what]}, t], fit(t, lanes, self.roads)
         without = fit(both[0], lanes, self.roads)["log_odds_ratio"]
         if without is None or out["log_odds_ratio"] is None:
             return {**out, "above_the_one_without": None}
@@ -207,21 +224,19 @@ def lanes(x: pd.DataFrame) -> dict:
                for name, k in ((name, x.loc[x["sdc"] == v, "kerb"]) for v, name in rl.KINDS)}}
 
 
-def counted(x: pd.DataFrame, event: np.ndarray, weight: np.ndarray, lanes: str = "other_days", speeds: bool = False) -> dict:
+def counted(x: pd.DataFrame, event: np.ndarray, weight: np.ndarray, lanes: str = "other_days", held: str = "") -> dict:
     """The rows x (with `now` and `unit`) counted by instant, place along the road, class of the lane and bands (like_for_like.table), and for `other_days`
-    (see ESTIMATORS) also by `lane` and `day`; with `speeds` also by the columns PACE, which fit() then holds constant."""
+    (see ESTIMATORS) also by `lane` and `day`; with `held` also by the columns HELD[held], which fit() then holds constant."""
     what = lfl.places(x) * KERB + (0 if lanes == "none" else x["kerb"].to_numpy(np.int64))
-    lane, day = (x[k].to_numpy(np.int64) if lanes == "other_days" else np.zeros(len(x), dtype=np.int64) for k in ("lane", "day"))
-    days, pace = int(day.max(initial=0)) + 1, np.zeros(len(x), dtype=np.int64)
-    if speeds:
-        faster = np.rint(((x["speed"] - x["v_c"]).to_numpy(float).clip(-FASTER, FASTER) + FASTER) / FINE).astype(np.int64)
-        pace = faster * OWN + np.rint(x["v_c"].to_numpy(float)).astype(np.int64).clip(0, OWN - 1)
-    code = ((lane * days + day) * PACES + pace) * KINDS + what * lfl.BANDS + x["band"].to_numpy(np.int64)
-    t = lfl.table(x["now"].to_numpy(np.int64), code, what, event, weight, x["unit"].to_numpy(np.int64))
-    pace, place = t["kind"] // KINDS % PACES, t["kind"] // KINDS // PACES
-    faster = pace // OWN * FINE - FASTER
-    held = dict(zip(PACE, (faster.clip(min=0.0), faster.clip(max=0.0), (pace % OWN).astype(float)), strict=True)) if speeds else {}
-    return {**t, "kind": t["kind"] % KINDS, "lane": place // days, "day": place % days, **held}
+    by = {k: x[k].to_numpy(np.int64) if lanes == "other_days" else np.zeros(len(x), dtype=np.int64) for k in ("lane", "day")}
+    if held:
+        by |= {k: v for k, v in driven(x).items() if k in HELD[held]}
+    # one number for each combination that occurs, in their order: no more than there are rows, so that the codes fit into 64 bits
+    number = pd.DataFrame(by).groupby(list(by), dropna=False).ngroup().to_numpy(np.int64)
+    first = np.unique(number, return_index=True)[1]
+    t = lfl.table(x["now"].to_numpy(np.int64), number * KINDS + what * lfl.BANDS + x["band"].to_numpy(np.int64), what, event, weight, x["unit"].to_numpy(np.int64))
+    row = first[t["kind"] // KINDS]
+    return {**t, "kind": t["kind"] % KINDS, **{k: v[row] for k, v in by.items()}}
 
 
 def entered(t: dict, odds: np.ndarray) -> np.ndarray:
@@ -285,7 +300,7 @@ def through_other_days(t: dict, x: np.ndarray, first: dict, r: dict) -> Callable
 class Model(NamedTuple):
     fit: dict                                                # of clogit, with the score and the information of each unit
     of_lane: list[tuple[str, int]]                           # its columns after those of the reference vehicle: (where, class), then
-    pace: list[str]                                          # the speeds held
+    held: list[str]                                          # the columns of HELD
     through: Callable[[np.ndarray], np.ndarray] | None       # through_other_days(), for the estimators with that covariate
     gain: float | None                                       # and what it adds to the log likelihood
 
@@ -293,16 +308,16 @@ class Model(NamedTuple):
 def solve(t: dict, lanes: str, parts: list[np.ndarray]) -> Model:
     """The model of the rows counted() with an odds ratio of the reference vehicle in each of `parts` of them, its first columns; lanes: see ESTIMATORS."""
     place, kerb, where = t["kind"] // (lfl.BANDS * KERB), t["kind"] // lfl.BANDS % KERB, lane_places(t, lanes)
-    of_lane, pace = [(name, k) for name in where for k in range(KERB) if k != TWO], [k for k in PACE if k in t]
-    columns = [*((place == 0) & i for i in parts), *(where[name] & (kerb == k) for name, k in of_lane), *(t[k] for k in pace),
+    of_lane, held = [(name, k) for name in where for k in range(KERB) if k != TWO], [k for k in HELD["speeds_and_room"] if k in t]
+    columns = [*((place == 0) & i for i in parts), *(where[name] & (kerb == k) for name, k in of_lane), *(t[k] for k in held),
                *(place == p for p in range(2, PLACED) if (place == p).any()), *lfl.band_columns(t["kind"] % lfl.BANDS)]
     x = np.column_stack(columns).astype(float)
     r = clogit.fit(x, t["n"], t["d"], t["stratum"], t["unit"], each=True)
     if lanes != "other_days" or not r["converged"]:
-        return Model(r, of_lane, pace, None, None)
+        return Model(r, of_lane, held, None, None)
     x, first = np.column_stack([x, entered(t, np.exp(x @ r["beta"]))]), r
     r = clogit.fit(x, t["n"], t["d"], t["stratum"], t["unit"], each=True)
-    return Model(r, of_lane, pace, through_other_days(t, x, first, r) if r["converged"] else None, r["log_likelihood"] - first["log_likelihood"])
+    return Model(r, of_lane, held, through_other_days(t, x, first, r) if r["converged"] else None, r["log_likelihood"] - first["log_likelihood"])
 
 
 def lane_places(t: dict, lanes: str) -> dict[str, np.ndarray]:
@@ -333,8 +348,8 @@ def fit_parts(t: dict, lanes: str, parts: list[np.ndarray], roads: int = 1) -> l
     more = {"lanes_to_the_kerb": odds.get("", odds)} if len(parts) == 1 and odds else {}
     if more and m.gain is not None:                            # the odds rise with this power of the ratio in entered(); gain: in the log likelihood
         more["other_days"] = {"power": round(float(r["beta"][-1]), 4), "gain": round(m.gain, 4)}
-    if m.pace and len(parts) == 1:                             # what one m/s more does to the odds
-        more["speeds"] = {k: coefficient(r, len(parts) + len(m.of_lane) + j) for j, k in enumerate(m.pace)}
+    if m.held and len(parts) == 1:                             # what one m/s more does to the odds, and 10 m more room ahead of the follower
+        more["held"] = {k: coefficient(r, len(parts) + len(m.of_lane) + j) for j, k in enumerate(m.held)}
     return [{**coefficient(r, j), **h, **more} for j, h in enumerate(held)]
 
 
