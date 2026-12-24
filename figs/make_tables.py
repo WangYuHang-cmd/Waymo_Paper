@@ -1,4 +1,4 @@
-"""Tables I-V of the manuscript and S1-S6 of its supplement as LaTeX. Every number is a macro \\nv{key} of paper/numbers.tex.
+"""Tables I-V of the manuscript and S1-S9 of its supplement as LaTeX. Every number is a macro \\nv{key} of paper/numbers.tex.
 
     python figs/make_tables.py            # write paper/tables/*.tex
     python figs/make_tables.py --check    # write nothing; exit 1 if a table is stale or uses an unknown key
@@ -8,7 +8,8 @@ wording (captions, row labels, notes and all of Table I) belongs to the manuscri
 repository, and is read from paper/tables/table_text.toml; without that file there is nothing to do.
 A key must be an entry of paper_numbers.build(). The only exception are the post hoc keys (deviations D3 to D5, V1 to V3) and those of the external
 plan whose results do not exist yet: they are listed, print as ??key?? in the PDF, and need no new run of this script once
-paper_numbers.py has found them. The tables need the packages booktabs and array.
+paper_numbers.py has found them. Where nuPlan's results are there and an odds ratio of them is not, it rests on fewer cut-ins than the plan asks for: the
+table then says so (left_out()). The tables need the packages booktabs and array.
 """
 from __future__ import annotations
 
@@ -127,6 +128,36 @@ OUTSIDE = (
     *((h, f"<{h}.conf.b>", f"<nu.{h}.b> <nu.{h}.ci>", f"<nu.{h}.decision>") for h in ("H2", "H3", "H4")),        # WOMD's intervals are in Table III
 )
 VIEWS = tuple((view, *(f"<tg.{view}.{design}.B.or> <tg.{view}.{design}.B.ci>" for design in ("registered", "beside"))) for view in ("womd", "published"))
+
+# Table S7: nuPlan's first question, its other versions and its parts: (row, key, the ratio in the last column, attempts as well, the kinds of cut-ins)
+COUNTED = {"places": "<{k}.nsdc> / <{k}.nbeside> / <{k}.nelse>", "two": "<{k}.nsdc> / <{k}.nhdv>", "lane": "<lane.nu.n.sdc> / <lane.nu.n.own> / <lane.nu.n.next> / <lane.nu.n.third>", "": ""}
+NUPLAN = (
+    *((row, f"kerb.nu.{k}", "over", True, "places") for row, k in (("beside", "beside"), ("beside_lanes", "beside.lanes"), ("along", "along"), ("along_lanes", "along.lanes"),
+                                                                  ("along_places", "along.byplace"))),
+    ("main", "nu.N1", "over", True, "places"),
+    RULE,
+    ("speeds", "nu.pace", "change", True, "places"), ("speeds_room", "nu.manner", "change", True, "places"),
+    RULE,
+    *((f"speed_{k}", f"nu.speed.{k}", "", False, "places") for k in ("below8ms", "8to15ms", "above15ms")),
+    *((f"gap_{k}", f"nu.gap.{k}", "", False, "places") for k in ("below5m", "5to10m", "10to20m", "20to40m", "above40m")),
+    RULE,
+    ("lasvegas", "nu.city.lasvegas", "", False, "places"), *((k, f"nu.apart.{k}", "", False, "places") for k in ("carsize", "late", "nevermet", "metasone")),
+    RULE,
+    ("lane_own", "lane.nu.own", "over", True, "lane"), *((f"lane_{k}", f"lane.nu.{k}", "over", True, "") for k in ("beyond", "total")),
+    RULE,
+    ("registered", "nu.H1", "over", False, "two"),
+)
+
+# Table S8: H2 to H5 on nuPlan: (row, key with {h}, pairs as well, the hypotheses that it has)
+DIFFERENCES = (("main", "nu.{h}", True, pn.HYPOTHESES[1:]), ("minus", "nu.{h}.minus", False, pn.HYPOTHESES[1:]), ("own", "nu.{h}.own", False, ("H3",)),
+               ("own_minus", "nu.{h}.own.minus", False, ("H3",)), RULE,
+               *((k, f"near.nu.{k}.{{h}}", True, pn.HYPOTHESES[1:]) for k in ("within45", "within30", "within15")))
+
+# Table S9: the factor that the view from one car puts on an odds ratio (TGSIM): (row, key with {v} for the view)
+SEEN = ("range", "womd", "published")
+BENCH = (("registered", "tg.{v}.registered.B"), *((d, f"tg.{{v}}.{d}.B") for d in ("every", "beside", "notlane", "cutter", "lane")), RULE,
+         *((f"{d}_try", f"tg.{{v}}.{d}.try.B") for d in ("every", "beside", "notlane", "cutter", "lane")), RULE, ("beside_plain", "tg.{v}.beside.plain.B"))
+KEPT = ("registered", "beside")                  # of a planted effect
 
 
 def nv(cell: str, **names: str) -> str:
@@ -281,16 +312,54 @@ def table_lane(text: dict) -> str:
     return table(text, "@{}lcccccc@{}", head, body)
 
 
+def nuplan_cells(key: str, last: str, attempts: bool, kinds: str) -> list[str]:
+    odds = "<{k}.or> <{k}.ci>"
+    return [c.replace("{k}", k) for c, k in ((odds, key), (COUNTED[kinds], key), (odds if attempts else "", f"{key}.try"), (odds if last else "", f"{key}.{last}"))]
+
+
+def table_nuplan(text: dict) -> str:
+    body = [r"\addlinespace[2pt]" if x is RULE else row([text["rows"][x[0]], *map(nv, nuplan_cells(*x[1:]))]) for x in NUPLAN]
+    return table(text, "@{}lllll@{}", [row(["", *text["columns"]])], body)
+
+
+def difference_cells(key: str, hypotheses: tuple[str, ...], e: str = "<{k}.b> <{k}.ci>") -> list[str]:
+    return [e.replace("{k}", key.format(h=h)) if h in hypotheses else "" for h in pn.HYPOTHESES[1:]]
+
+
+def table_responses(text: dict) -> str:
+    """H2 to H5 on nuPlan, with the numbers of lane changes that they rest on."""
+    body = []
+    for x in DIFFERENCES:
+        body.append(r"\addlinespace[2pt]" if x is RULE else row([text["rows"][x[0]], *map(nv, difference_cells(x[1], x[3]))]))
+        if x is not RULE and x[2]:
+            body.append(row([text["pairs"], *map(nv, difference_cells(x[1], x[3], "<{k}.nsdc> / <{k}.nhdv>"))]))
+    return table(text, "@{}lcccc@{}", [row(["", *text["columns"]])], body)
+
+
+def table_bench(text: dict) -> str:
+    body = [r"\addlinespace[2pt]" if x is RULE else row([text["rows"][x[0]], *(nv(f"<{x[1]}.or> <{x[1]}.ci>".format(v=v)) for v in SEEN)]) for x in BENCH]
+    body += [r"\midrule", *(row([text["kept"][d], *(nv(f"<tg.{v}.{d}.kept> (<tg.{v}.{d}.kept.ci>)") for v in SEEN)]) for d in KEPT)]
+    return table(text, "@{}lccc@{}", [row(["", *text["columns"]])], body)
+
+
 BUILD = {"table1_behaviours": table_behaviours, "table2_samples": table_samples, "table3_family": table_family,
          "table4_threats": table_threats, "table5_external": table_external, "tableA1_conference": table_conference, "tableS2_alike": table_alike, "tableS3_lane": table_lane,
-         "tableS4_near": table_near, "tableS5_more": table_more, "tableS6_complete": table_complete}
+         "tableS4_near": table_near, "tableS5_more": table_more, "tableS6_complete": table_complete, "tableS7_nuplan": table_nuplan, "tableS8_responses": table_responses, "tableS9_bench": table_bench}
+PAIR = re.compile(r"\\nv\{((?:\w+\.)?nu\.[^{}]*)\.or\} \\nv\{\1\.ci\}")            # an odds ratio of nuPlan with its interval
 
 
-def build(path: Path = TEXT) -> dict[str, str]:
-    """File name -> LaTeX of every table."""
+def left_out(tex: str, n: pn.Numbers, few: str) -> str:
+    """The table without the odds ratios that nuPlan's results do not give because they rest on too few cut-ins, and without the ratios to these."""
+    if "nu.N1.decision" not in n.entries:                                                         # no results yet
+        return tex
+    return PAIR.sub(lambda m: m[0] if f"{m[1]}.or" in n.entries else "" if m[1].endswith((".over", ".change")) else few, tex)
+
+
+def build(path: Path = TEXT, n: pn.Numbers | None = None) -> dict[str, str]:
+    """File name -> LaTeX of every table; n: without what the numbers do not have by the plan."""
     with open(path, "rb") as fh:
         text = tomllib.load(fh)
-    return {name: f(text[name]) for name, f in BUILD.items()}
+    return {name: f(text[name]) if n is None else left_out(f(text[name]), n, text["tableS7_nuplan"]["few"]) for name, f in BUILD.items()}
 
 
 def keys_in_code() -> set[str]:
@@ -310,6 +379,9 @@ def keys_in_code() -> set[str]:
     cells += [(f"<more.{s}.{k}.{h}.{e}>", {}) for s in ("conf", "val") for k in COMPLETE for h in pn.MEASURES for e in ("b", "ci", "nsdc", "nhdv")]
     cells += [(c, {}) for x in LANE if x is not RULE for s in ("conf", "val") for c in lane_cells(x[1], s)]
     cells += [(f"<lane.{s}.n.{k}>", {}) for s in ("conf", "val") for k in ("sdc", "own", "next", "third")]
+    cells += [(c, {}) for x in NUPLAN if x is not RULE for c in nuplan_cells(*x[1:])]
+    cells += [(c, {}) for x in DIFFERENCES if x is not RULE for e in ("<{k}.b> <{k}.ci>", *(["<{k}.nsdc> / <{k}.nhdv>"] if x[2] else [])) for c in difference_cells(x[1], x[3], e)]
+    cells += [(f"<{x[1]}.or> <{x[1]}.ci>", {"v": v}) for x in BENCH if x is not RULE for v in SEEN] + [(f"<tg.{v}.{d}.kept> <tg.{v}.{d}.kept.ci>", {}) for v in SEEN for d in KEPT]
     return {k for c, names in cells for k in KEY.findall(nv(c, **names) if "<" in c else c)}
 
 
@@ -327,7 +399,8 @@ def main(argv: list[str] | None = None) -> int:
     if not TEXT.exists():
         print(f"{TEXT} not found: the wording of the tables is part of the manuscript, not of this repository")
         return 0
-    tables, n = build(), pn.build()
+    n = pn.build()
+    tables = build(TEXT, n)
     waiting, wrong = unknown({k for t in tables.values() for k in KEY.findall(t)}, n)
     for k in waiting:
         print("pending key:", k)

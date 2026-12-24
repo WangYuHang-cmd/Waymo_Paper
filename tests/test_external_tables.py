@@ -46,3 +46,10 @@ def test_the_dry_runs_give_a_table(tmp_path):
     assert text.count("\n### ") > 12 and "| H3, by_its_own_track |" in text and "nan" not in text and text.count("\n| ") > 400
     assert et.main(["--nuplan", str(tmp_path / "none"), "--tgsim", str(tmp_path / "none"), "--out", str(out)]) == 1
     assert json.loads((dev / "tgsim_bench.json").read_text())["main"]["statements"]["womd"]["registered"]["B"] and "odds_ratios, womd, registered, completed_unweighted, B |" in text
+
+
+def test_an_estimate_with_the_speeds_held_has_its_ratio_to_the_one_without():
+    held = {"above_the_one_without": {"log": math.log(0.8), "se": 0.05}}
+    lines = et.block("b", {"a": odds(1.2, **held), "t": odds(1.2, df=8, **held), "few": odds(1.2, few=True, **held), "none": odds(1.2, above_the_one_without=None)})[4:-1]
+    assert [x for x in lines if "over the one" in x] == ["| a, over the one without them | 0.80 [0.73, 0.88] |  |", "| t, over the one without them | 0.80 [0.71, 0.90] |  |"]
+    assert et.estimate({"estimate": 0.0, "se": 1.0, "df": 8}) == "0.000 [-2.306, 2.306]"

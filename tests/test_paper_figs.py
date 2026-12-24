@@ -99,7 +99,7 @@ def test_every_key_of_the_tables_exists(numbers: pn.Numbers) -> None:
         keys |= written
     waiting, wrong = tables.unknown(keys, numbers)
     assert not wrong
-    assert not waiting or numbers.pending
+    assert numbers.pending or all(re.match(r"(\w+\.)?nu\.", k) for k in waiting)          # those that nuPlan's results leave out: too few cut-ins
 
 
 def test_figures_have_their_size_and_real_fonts_also_without_the_post_hoc_results(tmp_path: Path) -> None:
@@ -192,3 +192,42 @@ def test_the_external_table_has_every_number_once_both_results_exist(tmp_path: P
     words = {"caption": "c", "label": "l", "wide": False, "columns": ["", "a", "b", "c"], "columns_tgsim": ["d", "e", "f"], "rows": {r[0]: r[0] for r in (*tables.OUTSIDE, *tables.VIEWS)}}
     lines = [x for x in tables.table_external(words).splitlines() if x.endswith(r"\\")]
     assert len(lines) == 9 and all(x.count("&") == 3 for x in lines)
+
+
+def test_the_tables_of_the_supplement_say_where_nuplan_has_too_few_cut_ins(tmp_path: Path) -> None:
+    results = tmp_path / "results"
+    shutil.copytree(pn.RESULTS, results)
+    before = pn.build(results)
+    for name, dry_run in ((pn.NUPLAN, "nuplan_h1_blind.json"), (pn.BENCH, "tgsim_bench.json")):
+        shutil.copy(pn.RESULTS / "external" / "dev" / dry_run, results / name)
+    n = pn.build(results)
+    words = {"caption": "c", "label": "l", "wide": True, "columns": ["a", "b", "c", "d"], "pairs": "p", "kept": {d: d for d in tables.KEPT},
+             "rows": {x[0]: x[0] for t in (tables.NUPLAN, tables.DIFFERENCES, tables.BENCH) for x in t if x is not tables.RULE}}
+    made = {f: f(words) for f in (tables.table_nuplan, tables.table_responses, tables.table_bench)}
+    if pn.NUPLAN not in {str(p.relative_to(pn.RESULTS)) for p in pn.RESULTS.rglob("nuplan_h1.json")}:
+        assert all(tables.left_out(t, before, "too few") == t for t in made.values())                                    # nothing is said before the results are there
+    done = {f: tables.left_out(t, n, "too few") for f, t in made.items()}
+    met = {f"nu.apart.{k}.{e}" for k in ("nevermet", "metasone") for e in ("nsdc", "nbeside", "nelse")}            # the dry run does not know who met
+    assert {k for t in done.values() for k in tables.KEY.findall(t)} - set(n.entries) <= met
+    first = [x.split(" & ") for x in done[tables.table_nuplan].splitlines() if " & " in x][1:]
+    assert len(first) == sum(x is not tables.RULE for x in tables.NUPLAN) and all(len(x) == 5 for x in first)
+    for x, cells in zip((x for x in tables.NUPLAN if x is not tables.RULE), first, strict=True):
+        if x[4] == "places" and f"{x[1]}.nsdc" not in met:
+            few = min(n.entries[f"{x[1]}.{k}"]["value"] for k in ("nsdc", "nbeside", *(("nelse",) if "beside" not in x[1] else ()))) < pn.MIN_EVENTS
+            assert (cells[1] == "too few") == (few and x[0] != "main") and (not few or x[2] != "change" or cells[4].strip(" \\") == ""), x[0]
+    assert any(c[1] == "too few" for c in first)
+
+
+def test_an_interval_with_degrees_of_freedom_is_that_of_t(tmp_path: Path) -> None:
+    results = tmp_path / "results"
+    shutil.copytree(pn.RESULTS, results)
+    shutil.copy(pn.RESULTS / "external" / "dev" / "nuplan_h1_blind.json", results / pn.NUPLAN)
+    raw, e = json.loads((results / pn.NUPLAN).read_text()), pn.build(results).entries
+    for h, r in raw["second_question"].items():                              # s62 gives the 90% interval of these by t, and no 95% one
+        low, high = e[f"nu.{h}.ci"]["value"]
+        assert r["df"] < 40 and low < r["ci90"][0] < r["estimate"] < r["ci90"][1] < high and (high - low) / 2 / r["se"] == pytest.approx(pn.student.ppf(0.975, r["df"]))
+        assert (high - low) / 2 / r["se"] > 2.0
+    r = raw["taken_apart"]["at_equal_speeds"]["attempts"][raw["first_question"]["estimate"]]
+    if "nu.pace.try.change.ci" in e:
+        low, high = (math.log(v) for v in e["nu.pace.try.change.ci"]["value"])
+        assert (high - low) / 2 / r["above_the_one_without"]["se"] == pytest.approx(pn.student.ppf(0.975, r["df"]))
