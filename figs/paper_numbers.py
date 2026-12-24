@@ -987,9 +987,11 @@ def lane_ratios(n: Numbers, s: str, f: Node) -> None:
 
 
 def kerb_lanes(n: Numbers, key: str, by_outcome: Node, rows: Node) -> None:
-    """womdcut/beside.py: the five estimators for completed cut-ins and for attempts, and how the rows lie over the lanes to the kerb."""
+    """womdcut/beside.py: the estimators that the file has (WOMD's know nothing of other days) for completed cut-ins and for attempts, and how the rows lie
+    over the lanes to the kerb."""
     for outcome in ("completed", "attempts"):
-        for name, k in KERB.items():
+        for name in (e for e in KERB if e in by_outcome[outcome].value):
+            k = KERB[name]
             events_by_place(n, f"{key}.{k}{OUTCOMES[outcome]}", by_outcome[outcome][name])
     for g in GROUPS:
         for name, k in KERB_LANES.items():
@@ -1086,7 +1088,8 @@ def nuplan_design(n: Numbers) -> None:
             odds(n, f"design.odds.{k}", x["odds_by_lane"]["alike"]["against_two_lanes_to_the_kerb"][name], "ci95")
     for lanes, k in (("alike", "alone"), ("by_place", "alone.place")):
         n.put(f"design.{k}", x["without_an_effect_of_the_ego"][lanes]["beside"], fix(2))
-    n.put("design.single", x["without_an_effect_of_the_ego"]["single_lanes"][WITHOUT_DAYS], fix(2))
+    for estimator, k in ((WITHOUT_DAYS, ""), (PLANNED, ".planned")):
+        n.put(f"design.single{k}", x["without_an_effect_of_the_ego"]["single_lanes"][estimator], fix(2))
     for o, k in {"completed": "", "attempts": ".try"}.items():
         n.put(f"design.gain{k}", x["single_lanes"][o]["mini"]["gain"], fix(1))
         n.put(f"design.gain{k}.chance", x["single_lanes"][o]["sd 0.0"]["gain"], fix(1))

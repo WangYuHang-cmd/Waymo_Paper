@@ -1,4 +1,4 @@
-"""Tables I-V of the manuscript and S1-S5 of its supplement as LaTeX. Every number is a macro \\nv{key} of paper/numbers.tex.
+"""Tables I-V of the manuscript and S1-S6 of its supplement as LaTeX. Every number is a macro \\nv{key} of paper/numbers.tex.
 
     python figs/make_tables.py            # write paper/tables/*.tex
     python figs/make_tables.py --check    # write nothing; exit 1 if a table is stale or uses an unknown key
@@ -6,8 +6,8 @@
 This file holds which numbers a table shows: keys of figs/paper_numbers.py, written <key>, with {s} for the sample. The
 wording (captions, row labels, notes and all of Table I) belongs to the manuscript, which is not part of this
 repository, and is read from paper/tables/table_text.toml; without that file there is nothing to do.
-A key must be an entry of paper_numbers.build(). The only exception are the keys of later results (deviations, the external plan) that
-do not exist yet: they are listed, print as ??key?? in the PDF, and need no new run of this script once
+A key must be an entry of paper_numbers.build(). The only exception are the post hoc keys (deviations D3 to D5, V1 to V3) and those of the external
+plan whose results do not exist yet: they are listed, print as ??key?? in the PDF, and need no new run of this script once
 paper_numbers.py has found them. The tables need the packages booktabs and array.
 """
 from __future__ import annotations
@@ -56,7 +56,7 @@ THREATS = (
     ("lost", (("ends", "<more.{s}.lost.sdc> / <more.{s}.lost.hdv>"),)),
     ("room", (("leader", "<bal.{s}.sdc.haslead.mean> / <bal.{s}.hdv.haslead.mean>"),
               ("gap", "<bal.{s}.sdc.leadgap.mean> / <bal.{s}.hdv.leadgap.mean>"))),
-    ("lane", (("control", "<like.{s}.out.lane.or> <like.{s}.out.lane.ci>"),)),
+    ("lane", (("control", "<like.{s}.out.lane.or> <like.{s}.out.lane.ci>"), ("matched", "<lane.{s}.own.or> <lane.{s}.own.ci>"))),
     ("overlap", (("weakest", "<H5.{s}.indep.b> <H5.{s}.indep.ci>"),)),
     ("box", (("front", "<H4.{s}.front.b> <H4.{s}.front.ci>"),)),
     ("before", (("follower", "<resp.{s}.b4.before.neither.diff> <resp.{s}.b4.before.neither.ci>"),
@@ -102,16 +102,21 @@ ALIKE = (
 )
 ALIKE_CELLS = ("<{k}.or> <{k}.ci>", "<{k}.nsdc> / <{k}.nhdv>", "<{k}.mh.or> <{k}.mh.ci>")      # within the instant, H1's estimator
 
-# Table S4: the other checks of deviations D4 and V2 on H1 as registered, H1's estimator unless the row names another
+# Table S5: the other checks of deviations D4 and V2 on H1 as registered, H1's estimator unless the row names another
 MORE = ("registered", RULE, "lane", "side", "bands", "lanebands", "carsize", RULE, "outside", "inside", RULE, "try", "reach", "done", "trydist", "reachdist",
         "completion", RULE, "lostcounted", RULE, "m60.mh", "m60.segments", "m60.strata", "m30.mh", "m30.segments", "m30.strata")
 MORE_CELLS = ("<{k}.or> <{k}.ci>", "<{k}.nsdc> / <{k}.nhdv>")
 
-# Table S5: H2, H3 and H5 for the events whose follower is on record throughout, and for the others
+# Table S6: H2, H3 and H5 for the events whose follower is on record throughout, and for the others
 COMPLETE = ("full", "other")
 
-# Table S3: H2 to H5 against the pairs of human-driven vehicles whose follower is near the SDC, one row per limit
+# Table S4: H2 to H5 against the pairs of human-driven vehicles whose follower is near the SDC, one row per limit
 NEAR = ("all", "within45", "within30", "within15")
+
+# Table S3, the model of the lane (deviations D5 and V3): (row, the key of its ratios after lane.<sample>., {k} for the ratio)
+LANE = (("main", "{k}"), ("plain", "{k}.plain"), ("try", "{k}.try"), ("place", "{k}.place"),
+        ("adj", "adj.{k}"), ("own15", "own15.{k}"), ("fresh", "fresh.{k}"), ("calm", "calm.{k}"), RULE,
+        ("both", "both.{k}"), ("both_try", "both.{k}.try"))
 
 
 # Table V: the external plan. nuPlan's vehicle beside WOMD's confirmation part: (row, WOMD, nuPlan, outcome); then the factor that the view from one car
@@ -232,7 +237,7 @@ def table_near(text: dict) -> str:
 
 
 def more_cells(name: str, s: str) -> list[str]:
-    """The cells of one sample in Table S4. The odds ratio of completing an attempt counts no cut-ins; the shares stand there."""
+    """The cells of one sample in Table S5. The odds ratio of completing an attempt counts no cut-ins; the shares stand there."""
     k = f"H1.{s}" if name == "registered" else f"more.{s}.{name}"
     count = "<{k}.sdc> / <{k}.hdv>" if name == "completion" else MORE_CELLS[1]
     return [c.replace("{k}", k) for c in (MORE_CELLS[0], count)]
@@ -263,9 +268,22 @@ def table_external(text: dict) -> str:
     return table(text, "@{}llll@{}", [row(text["columns"])], body)
 
 
+def lane_cells(key: str, s: str) -> list[str]:
+    """The three ratios of the lane model for one sample."""
+    return [f"<lane.{s}.{key.format(k=k)}.or> <lane.{s}.{key.format(k=k)}.ci>" for k in pn.LANE_RATIOS.values()]
+
+
+def table_lane(text: dict) -> str:
+    head = [row(["", *(rf"\multicolumn{{3}}{{c}}{{{c}}}" for c in text["samples"])]), r"\cmidrule(lr){2-4}\cmidrule(l){5-7}", row(["", *(text["columns"] * 2)])]
+    body = [r"\addlinespace[2pt]" if x is RULE else row([text["rows"][x[0]], *(nv(c) for s in ("conf", "val") for c in lane_cells(x[1], s))]) for x in LANE]
+    counts = [nv(f"<lane.{s}.n.sdc> / <lane.{s}.n.own> / <lane.{s}.n.next> / <lane.{s}.n.third>") for s in ("conf", "val")]
+    body += [r"\midrule", row([text["events"], *(rf"\multicolumn{{3}}{{c}}{{{c}}}" for c in counts)])]
+    return table(text, "@{}lcccccc@{}", head, body)
+
+
 BUILD = {"table1_behaviours": table_behaviours, "table2_samples": table_samples, "table3_family": table_family,
-         "table4_threats": table_threats, "table5_external": table_external, "tableA1_conference": table_conference, "tableS2_alike": table_alike, "tableS3_near": table_near,
-         "tableS4_more": table_more, "tableS5_complete": table_complete}
+         "table4_threats": table_threats, "table5_external": table_external, "tableA1_conference": table_conference, "tableS2_alike": table_alike, "tableS3_lane": table_lane,
+         "tableS4_near": table_near, "tableS5_more": table_more, "tableS6_complete": table_complete}
 
 
 def build(path: Path = TEXT) -> dict[str, str]:
@@ -290,6 +308,8 @@ def keys_in_code() -> set[str]:
     cells += [(f"<near.{s}.{k}.{h}.{e}>", {}) for s in ("conf", "val") for k in NEAR for h in pn.HYPOTHESES[1:] for e in ("b", "ci", "nsdc", "nhdv")]
     cells += [(c, {}) for x in MORE if x is not RULE for s in ("conf", "val") for c in more_cells(x, s)]
     cells += [(f"<more.{s}.{k}.{h}.{e}>", {}) for s in ("conf", "val") for k in COMPLETE for h in pn.MEASURES for e in ("b", "ci", "nsdc", "nhdv")]
+    cells += [(c, {}) for x in LANE if x is not RULE for s in ("conf", "val") for c in lane_cells(x[1], s)]
+    cells += [(f"<lane.{s}.n.{k}>", {}) for s in ("conf", "val") for k in ("sdc", "own", "next", "third")]
     return {k for c, names in cells for k in KEY.findall(nv(c, **names) if "<" in c else c)}
 
 

@@ -181,3 +181,5 @@ at 1 s).
 
 The comparison of deviation D4 on the validation split, run once on 2026-12-23: 1.04 [0.63, 1.72], too wide to tell; the mean with
 the confirmation part is 1.27 [1.02, 1.58]. Against the human pairs near the SDC, H2 to H5 keep their signs. `docs/LIKE_FOR_LIKE.md`.
+
+Deviation V3, the lane told from the SDC (`docs/LIKE_FOR_LIKE.md`): 1.24 [0.72, 2.12] for the SDC's lane, 1.00 [0.50, 1.98] for the SDC beyond it, a check of direction only.

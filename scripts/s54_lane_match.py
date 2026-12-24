@@ -8,8 +8,8 @@ Post hoc: written when the results of D4 and V2 were known. The rows are those o
 lane-change attempts, vehicle records, lane changes); the scenarios with an event are read again from the store, for the lanes on the map.
   womdcut.lane_match         the lane of the SDC against that of the vehicles beside it, told by human followers farther along the road
   lanes_to_the_kerb          womdcut.beside: the main comparison of D4 with the number of lanes between the follower and the kerb held constant
-D4's main comparison and its control of the lane are computed again on the way. Unless both equal those on file (to TOL) nothing is printed or
-written. --parts N: only the first N stored parts, a trial that writes nothing (development subset only).
+D4's main comparison and its control of the lane are computed again on the way, the control by D4's own rule (d4s_control). Unless both equal those on
+file (to TOL) nothing is printed or written. --parts N: only the first N stored parts, a trial that writes nothing (development subset only).
 """
 from __future__ import annotations
 
@@ -38,12 +38,24 @@ def lanes_to_the_kerb(acc: dict) -> dict:
     return {"lanes": c.lanes(), **{outcome: {name: c.odds(name, outcome) for name, (_, lanes) in beside.ESTIMATORS.items() if lanes != "other_days"} for outcome in ("completed", "attempts")}}
 
 
+def d4s_control(acc: dict) -> dict:
+    """D4's control of the lane by D4's rule: of the human followers 15 to 40 m ahead of the SDC, those less than record_loss.BESIDE_LAT across its heading
+    against all others. lane_match leaves out a follower that is as near to the lane of a vehicle beside the SDC as to the SDC's (`near_both`, rows at the
+    instants with an event); D4 counts it in the SDC's lane."""
+    rows, weigh = lane_match.frames(acc)["ahead_15_40_m"], lane_match.curves(acc["records"], "ahead_15_40_m")
+    own, out = (rows["group"] == 0).to_numpy(), {"rows": len(rows), "near_both": int((rows["place"] == lane_match.UNTOLD).sum())}
+    for outcome in lane_match.OUTCOMES:
+        r = lane_match.fit([lane_match.block(rows, own, weigh, outcome)])
+        out[outcome] = lane_match.odds(r["log"][0], r["cov"][0, 0], r["converged"]) if r else {"log_odds_ratio": None}
+    return out
+
+
 def differs(res: dict, d4: dict) -> list[str]:
     """What of D4's main comparison and of its control of the lane is not as on file (the block post_hoc_h1_like_for_like of s46)."""
     pairs = {"the main comparison": (res["main"], d4["designs"]["outside_junctions"]["beside_sdc"]),
-             "the control of the lane": (res["lane"]["ahead_15_40_m"]["place"]["sdc_vs_others"], d4["lane_control"]["outside_junctions"])}
+             "the control of the lane": (res["d4s_control"], d4["lane_control"]["outside_junctions"])}
     return [f"{what} ({outcome})" for what, (new, old) in pairs.items() for outcome in lane_match.OUTCOMES
-            if abs(new[outcome]["log_odds_ratio"] - old[outcome]["conditional_logit"]["log_odds_ratio"]) > TOL]
+            if new[outcome]["log_odds_ratio"] is None or abs(new[outcome]["log_odds_ratio"] - old[outcome]["conditional_logit"]["log_odds_ratio"]) > TOL]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -67,7 +79,8 @@ def main(argv: list[str] | None = None) -> int:
         lane_match.collect(acc, x.assign(follower_id=h1["follower_id"].to_numpy()), rec, tell)
         beside.collect(near, h1, x, rec, count)
     res = {"note": sample.describe() + "; post hoc, deviations D5 and V3", **lane_match.estimates(acc),
-           "main_checks": lane_match.main_checks(acc, drives.components(SPLIT)), "lanes_to_the_kerb": lanes_to_the_kerb(near)}
+           "main_checks": lane_match.main_checks(acc, drives.components(SPLIT)), "lanes_to_the_kerb": lanes_to_the_kerb(near),
+           "d4s_control": d4s_control(acc)}
     if a.parts is None:
         with open(paths.CODE / "results" / sample.name() / D4[sample.name()]) as fh:
             if bad := differs(res, json.load(fh)["post_hoc_h1_like_for_like"]):

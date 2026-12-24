@@ -45,6 +45,7 @@ open:
   same target lane, but with followers at any distance along the lane and without weights for lost records.
 
 **These data do not settle whether drivers prefer the space in front of the SDC to that in front of a human driver in the same lane.**
+The next section, "The lane told from the SDC", gives the matched comparison of deviation D5.
 
 **From H1 to the main comparison** (outside junctions, H1's estimator): 2.20 for every human follower, 1.72 without the cutters that
 would soon be far from the SDC, 1.71 for the followers that drive with the SDC, 1.45 for those beside it, 1.35 with the weights;
@@ -59,6 +60,29 @@ the registered one, and no interval of the estimates within 15 m leaves out the 
 results stand as they were reported. Confirmation part, within 15 m: H2 -0.148 [-0.226, -0.070] m/s², H3 -0.175 [-0.260, -0.090] m/s²,
 H4 +0.147 [+0.050, +0.244] s; H5 +0.098 [-0.027, +0.222] m/s², which holds zero, as it does within 30 m (+0.115 [-0.002, +0.231]). H3 is
 larger near the SDC: within 30 m its interval, -0.170 [-0.235, -0.104], leaves out the registered -0.090.
+
+## The lane told from the SDC (deviations D5 and V3)
+
+The control sets the SDC's lane against all other lanes and tells lanes by the distance to the side. D5 (section D5 of `prereg/DEVIATIONS.md`; designed when the control was
+known, its code and reading fixed before the run) sets it against the lanes of the vehicles beside the SDC, told by the map. One model holds the SDC, the humans beside
+it and the humans 15 to 60 m ahead, each described by its lane and its place along the road (`womdcut/lane_match.py`, `scripts/s54_lane_match.py`). Runs: once on the
+confirmation part (branch `confirm-d5`), once on the validation split (`main`), both through `s46`. A first start on the confirmation part had ended at the script's own
+check without showing or writing a result: it compared D4's control with one that leaves out followers near both lanes (6 of 1,871 rows there). Section D5 has the details.
+
+**Confirmation part.** From 289 cut-ins in front of the SDC, 170 in front of humans ahead in its lane, 452 in neighbours' lanes and 41 in third lanes:
+- a human in the SDC's lane against one in a neighbour's lane, at the same place along the road: 1.52 [1.19, 1.94];
+- the SDC against a human in its lane, if the lane counts as much at the SDC as ahead of it: 0.88 [0.64, 1.21];
+- their product, the SDC against a human in the lane beside it: 1.34 [1.10, 1.64].
+
+**Case (b).** Drivers enter the SDC's lane more often in front of human drivers too, and nothing is shown for the SDC beyond that. The lane may account for some or all of
+the excess. That does not show that it is due to the lane, nor that the lane has more cut-ins whoever drives in it: the SDC may have caused the difference ahead of it.
+What is left for the SDC lies between the last two ratios if the lane counts at its place between not at all and as much as farther ahead.
+
+With attempts the three are 1.42 [1.18, 1.72], 0.92 [0.73, 1.18] and 1.32 [1.13, 1.54]; with the humans 15 to 45 m behind the SDC as well 1.30 [1.10, 1.55],
+1.05 [0.82, 1.35] and 1.37 [1.15, 1.64]. Behind the SDC alone, its lane against a neighbour's gives 0.98 [0.71, 1.36] (validation split
+0.83 [0.39, 1.79]). By the rule of D5 this is a difference ahead of the SDC, not one on both sides of it.
+
+**Validation split** (a check of direction, no reading of its own): 1.24 [0.72, 2.12], 1.00 [0.50, 1.98] and 1.24 [0.83, 1.85].
 
 ## Confirmation part (D4)
 
@@ -329,3 +353,116 @@ Attempts completed, among those whose end is on record: 79% (SDC) and 75% (human
 |---|---|---|---|
 | complete | -0.285 [-0.438, -0.132] (86 / 293) | -0.086 [-0.214, +0.042] (99 / 374) | +0.082 [-0.205, +0.368] (18 / 293) |
 | other | +0.004 [-0.248, +0.255] (35 / 355) | -0.158 [-0.377, +0.060] (34 / 366) | +0.145 [-0.205, +0.495] (18 / 355) |
+
+## Tables of deviations D5 and V3
+
+Written by `qc/d5_report.py`; brackets: 95% intervals.
+
+| Odds ratio of a cut-in | Confirmation part | Validation split |
+|---|---|---|
+| `lane`: a human in the SDC's lane against one in a neighbour's | 1.52 [1.19, 1.94] | 1.24 [0.72, 2.12] |
+| `beyond_the_lane`: the SDC against a human in its lane | 0.88 [0.64, 1.21] | 1.00 [0.50, 1.98] |
+| `sdc_vs_beside`: the SDC against a human in a neighbour's lane | 1.34 [1.10, 1.64] | 1.24 [0.83, 1.85] |
+| cut-ins ahead of the SDC / of humans in its lane, in neighbours' lanes, in third lanes | 289 / 170 / 452 / 41 | 67 / 34 / 102 / 12 |
+
+#### Confirmation part
+
+| Model | `lane` | `beyond_the_lane` | `sdc_vs_beside` |
+|---|---|---|---|
+| humans 15 to 60 m ahead | 1.52 [1.19, 1.94] | 0.88 [0.64, 1.21] | 1.34 [1.10, 1.64] |
+| humans 15 to 60 m ahead, no weights | 1.54 [1.21, 1.97] | 0.93 [0.68, 1.28] | 1.44 [1.18, 1.75] |
+| humans 15 to 60 m ahead, attempts | 1.42 [1.18, 1.72] | 0.92 [0.73, 1.18] | 1.32 [1.13, 1.54] |
+| humans 15 to 60 m ahead, lanes by distance to the side | 1.47 [1.14, 1.89] | 0.91 [0.66, 1.26] | 1.34 [1.10, 1.63] |
+| humans 15 to 60 m ahead, lanes by distance to the side, no weights | 1.49 [1.16, 1.91] | 0.97 [0.70, 1.34] | 1.44 [1.18, 1.75] |
+| humans 15 to 60 m ahead, lanes by distance to the side, attempts | 1.41 [1.16, 1.71] | 0.93 [0.73, 1.19] | 1.31 [1.12, 1.53] |
+| and 15 to 45 m behind | 1.30 [1.10, 1.55] | 1.05 [0.82, 1.35] | 1.37 [1.15, 1.64] |
+| and 15 to 45 m behind, no weights | 1.31 [1.10, 1.56] | 1.12 [0.88, 1.43] | 1.47 [1.23, 1.76] |
+| and 15 to 45 m behind, attempts | 1.33 [1.17, 1.52] | 0.97 [0.81, 1.16] | 1.29 [1.13, 1.48] |
+| and 15 to 45 m behind, lanes by distance to the side | 1.34 [1.12, 1.61] | 1.02 [0.79, 1.31] | 1.37 [1.15, 1.64] |
+| and 15 to 45 m behind, lanes by distance to the side, no weights | 1.36 [1.13, 1.62] | 1.08 [0.84, 1.39] | 1.47 [1.23, 1.75] |
+| and 15 to 45 m behind, lanes by distance to the side, attempts | 1.36 [1.18, 1.56] | 0.95 [0.79, 1.15] | 1.29 [1.13, 1.49] |
+| more covariates | 1.48 [1.16, 1.90] | 0.88 [0.64, 1.22] | 1.31 [1.07, 1.61] |
+| more covariates, attempts | 1.36 [1.12, 1.65] | 0.94 [0.73, 1.21] | 1.28 [1.09, 1.51] |
+| with humans in its lane up to 15 m ahead | 1.52 [1.21, 1.92] | 0.88 [0.65, 1.19] | 1.34 [1.10, 1.63] |
+| with humans in its lane up to 15 m ahead, attempts | 1.36 [1.14, 1.62] | 0.97 [0.77, 1.22] | 1.32 [1.13, 1.54] |
+| lane apart for 15 to 30 m and 30 to 60 m | 1.62 [1.18, 2.24]; 30 to 60 m 1.38 [0.94, 2.02] | 0.83 [0.56, 1.22] | 1.34 [1.10, 1.64] |
+| lane apart for 15 to 30 m and 30 to 60 m, attempts | 1.65 [1.30, 2.11]; 30 to 60 m 1.09 [0.80, 1.49] | 0.79 [0.59, 1.05] | 1.31 [1.12, 1.53] |
+| without cutters that were behind the SDC | 1.51 [1.18, 1.94] | 0.89 [0.64, 1.22] | 1.34 [1.10, 1.64] |
+| without cutters that were behind the SDC, attempts | 1.44 [1.19, 1.75] | 0.91 [0.71, 1.16] | 1.31 [1.12, 1.52] |
+| neighbours' lanes without possible cutters | 1.34 [1.03, 1.76] | 1.01 [0.72, 1.42] | 1.36 [1.12, 1.66] |
+| neighbours' lanes without possible cutters, attempts | 1.36 [1.11, 1.66] | 0.97 [0.76, 1.25] | 1.32 [1.13, 1.54] |
+
+| Humans in the SDC's lane against those in | 15 to 40 m ahead | 15 to 40 m ahead, attempts | 15 to 60 m ahead | 15 to 60 m ahead, attempts | 15 to 45 m behind | 15 to 45 m behind, attempts |
+|---|---|---|---|---|---|---|
+| a neighbour's lane | 1.71 [1.21, 2.41] | 1.48 [1.14, 1.92] | 1.66 [1.22, 2.25] | 1.44 [1.13, 1.83] | 0.98 [0.71, 1.36] | 1.11 [0.88, 1.41] |
+| a neighbour's lane, lanes by distance to the side | 1.65 [1.15, 2.35] | 1.46 [1.11, 1.90] | 1.56 [1.14, 2.13] | 1.44 [1.13, 1.84] | 0.98 [0.69, 1.39] | 1.08 [0.83, 1.40] |
+| all other lanes | 1.72 [1.26, 2.35] | 1.45 [1.14, 1.85] | 1.67 [1.26, 2.21] | 1.44 [1.16, 1.79] | 0.99 [0.74, 1.32] | 1.10 [0.89, 1.35] |
+| all other lanes, lanes by distance to the side | 1.73 [1.26, 2.37] | 1.48 [1.16, 1.88] | 1.68 [1.27, 2.22] | 1.51 [1.22, 1.87] | 0.99 [0.73, 1.34] | 1.00 [0.80, 1.24] |
+
+| The SDC against the humans beside it | Cut-ins | Attempts |
+|---|---|---|
+| standard error over drives | 1.33 [1.03, 1.70] | 1.30 [1.07, 1.58] |
+| segments that share no time with another | 1.34 [1.04, 1.73] | 1.32 [1.08, 1.61] |
+| one segment left out at a time | 1.33 [1.04, 1.69] | 1.30 [1.08, 1.58] |
+| 50 parts left out, weights anew | 1.33 [1.06, 1.65] | 1.30 [1.04, 1.63] |
+| main comparison of D4 | 1.33 [1.04, 1.69] | 1.30 [1.08, 1.58] |
+| the same, lanes to the kerb held constant | 1.32 [1.04, 1.68] | 1.27 [1.05, 1.53] |
+| humans at all places along the road | 1.33 [1.13, 1.58] | 1.23 [1.08, 1.40] |
+| the same, lanes to the kerb held constant | 1.35 [1.14, 1.60] | 1.23 [1.08, 1.40] |
+| the same, lanes with odds of their own beside the SDC | 1.35 [1.14, 1.60] | 1.28 [1.12, 1.45] |
+
+| Lanes between it and the kerb, share of the rows | 0 | 1 | 2 | 3 or more |
+|---|---|---|---|---|
+| the SDC | 0.26 | 0.28 | 0.30 | 0.16 |
+| humans beside it | 0.18 | 0.32 | 0.27 | 0.22 |
+
+#### Validation split
+
+| Model | `lane` | `beyond_the_lane` | `sdc_vs_beside` |
+|---|---|---|---|
+| humans 15 to 60 m ahead | 1.24 [0.72, 2.12] | 1.00 [0.50, 1.98] | 1.24 [0.83, 1.85] |
+| humans 15 to 60 m ahead, no weights | 1.34 [0.78, 2.29] | 0.97 [0.49, 1.93] | 1.30 [0.87, 1.95] |
+| humans 15 to 60 m ahead, attempts | 1.27 [0.84, 1.92] | 1.18 [0.70, 1.98] | 1.50 [1.08, 2.08] |
+| humans 15 to 60 m ahead, lanes by distance to the side | 1.04 [0.60, 1.82] | 1.18 [0.59, 2.38] | 1.23 [0.82, 1.85] |
+| humans 15 to 60 m ahead, lanes by distance to the side, no weights | 1.13 [0.65, 1.97] | 1.15 [0.57, 2.31] | 1.30 [0.86, 1.95] |
+| humans 15 to 60 m ahead, lanes by distance to the side, attempts | 1.31 [0.86, 2.01] | 1.14 [0.67, 1.92] | 1.49 [1.07, 2.07] |
+| and 15 to 45 m behind | 1.02 [0.70, 1.48] | 1.31 [0.79, 2.18] | 1.34 [0.92, 1.93] |
+| and 15 to 45 m behind, no weights | 1.06 [0.73, 1.54] | 1.33 [0.80, 2.22] | 1.41 [0.98, 2.04] |
+| and 15 to 45 m behind, attempts | 1.21 [0.91, 1.60] | 1.26 [0.87, 1.83] | 1.52 [1.14, 2.03] |
+| and 15 to 45 m behind, lanes by distance to the side | 0.89 [0.60, 1.33] | 1.49 [0.88, 2.54] | 1.34 [0.92, 1.93] |
+| and 15 to 45 m behind, lanes by distance to the side, no weights | 0.94 [0.63, 1.39] | 1.51 [0.89, 2.56] | 1.41 [0.98, 2.04] |
+| and 15 to 45 m behind, lanes by distance to the side, attempts | 1.25 [0.93, 1.68] | 1.22 [0.83, 1.79] | 1.52 [1.14, 2.03] |
+| more covariates | 1.31 [0.75, 2.30] | 0.97 [0.48, 1.97] | 1.28 [0.85, 1.92] |
+| more covariates, attempts | 1.26 [0.83, 1.93] | 1.22 [0.73, 2.06] | 1.55 [1.11, 2.16] |
+| with humans in its lane up to 15 m ahead | 1.24 [0.73, 2.09] | 1.01 [0.52, 1.94] | 1.25 [0.84, 1.85] |
+| with humans in its lane up to 15 m ahead, attempts | 1.34 [0.92, 1.97] | 1.10 [0.69, 1.75] | 1.48 [1.07, 2.04] |
+| lane apart for 15 to 30 m and 30 to 60 m | 1.37 [0.71, 2.64]; 30 to 60 m 0.99 [0.37, 2.63] | 0.90 [0.42, 1.94] | 1.23 [0.82, 1.85] |
+| lane apart for 15 to 30 m and 30 to 60 m, attempts | 1.22 [0.74, 2.01]; 30 to 60 m 1.37 [0.71, 2.67] | 1.23 [0.69, 2.19] | 1.50 [1.08, 2.08] |
+| without cutters that were behind the SDC | 1.23 [0.71, 2.12] | 1.00 [0.50, 1.98] | 1.23 [0.82, 1.84] |
+| without cutters that were behind the SDC, attempts | 1.31 [0.86, 2.01] | 1.11 [0.66, 1.88] | 1.46 [1.05, 2.02] |
+| neighbours' lanes without possible cutters | 0.86 [0.49, 1.50] | 1.41 [0.69, 2.89] | 1.22 [0.81, 1.83] |
+| neighbours' lanes without possible cutters, attempts | 1.05 [0.68, 1.62] | 1.42 [0.83, 2.42] | 1.49 [1.07, 2.08] |
+
+| Humans in the SDC's lane against those in | 15 to 40 m ahead | 15 to 40 m ahead, attempts | 15 to 60 m ahead | 15 to 60 m ahead, attempts | 15 to 45 m behind | 15 to 45 m behind, attempts |
+|---|---|---|---|---|---|---|
+| a neighbour's lane | 1.05 [0.48, 2.33] | 1.17 [0.62, 2.21] | 1.09 [0.52, 2.27] | 1.18 [0.66, 2.11] | 0.83 [0.39, 1.79] | 0.95 [0.58, 1.56] |
+| a neighbour's lane, lanes by distance to the side | 0.98 [0.47, 2.06] | 1.15 [0.63, 2.11] | 0.93 [0.44, 1.97] | 1.18 [0.66, 2.11] | 0.58 [0.24, 1.41] | 1.04 [0.59, 1.83] |
+| all other lanes | 1.03 [0.52, 2.03] | 1.17 [0.68, 2.00] | 1.02 [0.55, 1.88] | 1.15 [0.70, 1.87] | 0.74 [0.40, 1.38] | 0.85 [0.56, 1.29] |
+| all other lanes, lanes by distance to the side | 1.11 [0.56, 2.20] | 1.29 [0.76, 2.19] | 0.99 [0.54, 1.83] | 1.25 [0.77, 2.01] | 0.47 [0.23, 0.97] | 0.86 [0.55, 1.34] |
+
+| The SDC against the humans beside it | Cut-ins | Attempts |
+|---|---|---|
+| standard error over drives | 1.04 [0.63, 1.73] | 1.32 [0.88, 1.98] |
+| segments that share no time with another | 1.07 [0.64, 1.79] | 1.37 [0.91, 2.08] |
+| one segment left out at a time | 1.04 [0.62, 1.76] | 1.32 [0.87, 1.99] |
+| 50 parts left out, weights anew | 1.04 [0.56, 1.95] | 1.32 [0.83, 2.11] |
+| main comparison of D4 | 1.04 [0.63, 1.72] | 1.32 [0.88, 1.97] |
+| the same, lanes to the kerb held constant | 0.96 [0.59, 1.57] | 1.36 [0.92, 2.01] |
+| humans at all places along the road | 1.44 [1.02, 2.03] | 1.44 [1.10, 1.88] |
+| the same, lanes to the kerb held constant | 1.41 [0.99, 2.00] | 1.45 [1.11, 1.89] |
+| the same, lanes with odds of their own beside the SDC | 1.42 [1.00, 2.02] | 1.49 [1.14, 1.95] |
+
+| Lanes between it and the kerb, share of the rows | 0 | 1 | 2 | 3 or more |
+|---|---|---|---|---|
+| the SDC | 0.24 | 0.33 | 0.31 | 0.12 |
+| humans beside it | 0.17 | 0.29 | 0.27 | 0.26 |

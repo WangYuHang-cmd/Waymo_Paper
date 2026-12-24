@@ -61,7 +61,7 @@ INPUTS: tuple[tuple[str, str], ...] = (
     ("repo", "prereg/nuplan_logs_in_mini.json"),
     ("repo", "prereg/nuplan_cars_that_met.json"),
     # the results on WOMD's confirmation part that both are set beside, and the main comparison on its other sample
-    *(("repo", f"results/confirm/{name}.json") for name in ("confirmatory", "cutin_checks.D4", "headway_recovery.D4")),
+    *(("repo", f"results/confirm/{name}.json") for name in ("confirmatory", "cutin_checks.D4", "headway_recovery.D4", "lane_match.D5")),
     ("repo", "results/validation/cutin_checks.V2.json"),
 )
 
