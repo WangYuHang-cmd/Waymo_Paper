@@ -401,3 +401,135 @@ reading of this analysis is changed. The run is made again with the check correc
 2026-12-23. The analysis of D5 on the validation split, run once from the main branch by `scripts/s46_dev_cutin_checks.py` with `WOMD_SAMPLE=validation
 WOMD_ALLOW_DEVIATION=V3`, writing `results/validation/lane_match.V3.json`. The standard errors will be about 0.25 and 0.33, so it serves as a check of
 direction and has no reading of its own.
+
+**Correction, 2026-12-24.** The note at the end of D5 says that V3 had not been started. It had been, for 11 seconds: the job was waiting in the
+queue behind the first start of D5 and began when that ended (2026-12-23, 23:23:20); it was stopped by hand at once, because the check that had ended
+D5 was still at fault. It had shown nothing and written nothing. The result comes from the next start, 2026-12-24, 00:22 to 00:30, from commit
+21eacc6.
+
+**Second correction, 2026-12-24 (after both runs).** "No lane is preferred" in the text of D5 on the simulated traffic is inexact. In `scripts/s56_lane_simulation.py` the rate of
+lane changes for a route differs between the three lanes at random (standard deviation 0.3 of its logarithm). What the text needs holds: no driver there knows the SDC. The
+text itself stays as it was at the run.
+
+## D6
+
+2026-12-24. Post hoc; decided when the results of D4, D5, V2 and V3 were known, and written before any of it was run on the confirmation part or on the
+validation split. The confirmation part is not unseen for these questions: every estimate that gets a new error is known there, and so is the excess
+that is set against the lanes and the speeds. Not known there are the errors over streets and by how much the odds ratios move. No result on file changes.
+
+**Why.** Reviews of the manuscript left three questions that the results on file do not answer.
+1. *The same streets.* The errors so far take the segments as independent, or the drives they come from. But WOMD's vehicles pass the same streets on
+   many trips. If drivers cut in more readily at some places, or the SDC is driven in its own way there, the segments of one street go together, and
+   the errors are too small.
+2. *The lane or the vehicle.* By D5 drivers enter the SDC's lane more often than a neighbour's, ahead of human drivers too (1.52 [1.19, 1.94]), and nothing
+   is shown for the SDC beyond that (0.88 [0.64, 1.21]). That can mean two things. Drivers like the lane that the SDC keeps to, whoever drives in it.
+   Or the SDC makes them enter its lane, also ahead of the vehicles in front of it. If it is the lane, it is so on every trip.
+3. *The SDC is slower.* On the development subset it drove 0.9 m/s slower than the human-driven vehicles beside it (9.8 against 10.7 m/s,
+   `results/dev/lane_yardstick.json`). H1's bands hold the gap and the cutter's speed constant, not the speed of the follower. A driver who passes a
+   slower vehicle and moves in ahead of it does so whoever drives it: in the simulated traffic of `s56`, in which nobody knows the SDC, one that wants to
+   drive 10% slower gives a main comparison of 1.86.
+The paper says since these reviews that the lane or the lower speed may account for some or all of the excess that D4 leaves.
+
+**What is added** (`womdcut/streets.py`, `womdcut/other_trips.py`, `scripts/s65_street_errors.py`, the part SPEEDS HELD of `womdcut/beside.py`, `moves` in
+`womdcut/clogit.py`, writing files `street_errors` of their own). `s43` to `s54` are as they were, except that `s46` hands over to `s65` when a run
+names D6 or V4.
+
+*Common coordinates.* WOMD names no street and gives no date, and every segment has coordinates of its own. But a lane of the map has the same shape in
+every segment that shows it. Two segments are linked if at least 5 lanes of different shapes lie at one and the same shift, and linked segments come into
+common coordinates. The 70,541 segments of `training_20s` lie in 1,615 pieces of map, the four largest with 87% of them; the 14,600 of the validation
+split in 1,045, the four largest with 54%. Read for this, and for the habit below, are the maps and the SDC's own path in all segments of a split, those
+of the confirmation part among them, nothing of any other vehicle. It was done for both splits before this text was written.
+
+*Errors over streets* (`over`). A stretch of street is a square of 250 m in these coordinates, apart for the quarter of the compass towards which the SDC
+drives in the middle of its segment; 100, 500 and 1,000 m are shown too. In `training_20s` there are 9,039; a segment of the confirmation part shares its
+own with 58 others of that part on average. With errors over stretches come H1 to H5 as registered (H1: the bootstrap draws stretches in place of
+segments), D4's main comparison and `by_place`, and the three ratios of D5's main model, for completed cut-ins and attempts. The estimates stay as they are.
+
+*The habit of the lane* (`explained`). For each row, a follower at one instant, it is counted how many segments of other drives have an SDC path that passes
+the follower's place in the direction of the SDC: T, those at most 15 m aside of it, and S, those at most 1.75 m aside, in its lane. The covariate
+`habit` is log((S + 1) / (T + 3)). Of two lanes at one place its difference is the log odds that the SDC takes the one rather than the other on its other
+trips, a propensity score. At equal habit the SDC is in the one lane and a human in the other for reasons of this trip, not for what the lanes have on
+every trip. (Segments of one trip that share less than 2 s cannot be linked, D2, so this trip itself, a little later, may be among the "other" ones. With
+some 30 trips past a place that moves the habit little.)
+
+*Speeds held* (`explained`). The speed of the cutter, and the speed of the follower less that of the cutter, with one slope where the follower is faster and
+one where it is slower (differences beyond 10 m/s count as 10; steps of 0.5 m/s, and of 1 m/s for the cutter's speed).
+
+*The models.* A conditional logit within the instant with H1's bands and D4's weights, on two sets of rows: `by_place`, all human followers that drive with
+the SDC, with their place along the road held constant (on file with D5), and `added`, D4's main comparison. (i) As on file. (ii) `own_lane`, with two
+indicators, for human followers in the SDC's lane more than 15 m ahead of it (`own_ahead`) and behind it, so that what the SDC does to its own lane is
+not taken for the habit. (iii) With the habit as well, with the speeds, and with both. Each of (iii) comes with its change against (ii) on the same rows; the
+change has an error of its own, by a jackknife that leaves out one unit at a time in one Newton step (tests set it against full refits). Companions,
+descriptive: attempts; the habit in four classes in place of one slope; and D4's main comparison with the covariates of the hazard model that was
+registered before any of these results was known, those of its total model, as on file in D4, and those of its direct model, which holds the closing speed
+and both accelerations as well. `speeds.between` gives the speed of the SDC and of the human followers beside it, over all instants with both.
+
+**Reading, fixed now.**
+
+*Streets.* The paper says by how much the errors over stretches of 250 m differ from those over segments, and gives the interval of D4's main comparison
+over them. The registered decisions stay as they are. If one of H1 to H5 is no longer significant after Holm's correction with these errors, or the
+interval of the main comparison then includes 1, the paper says so wherever it gives that result, the abstract included.
+
+*What is left of the excess.* By `by_place`, completed cut-ins: its odds ratio on file, 1.33 [1.13, 1.58], is that of the main comparison, 1.33 [1.04, 1.69],
+from 401 instead of 154 cut-ins ahead of the SDC, and it has the followers in other lanes that tell what the habit is worth. All intervals are 95%, each
+with the larger of its errors over segments and over stretches of 250 m. The model with the habit and the speeds decides; the two with one of them say
+which of them matters.
+(a) The odds ratio is above 1: more cut-ins ahead of the SDC than the lanes that it usually takes and its lower speed explain. The paper says so, and no
+    longer that they may account for all of the excess. The habit is known with an error and leaves about a third of such a liking (below). So, if the
+    odds ratio falls with the habit, this case must also hold with that fall enlarged by one half. If the change lies below 0 as well, the lanes and the
+    speed account for a part, and the paper says that too.
+(b) Otherwise, the change lies below 0: they account for a part of the excess, and none is shown beyond them. The paper says so in the article itself
+    and in the abstract.
+(c) Otherwise: undecided. The paper keeps its sentence that the lane or the lower speed may account for some or all of the excess.
+In every case the article gives the odds ratio with and without them, and `added` beside it. The 1.33 stays the answer to D4's question: how fast a vehicle
+drives is a part of how it is driven, and drivers who move in ahead of a slower vehicle do take advantage of it. (a) does not show that drivers know the
+SDC: what the SDC and other drivers see in a lane at that moment, its traffic and its room, is not held constant. If an odds ratio lies below 1, or attempts, `added` or a companion say something else, the paper says that too.
+
+*The lane of D5.* By `own_ahead` at equal habit, in the same way.
+(a) It is above 1: ahead of human drivers too, drivers enter the lane of the SDC more often than other lanes that it takes as often on its other trips. The
+    factor of the lane in D5 then does not only belong to the lane, and the paper says that the SDC, or what brought it into this lane on this trip, may
+    be behind it.
+(b) Otherwise, its change lies below 0: the factor goes with the lanes as such, at least in part, and the paper says so.
+(c) Otherwise: undecided, as D5 left it.
+
+**What the data can tell.** The errors to expect follow from the one on file and from the development subset, which has 70 cut-ins ahead of the SDC in
+`by_place` against 401. The standard error of the log odds ratio is 0.087 on file; with the habit and the speeds held it should be near 0.088, that of
+their change near 0.024 (0.020 for the habit alone). Case (a) then comes out if they lower the log by less than 0.11 (a factor above 0.90), case (b)
+nearly always if by more. If the change is that of the development subset, −0.07 with an error of 0.06, the probabilities are about 0.7 and 0.3; were
+the errors over stretches a tenth larger than over segments, 0.6 and 0.4. If a liking for the lanes that the SDC usually takes made all of the 1.33,
+the habit would lower the log by about 0.19 (from the simulated cut-ins below), some nine times the error of this change, and (b) would come out. For
+`own_ahead` the error should be near 0.11, and (a) comes out if its odds ratio is above about 1.25, at D5's 1.52 in more than nine of ten cases.
+
+**On the development subset** (`results/dev/street_errors.json`): 9,327 segments with rows of H1 on 2,755 stretches, each sharing its own with 11
+others. The errors over stretches of 250 m are 0.92 to 1.04 times those over segments (H1 to H5: 0.97, 1.04, 0.97, 0.98, 1.00; D4's main comparison
+0.99; `by_place` 0.98), and 0.92 to 1.08 times with squares of any of the four sizes. This says little about the confirmation part, where a segment
+shares its stretch with 58.
+
+Another trip passes the place of 95% of the rows of the SDC and of 93% of those of the vehicles beside it, 30 and 31 trips in the median. On its other
+trips the SDC takes the lane in which it is now in 44% of the cases, that of a vehicle beside it in 22%. So the habit does tell the lane of the SDC:
+from its lowest class to its highest, 17, 32, 48 and 83% of these rows are the SDC's, and their log odds rise by 0.67 [0.38, 0.97] per unit, where a
+propensity known without error has 1.
+
+`by_place`, completed cut-ins (70 ahead of the SDC, 66 ahead of those beside it, 279 elsewhere): 1.32 [0.88, 1.99] as on file, 1.31 with the two
+indicators, with the habit 1.31, with the speeds 1.21, with both 1.23 [0.81, 1.86]; the changes in the log are 0.00, −0.08 and −0.07 (errors 0.05,
+0.04, 0.06). Drivers do not enter the lanes that the SDC usually takes more often than others: the odds ratio per unit of the habit is 1.00 [0.83,
+1.22], and 2.72 would be a liking in proportion to how often the SDC takes the lane. Attempts (128, 150, 492), in the same order: 1.39, 1.39, 1.36,
+1.35 and 1.34 [0.99, 1.80]. `added`, from 25 and 33 cut-ins, as on file, with the habit, the speeds and both: 1.28, 1.31, 0.95 and 0.97 [0.50, 1.88];
+attempts 1.40, 1.54, 1.41 and 1.56 [0.98, 2.48]. With the covariates of the registered total model `added` is 1.30 [0.67, 2.51], with those of the
+direct one 0.83 [0.40, 1.73] (attempts 1.41 [0.92, 2.16] and 1.28 [0.82, 2.00]). Human followers ahead in the SDC's lane: 1.43 [0.84, 2.41], with the
+habit 1.42 [0.84, 2.42], with both 1.46 [0.86, 2.46]. By the readings above the subset gives (c) for the excess and (c) for the lane.
+
+Simulated cut-ins on these rows, on which the SDC has no effect but whose log odds rise one for one with the habit as other trips show it than those
+of the covariate: `by_place` 1.40 without the habit and 1.12 with it, `added` 1.49 and 1.13. 33% and 30% of such a liking stay (a little less if the
+habit comes from all trips and not from half of them), which is why case (a) asks for more where the habit matters.
+
+**Results affected.** None on file. Confirmation part: one run of `scripts/s46_dev_cutin_checks.py` from the branch `confirm-d6` (that of D5 with the
+files named above and this text) with `WOMD_SAMPLE=confirm WOMD_ALLOW_DEVIATION=D6`, writing `results/confirm/street_errors.D6.json`. `s65` prints and writes
+nothing unless every estimate and error over segments equals the one on file (to 1e-6). A run that ends without its file has shown nothing and may be
+repeated.
+
+## V4
+
+2026-12-24. The analysis of D6 on the validation split, run once from the main branch by `scripts/s46_dev_cutin_checks.py` with `WOMD_SAMPLE=validation
+WOMD_ALLOW_DEVIATION=V4`, writing `results/validation/street_errors.V4.json`. The other trips are those of the validation split. It serves as a check of
+direction and has no reading of its own.

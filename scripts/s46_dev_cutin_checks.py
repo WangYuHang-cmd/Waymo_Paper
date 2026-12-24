@@ -67,8 +67,8 @@ Two more of the same deviations need no other table:
 --d4-only leaves out everything older than these deviations: less memory, and the older results are on file. A run on a
 frozen sample takes no arguments (womdcut.sample) and is always of this kind.
 Writes results/dev/cutin_checks.json (aggregates only).
-A run that names deviation D5 or V3 is handed over to scripts/s54_lane_match.py, which is not in the frozen tags and so cannot itself read
-held-out data (womdcut.sample); everything else is unchanged for these.
+A run that names a deviation of HANDED_OVER goes to the script there, which is not in the frozen tags and so cannot itself read held-out data
+(womdcut.sample); everything else is unchanged for these.
 """
 from __future__ import annotations
 
@@ -114,6 +114,7 @@ DIST_BANDS = (15.0, 30.0, 45.0)      # m, the cutter's distance from the SDC (ro
 LEAD_BANDS = (10.0, 20.0, 40.0)      # m, bumper gap from the cutter to the leader L in the target lane (room ahead)
 OWN_BANDS = (1.0, 2.0, 4.0)          # s, the cutter's time headway to the leader in its own lane
 NEAR = 60.0                          # m, as H1
+HANDED_OVER = {"D5": "s54_lane_match", "V3": "s54_lane_match", "D6": "s65_street_errors", "V4": "s65_street_errors"}
 EXTRA_STRATA = {"as_H1": (), "sdc_distance": ("db",), "room_ahead": ("lb",), "own_headway": ("hb",),
                 "sdc_distance_and_room_ahead": ("db", "lb"), "all_three": ("db", "lb", "hb")}
 EXTRA_BOOT = 2000                    # draws, as H1 in s50
@@ -574,8 +575,8 @@ def older_from(acc: dict, fit_rows: pd.DataFrame, n_boot: int) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    if os.environ.get("WOMD_ALLOW_DEVIATION", "").strip() in ("D5", "V3"):      # held-out data are read only from a script of the tag, and s54 is not in it
-        return _script("s54_lane_match").main([])
+    if other := HANDED_OVER.get(os.environ.get("WOMD_ALLOW_DEVIATION", "").strip()):      # held-out data are read only from a script of the tag
+        return _script(other).main([])
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--boot", type=int, default=1000)
     ap.add_argument("--d4-only", action="store_true", help="only the blocks of deviations D4 and V2 (always on a frozen sample)")
