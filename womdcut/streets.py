@@ -154,26 +154,35 @@ def lanes_near(s: ScenarioArrays) -> np.ndarray:
 def same_lanes(frame: np.ndarray, ends: np.ndarray) -> np.ndarray:
     """A number for each row of ends [rows, 4] (common coordinates in cm): the same for rows of one frame whose starts and whose ends form chains with steps of
     at most ONE_LANE in either coordinate."""
-    code = np.unique(frame, return_inverse=True)[1]
+    code = np.unique(frame, return_inverse=True)[1].astype(np.int32)
     for v in (*ends.T, *ends.T):                                                           # twice: a later coordinate can part what an earlier one had joined
         order = np.lexsort((v, code))
         new = np.append(True, (np.diff(v[order]) > ONE_LANE) | (np.diff(code[order]) != 0)) if len(v) else np.zeros(0, dtype=bool)
-        code[order] = np.cumsum(new) - 1
-    return code
+        code[order] = np.cumsum(new, dtype=np.int32) - 1
+    return code.astype(np.int64)
+
+
+def lane_rows(split: str, d: pd.DataFrame, parts: list[int]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """uid [rows], lane [rows] and ends [rows, 4] (int32, common coordinates in cm) of the lanes_near() every scenario of these parts of `split`; d: its table()."""
+    at, uid, lane, ends = d.set_index("uid"), [], [], []
+    for part in parts:
+        for s in store.read_part(split, part):
+            own, there, q = place_of(s), at.loc[int(s.uid)], lanes_near(s)
+            uid.append(np.full(len(q), int(s.uid), dtype=np.int64))
+            lane.append(q[:, 0])
+            ends.append((q[:, 1:] + np.tile(np.rint([there["x_m"] * 100 - own[0], there["y_m"] * 100 - own[1]]).astype(np.int64), 2)).astype(np.int32))
+    uid = np.concatenate(uid)                                                              # one after the other: a split has millions of rows
+    lane = np.concatenate(lane)
+    return uid, lane, np.concatenate(ends)
+
+
+def numbered(d: pd.DataFrame, uid: np.ndarray, lane: np.ndarray, ends: np.ndarray) -> pd.DataFrame:
+    return pd.DataFrame({"uid": uid, "lane": lane, "road_lane": same_lanes(d.set_index("uid")["frame"].reindex(uid).to_numpy(), ends)})
 
 
 def lane_table(split: str, d: pd.DataFrame) -> pd.DataFrame:
     """uid, lane and road_lane (see above) of every scenario of `split`; d: its table()."""
-    at, uid, lanes = d.set_index("uid"), [], []
-    for part in store.list_parts(split):
-        for s in store.read_part(split, part):
-            own, there = place_of(s), at.loc[int(s.uid)]
-            q = lanes_near(s)
-            q[:, 1:] += np.tile(np.rint([there["x_m"] * 100 - own[0], there["y_m"] * 100 - own[1]]).astype(np.int64), 2)
-            uid.append(np.full(len(q), int(s.uid), dtype=np.int64))
-            lanes.append(q)
-    uid, lanes = np.concatenate(uid), np.concatenate(lanes)
-    return pd.DataFrame({"uid": uid, "lane": lanes[:, 0], "road_lane": same_lanes(at["frame"].reindex(uid).to_numpy(), lanes[:, 1:])})
+    return numbered(d, *lane_rows(split, d, store.list_parts(split)))
 
 
 def stretches(d: pd.DataFrame, cell_m: float) -> pd.Series:
