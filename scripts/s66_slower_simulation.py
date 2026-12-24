@@ -1,11 +1,11 @@
-"""Stage 66: does it take out what a slower SDC does to its odds ratio, if the speeds and the room ahead of the followers are held constant? Simulated
-traffic, no data.
+"""Stage 66: does it take out what a slower SDC does to its odds ratio, if the speeds and the room ahead of the followers are held constant, and what else
+does this do? Simulated traffic, no data.
 
     python scripts/s66_slower_simulation.py [--replicates 1000] [--seeds 11 21 31]            # results/dev/slower_simulation.json
 
-Post hoc, for what is read from the comparisons at equal speeds (womdcut.beside, HELD), on nuPlan and in deviation D6. The traffic is that of s56, in which nobody
-knows the SDC (but in the case `sought_after`, in which drivers change to the gap ahead of it 1.33 times as often). It is not fitted to WOMD, so the
-numbers show directions, not sizes.
+Post hoc, for what is read from the comparisons at equal speeds (womdcut.beside, HELD), on nuPlan and in deviation D6. The traffic and its cases are those of
+s56. Nobody knows the SDC there (but in the case `sought_after`, in which drivers change to the gap ahead of it 1.33 times as often). It is not fitted to WOMD,
+so the numbers show directions, not sizes.
 
 sets of rows  `added`, the SDC and the vehicles beside it, as in D4's main comparison; `by_place`, all followers, with their place along the road and the two
               indicators of the SDC's own lane; `lane` and `beyond_the_lane`, the ratios of D5's model, and `sdc_vs_beside`, their product.
@@ -25,7 +25,6 @@ import pandas as pd
 
 from womdcut import beside, clogit, paths, sample
 
-CASES = ("ordinary", "sought_after", "10_percent_slower", "20_percent_slower", "longer_headway")
 HELD = {"nothing": (), "speeds": beside.PACE, "room": beside.ROOM, "speeds_and_room": beside.HELD["speeds_and_room"]}
 PLACE = (-45.0, -30.0, -15.0, 15.0, 30.0)                                 # m along the road, between the places of a follower
 OUT = paths.CODE / "results" / "dev" / "slower_simulation.json"
@@ -96,8 +95,8 @@ def main(argv: list[str] | None = None) -> int:
     s56 = _s56()
     seeds = a.seeds or list(s56.SEEDS)
     res: dict = {"note": "simulated traffic; directions, not sizes", "replicates": a.replicates, "seeds": seeds, "cases": {}}
-    for name in CASES:
-        runs = [simulate(s56, a.replicates, seed, s56.CASES[name]) for seed in seeds]
+    for name, case in s56.CASES.items():
+        runs = [simulate(s56, a.replicates, seed, case) for seed in seeds]
         out = res["cases"][name] = {}
         for k, by in runs[0].items():
             out[k] = {}

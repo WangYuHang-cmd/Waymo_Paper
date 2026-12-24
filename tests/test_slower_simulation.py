@@ -1,4 +1,5 @@
-"""scripts/s66_slower_simulation.py: what a slower SDC does to its odds ratio in simulated traffic goes with the speeds and the room, and not with the speeds alone."""
+"""scripts/s66_slower_simulation.py: what a slower SDC does to its odds ratio in simulated traffic goes with the speeds and the room, and not with the speeds alone;
+but with the room held, a lane that drivers like makes an excess of its own."""
 from __future__ import annotations
 
 import importlib.util
@@ -44,9 +45,12 @@ def test_the_model_without_anything_held_is_that_of_s56_and_the_room_takes_out_w
 def test_the_result_on_file() -> None:
     d = json.loads((paths.CODE / "results" / "dev" / "slower_simulation.json").read_text())["cases"]
     old = json.loads((paths.CODE / "results" / "dev" / "lane_simulation.json").read_text())["cases"]
-    assert set(d) == set(s66.CASES)
+    assert list(d) == list(s66._s56().CASES)
     for name, r in d.items():
         assert r["added"]["nothing"]["odds_ratio"] == pytest.approx(old[name]["main"]["odds_ratio"], abs=3e-3)
-    slow, sought = d["10_percent_slower"], d["sought_after"]
+        for rows in ("added", "by_place"):                                                        # nobody knows the SDC: nowhere is an excess left in both ways
+            assert name == "sought_after" or min(r[rows][held]["odds_ratio"] for held in ("speeds", "speeds_and_room")) < 1.1, (name, rows)
+    slow, sought, liked = d["10_percent_slower"], d["sought_after"], d["in_the_lane_most_entered"]
+    assert min(liked[k]["speeds_and_room"]["odds_ratio"] for k in ("added", "by_place")) > 1.15 > 1.1 > max(liked[k]["nothing"]["odds_ratio"] for k in ("added", "by_place"))
     assert slow["added"]["speeds"]["odds_ratio"] > 1.25 and slow["added"]["speeds_and_room"]["odds_ratio"] < 1.1 and slow["by_place"]["speeds_and_room"]["odds_ratio"] < 1.1
     assert sought["added"]["speeds_and_room"]["odds_ratio"] > d["ordinary"]["added"]["speeds_and_room"]["odds_ratio"] * 1.15              # what drivers do seek stays
