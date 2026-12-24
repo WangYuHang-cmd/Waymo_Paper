@@ -484,7 +484,9 @@ traffic of `s56`, in which nobody knows the SDC, one that wants to drive 10% slo
 and 0.98 as it is, 0.92 and 0.88 at equal speeds, and 1.28 and 1.24 with the room held as well, although nobody knows it. So an excess counts as left
 only if it is left in both models: with habit and speeds, and with the room as well. In the simulated traffic in which nobody knows the SDC next to
 none is: the lower of the two is at most 1.07, for one that drives 20% slower. If drivers do seek the gap ahead of the SDC, 1.33 times as often as
-others, both lie above those of the ordinary case (1.01 and 1.20 against 0.91 and 0.96 in `added`).
+others, both lie above those of the ordinary case (1.01 and 1.20 against 0.91 and 0.96 in `added`). A fall can be made too: around an SDC that keeps a
+headway of 2.0 s, against 1.2 s on average, `added` and `by_place` go from 0.81 and 0.65 to 0.53 and 0.56 with speeds and room held, although its
+driving makes no excess. So a fall is read as what these things may account for, not as what they do.
 
 *The models.* A conditional logit within the instant with H1's bands and D4's weights, on three sets of rows.
 - `added`: D4's main comparison, the SDC against the human followers beside it.
@@ -497,12 +499,13 @@ others, both lie above those of the ordinary case (1.01 and 1.20 against 0.91 an
 - `lane`: D5's model with its three ratios, lanes told by the map.
 
 Each is fitted without these covariates, with each kind, with habit and speeds, with speeds and room, and with all three (`all`), on the same rows.
-The change has an error of its own, by a jackknife that leaves out one unit at a time in one Newton step (tests set it against full refits). The odds
-ratios have the sandwich error of the results on file and beside it the same jackknife; with few cut-ins either can be off by some percent, and the
-larger one is taken. Companions, descriptive: attempts; the habit in four classes in place of one slope; the speeds and the room as curves (restricted
-cubic splines with five knots) in place of straight lines; `added` with the covariates of the registered hazard model, those of its total model, as on
-file in D4, and those of its direct model, which holds the closing speed and both accelerations as well; and `driving.between`, the speed of the SDC
-and the room ahead of it against those of the human followers beside it, over all instants with both.
+The change that they make is taken, in `added` and `by_place`, from the model with the two indicators alone (`own_lane`, on no earlier file), in
+`lane` from D5's model. The change has an error of its own, by a jackknife that leaves out one unit at a time in one Newton step (tests set it against
+full refits). The odds ratios have the sandwich error of the results on file and beside it the same jackknife; with few cut-ins either can be off by
+some percent, and the larger one is taken. Companions, descriptive: attempts; the habit in four classes in place of one slope; the speeds and the room
+as curves (restricted cubic splines with five knots) in place of straight lines; `added` with the covariates of the registered hazard model, those of
+its total model, as on file in D4, and those of its direct model, which holds the closing speed and both accelerations as well; and `driving.between`,
+the speed of the SDC and the room ahead of it against those of the human followers beside it, over all instants with both.
 
 *How the design was arrived at.* The first version held only the speeds and was to be read by `added`, with `by_place` beside it. On the development
 subset `added` at equal speeds then gave 0.95 [0.51, 1.78] and `by_place` 1.21 [0.80, 1.84]. After that the habit was added, and the second version
@@ -510,40 +513,46 @@ was to be read by `by_place` alone, because it holds the followers in other lane
 against 0.124 on file). D4 and D5 had listed it as descriptive. Five independent reviews of the second version, before the authors were asked,
 objected to this change of the deciding comparison after a result was seen, to a lane told by distance and not by D5's model, and to holding the
 speeds without the room. So here `added` and `by_place` are read by one and the same rule, and the wording follows from both; the lane is read in D5's
-model. The two indicators and the enlarged fall in case (a) came after the first results on the development subset; `apart`, the habit in D5's model,
-the room, the curves, the simulated traffic and the rule that (a) needs both models after the reviews. No model is added after this.
+model. The version made after these reviews (2f3e62c, development run in 163bd8d) read the model with all three held alone and had letters for the
+curves and for `beyond_the_lane` too; when the simulated traffic had shown that holding the room can itself make an excess, the rule with two models
+took its place (410ff92). By either rule every letter on the development subset is (c). The two indicators and the enlarged fall in case (a) came
+after the first results on the development subset; `apart`, the habit in D5's model, the room, the curves, the simulated traffic and the rule that (a)
+needs both models after the reviews. No model is added after this.
 
 **Reading, fixed now.** All intervals are 95%, each with the largest of its errors over segments and over stretches of 250 m (sandwich and jackknife).
 Completed cut-ins decide. The errors of the estimates on file are shown for all four sizes of the squares; if another size would change a statement
 the paper says so.
 
 *Streets.* The paper says by how much the errors over stretches of 250 m differ from those over segments, and gives the interval of D4's main
-comparison with the larger of the two. Smaller errors over stretches change nothing; a difference of some 6% either way is chance. The registered
+comparison with the larger of the two. Smaller errors over stretches change nothing; a difference of some 8% either way is chance. The registered
 decisions stay as they are. If one of H1 to H5 is no longer significant after Holm's correction with these errors, or the interval of the main
 comparison then includes 1, the paper says so wherever it gives that result, the abstract included. The main comparison is the one that is near its
-limit: its interval includes 1 once its error is 1.16 times the one on file. H5 is lost at 1.32 times, H3 at 1.54, the others at 1.9 or more.
+limit: its interval includes 1 once its error is 1.16 times the one on file. If one error grows alone, H5 is lost at 1.32 times, H3 at 1.54, the
+others at 1.9 or more; if all five grow alike, H5 at 1.32, H3 at 1.34, H2 at 1.54, H4 at 1.68 and H1 at 4.17.
 
 *What is left of the excess.* `added` and `by_place` are each read by two models, with habit and speeds (`habit_and_speeds`) and with the room as well
 (`all`); the letters are in `explained.case`:
 (a) In both models the odds ratio is above 1: more cut-ins ahead of the SDC than the lanes that it usually takes, its speed at that instant and the
     room ahead of it explain. The habit is known with an error and leaves a part of a liking for these lanes, a fifth or less (below). So, if the odds
     ratio falls with the habit alone, (a) must also hold with that fall enlarged by one half, which is more than enough for that.
-(b) Otherwise, the change that one of the two models makes lies below 0: what it holds accounts for a part of the excess, and none is shown beyond it
-    that is there with the room held as well as without.
+(b) Otherwise, the change that one of the two models makes lies below 0: what it holds may account for a part of the excess, and none is shown beyond
+    it that is there with the room held as well as without.
 (c) Otherwise, or without an estimate: undecided.
 
 The paper gives the changes with their intervals first, then the odds ratios of both comparisons as they are and by both models, then, in the results,
 the discussion, the conclusion and the abstract alike:
 1. (a) in both comparisons: the lanes that the SDC usually takes, its speed and the room ahead of it do not account for all of the excess. The clause
    that its lower speed may do so goes.
-2. (a) in one of the two: the odds ratios of both in one sentence, that an excess is left in the one comparison and that none is shown in the other.
-   The clause stays.
-3. (a) in neither, (b) in one or both: these things account for a part of the excess, and none is shown beyond them.
+2. (a) in one of the two: the odds ratios of both in one sentence, that an excess is left in the one comparison and that in the other none is shown
+   that is there with the room held as well as without. The clause stays.
+3. (a) in neither, (b) in one or both: these things may account for a part of the excess, and none is shown beyond them that is there with the room
+   held as well as without.
 4. (c) in both: the text stays as it is.
 
-If the odds ratio is above 1 in both models and (a) fails by the enlarged fall alone, the paper adds that the error of the habit could account for an
-excess of this size. If the estimate by the curves, of `apart` or for attempts lies on the other side of 1, it says so. As a part of the explanation
-it names only what lowers the odds ratio by itself, with an interval below 0.
+If a comparison has no (a) but the odds ratio of one of its two models is above 1, the paper says so with its number wherever it says that none is
+shown. If the odds ratio is above 1 in both models and (a) fails by the enlarged fall alone, the paper adds that the error of the habit could account
+for an excess of this size. If the estimate by the curves, of `apart` or for attempts lies on the other side of 1, it says so. As a part of the
+explanation it names only what lowers the odds ratio by itself, with an interval below 0.
 
 What this cannot show. If these things have little to do with cut-ins, the estimate on file ends in (a) for `by_place` by itself; so (a) is no new
 evidence for the excess, it only says that they are not its explanation. The habit holds the lanes that the SDC usually takes, not the lane in which
@@ -551,15 +560,18 @@ it is at that moment, its traffic and what brought the SDC there. The sentence t
 drivers too, may account for some or all of the excess therefore stays in every one of the four. The 1.33 stays the answer to D4's question: how fast
 a vehicle drives and how much room it leaves is a part of how it is driven, and drivers who move in ahead of a slower vehicle do take advantage of it.
 The speeds are those of the row, at most 0.5 s before the onset. If the SDC had slowed down for the cutter before that, holding them would hide a part
-of the effect; a reviewer found no sign of it on the development subset (it does not slow down before onsets, and with the speeds of one second
-earlier the changes are the same).
+of the effect; reviewers found no clear sign of it on the development subset. In `by_place` it does not slow down before onsets. In `added` the
+followers that are cut in on, the SDC and human drivers alike, had gained 0.57 m/s (standard error 0.21) less over the last 2 s than the others at the
+same instant; these are 48 cut-ins, this is one of several contrasts, and for attempts it is 0.16 (0.17). With the speeds of one second earlier the
+changes are nearly the same (−0.09 against −0.09 in `by_place`, −0.32 against −0.37 in `added`).
 
 *The lane of D5.* Its ratio `lane` is read by the same two models and the same rule, in the results and in Section S2 of the paper:
 (a) Ahead of human drivers too, drivers enter the lane in which the SDC is now more often than lanes that it takes as often on its other trips and in
     which the vehicles are as fast and have as much room. The paper says that these do not account for all of this factor, and that the SDC, how
     seldom it changes lanes, or what brought it into this lane on this trip, may be behind the rest. (In the simulated traffic `lane` stays above 1
     with speeds and room held if the SDC never changes lanes: 1.25, or 1.79 in the lane that drivers enter most.)
-(b) The factor goes with them, at least in part, and the paper says so.
+(b) They may account for a part of this factor, and the paper says so. (A fall is no proof: around the simulated SDC
+    that differs from the others only in that it never changes lanes, `lane` falls from 2.01 to 1.25 with speeds and room held.)
 (c) Undecided, as D5 left it. The other two ratios of D5 get no letter: with 0.88 on file for `beyond_the_lane` there is no excess to explain, and
 `sdc_vs_beside` is the excess of `added` once more.
 
@@ -567,9 +579,10 @@ earlier the changes are the same).
 `by_place` against 401, and 25 in `added` against 154. The standard error of the log odds ratio should be near 0.09 in `by_place` with habit and
 speeds held and 0.09 with the room as well, and near 0.14 and 0.16 in `added`; those of the changes near 0.02 and 0.03, and 0.08 and 0.12. If they
 changed nothing, (a) would come out in `by_place` nearly always and in `added` in a third of the cases. If they change what they change on the
-development subset, with its errors, the four outcomes have probabilities of about 0.07, 0.63, 0.3 and 0, and where only one comparison gives (a) it
-is `by_place` nearly always. So the likeliest result is that an excess is left against all followers along the road and that none is shown against the
-vehicles beside the SDC; the abstract then keeps its clauses on the lane and on the lower speed. For `lane` (a) has a probability of about 0.7.
+development subset, with its errors, the four outcomes have probabilities of about 0.07, 0.6, 0.33 and 0, and where only one comparison gives (a) it
+is `by_place` nearly always. In about 0.3 of all cases a comparison without (a) has an odds ratio above 1 in one of its two models. So the likeliest
+result is that an excess is left against all followers along the road and that none is shown against the vehicles beside the SDC; the abstract then
+keeps its clauses on the lane and on the lower speed. For `lane` (a) has a probability of about 0.7.
 
 **On the development subset** (`results/dev/street_errors.json`), 9,327 segments with rows of H1 on 2,755 stretches, each sharing its own with 11
 others.
@@ -595,18 +608,20 @@ of 1.00 [0.82, 1.23] per unit of the habit in `by_place`; in proportion to how o
 |---|---|---|---|---|---|---|
 | `added` (25 and 33 cut-ins ahead of the SDC and beside it) | 1.28 [0.68, 2.41] | 1.31 [0.66, 2.61] | 0.95 [0.49, 1.84] | 1.46 [0.75, 2.85] | 0.97 [0.48, 1.97] | 1.09 [0.48, 2.44] |
 | `by_place` (70 and 66, 279 elsewhere) | 1.32 [0.88, 2.00] | 1.31 [0.86, 2.00] | 1.21 [0.80, 1.83] | 1.36 [0.89, 2.08] | 1.23 [0.81, 1.87] | 1.26 [0.81, 1.94] |
-| `by_place`, somebody beside the SDC | 1.22 [0.74, 2.01] | | | | | 1.12 [0.68, 1.86] |
-| `by_place`, nobody beside it | 1.44 [0.81, 2.57] | | | | | 1.45 [0.78, 2.69] |
+| `by_place`, with the two indicators alone | (1.31 [0.87, 1.99]) | | | | | |
+| `by_place`, somebody beside the SDC | (1.22 [0.74, 2.01]) | | | | | 1.12 [0.68, 1.86] |
+| `by_place`, nobody beside it | (1.44 [0.81, 2.57]) | | | | | 1.45 [0.78, 2.69] |
 | D5's `lane` | 1.09 [0.59, 2.00] | 1.04 [0.56, 1.94] | 1.17 [0.63, 2.18] | 1.04 [0.56, 1.91] | 1.13 [0.60, 2.11] | 1.03 [0.54, 1.95] |
 | D5's `beyond_the_lane` | 1.23 [0.56, 2.72] | 1.20 [0.55, 2.65] | 1.02 [0.47, 2.25] | 1.42 [0.64, 3.14] | 1.00 [0.46, 2.21] | 1.12 [0.50, 2.50] |
 | D5's `sdc_vs_beside` | 1.34 [0.83, 2.18] | 1.25 [0.75, 2.08] | 1.20 [0.74, 1.95] | 1.47 [0.89, 2.43] | 1.13 [0.68, 1.88] | 1.15 [0.68, 1.96] |
 
-The changes of the log with the habit, the speeds, the room, habit and speeds, and all three are −0.00 (0.05), −0.08 (0.04), +0.04 (0.03), −0.07
-(0.06) and −0.04 (0.07) in `by_place`, +0.02 (0.11), −0.30 (0.17), +0.13 (0.12), −0.28 (0.19) and −0.17 (0.29) in `added` and −0.05 (0.05), +0.07
-(0.07), −0.05 (0.06), +0.04 (0.09) and −0.05 (0.12) in `lane` (standard errors in parentheses). With curves in place of straight lines all three leave
-0.98 [0.41, 2.34], 1.22 [0.79, 1.90] and 0.95 [0.50, 1.80] in `added`, `by_place` and `lane`. For attempts the odds ratios with all three held are
-1.75 [1.03, 2.97], 1.33 [0.98, 1.81] and 1.19 [0.71, 2.00]. `added` with the covariates of the registered total model is 1.30 [0.59, 2.83], with those
-of the direct one 0.83 [0.34, 2.02]. By the reading above the subset gives (c) for both comparisons and for `lane`.
+In parentheses: from this analysis, on no earlier file. The changes of the log with the habit, the speeds, the room, habit and speeds, and all three
+are −0.00 (0.05), −0.08 (0.04), +0.04 (0.03), −0.07 (0.06) and −0.04 (0.07) in `by_place`, +0.02 (0.11), −0.30 (0.17), +0.13 (0.12), −0.28 (0.19) and
+−0.17 (0.29) in `added` and −0.05 (0.05), +0.07 (0.07), −0.05 (0.06), +0.04 (0.09) and −0.05 (0.12) in `lane` (standard errors in parentheses). With
+curves in place of straight lines all three leave 0.98 [0.41, 2.34], 1.22 [0.79, 1.90] and 0.95 [0.50, 1.80] in `added`, `by_place` and `lane`. For
+attempts the odds ratios with all three held are 1.75 [1.03, 2.97], 1.33 [0.98, 1.81] and 1.19 [0.71, 2.00]. `added` with the covariates of the
+registered total model is 1.30 [0.59, 2.83], with those of the direct one 0.83 [0.34, 2.02]. By the reading above the subset gives (c) for both
+comparisons and for `lane`.
 
 *How much of a liking the habit leaves.* Cut-ins were drawn on the rows of attempts, on which the SDC has no effect but the log odds rise one for one
 with the habit as some of the other trips show it, and the habit was held constant as the rest of them show it (50 divisions of the drives, 20 draws
