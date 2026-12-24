@@ -15,10 +15,17 @@ import math
 from collections.abc import Iterator
 from pathlib import Path
 
+from scipy.stats import t as student
+
 ROOT = Path(__file__).resolve().parents[1]
 NUPLAN, TGSIM, OUT = ROOT / "results/external/nuplan_h1.json", ROOT / "results/external/tgsim_bench.json", ROOT / "docs/EXTERNAL_TABLES.md"
 BESIDE = ("over_womd", "minus_womd", "womd", "over_both_womd_samples")          # shown in the row of the estimate that they belong to
 PLAIN = ("data", "rows", "attempts", "windows", "cars", "blocks", "counts", "records", "coverage", "provenance")          # blocks of numbers without intervals
+
+
+def reach(x: dict) -> float:
+    """How many standard errors a 95% interval goes to either side: by Student's t distribution where the node has the degrees of freedom."""
+    return float(student.ppf(0.975, x["df"])) if x.get("df") else 1.96
 
 
 def interval(ci: list[float], digits: int) -> str:
@@ -33,7 +40,7 @@ def estimate(x: dict) -> str | None:
         return f"{math.exp(x['log_odds_ratio']):.2f} {interval(x['ci95'], 2)}"
     if "estimate" in x and "se" in x:
         b, se = x["estimate"], x["se"]
-        return "none" if b is None else f"{b:.3f} {interval(x.get('ci95') or [b - 1.96 * se, b + 1.96 * se], 3)}"
+        return "none" if b is None else f"{b:.3f} {interval(x.get('ci95') or [b + s * reach(x) * se for s in (-1, 1)], 3)}"
     if "value" in x and "ci95" in x:
         digits = 2 if "log" in x else 3
         return f"{x['value']:.{digits}f} {interval(x['ci95'], digits)}"
@@ -64,6 +71,10 @@ def rows(x: object, path: tuple[str, ...] = ()) -> Iterator[tuple[str, dict]]:
         for k, v in x.items():
             if k == "odds_ratio" and isinstance(v, dict):                       # s63: the odds ratio with its events beside it
                 yield ", ".join(path), {**v, "events": x.get("events")}
+            elif k == "above_the_one_without":                                  # s62: with the speeds, or these and the room, held against the one without
+                if v and not x.get("few"):
+                    yield ", ".join((*path, "over the one without them")), {"value": math.exp(v["log"]), "log": v["log"],
+                                                                            "ci95": [math.exp(v["log"] + s * reach(x) * v["se"]) for s in (-1, 1)]}
             elif k not in BESIDE or estimate(x) is None:                        # s63 has a view called "womd"
                 yield from rows(v, (*path, str(k)))
 

@@ -143,6 +143,8 @@ import sys
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
+from scipy.stats import t as student
+
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results"
 NUMBERS = ROOT / "figs" / "numbers.json"
@@ -1131,9 +1133,9 @@ def at_equal_speeds(n: Numbers, key: str, r: Node) -> None:
     events_by_place(n, key, r)
     by = r["above_the_one_without"]
     if shown(r) and by.value is not None and by["se"].value:
-        log, se, source = by["log"].value, by["se"].value, f"exp of {by['log'].source}"
+        log, side, source = by["log"].value, reach(r) * by["se"].value, f"exp of {by['log'].source}"
         n.derive(f"{key}.change.or", math.exp(log), fix(2), source)
-        n.derive(f"{key}.change.ci", [math.exp(log + s * 1.96 * se) for s in (-1, 1)], interval(2), source)
+        n.derive(f"{key}.change.ci", [math.exp(log - side), math.exp(log + side)], interval(2), source)
 
 
 def lane_background(n: Numbers) -> None:
@@ -1442,11 +1444,17 @@ def near_sdc(n: Numbers, s: str) -> None:
             difference(n, f"near.{s}.{k}.{h}", x[limit][h])
 
 
+def reach(r: Node) -> float:
+    """How many standard errors a 95% interval goes to either side: by Student's t distribution where the file has the degrees of freedom (both questions on
+    nuPlan), else by the normal distribution."""
+    return float(student.ppf(0.975, r["df"].value)) if "df" in r and r["df"].value else Z95
+
+
 def plain_interval(n: Numbers, key: str, r: Node) -> None:
     """A difference from its estimate and standard error."""
-    b, se = r["estimate"], r["se"].value
+    b, side = r["estimate"], reach(r) * r["se"].value
     n.put(f"{key}.b", b, fix(3))
-    n.derive(f"{key}.ci", [b.value - Z95 * se, b.value + Z95 * se], interval(3), f"95% interval of {b.source}")
+    n.derive(f"{key}.ci", [b.value - side, b.value + side], interval(3), f"95% interval of {b.source}")
 
 
 def difference(n: Numbers, key: str, r: Node) -> None:
