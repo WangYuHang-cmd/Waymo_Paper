@@ -243,6 +243,23 @@ def test_the_tables_of_the_supplement_say_where_nuplan_has_too_few_cut_ins(tmp_p
     assert any(c[1] == "too few" for c in first)
 
 
+def test_every_number_of_the_two_tables_of_d6_is_there_once_it_is_run(tmp_path: Path) -> None:
+    results = tmp_path / "results"
+    shutil.copytree(pn.RESULTS, results)
+    for s in ("conf", "val"):
+        if not (results / pn.FILES[s]["streets"]).exists():                  # the development subset stands in for a sample that has not been read
+            shutil.copy(pn.RESULTS / pn.FILES["dev"]["streets"], results / pn.FILES[s]["streets"])
+    n = pn.build(results)
+    words = {"caption": "c", "label": "l", "wide": True, "columns": ["a", "b", "c", "d", "e"], "samples": ["x", "y"],
+             "rows": {k: k for k in (*(x[0] for x in tables.HELD if x is not tables.RULE), *pn.STREETS.values())}}
+    for f, columns in ((tables.table_left, 6), (tables.table_streets, 11)):
+        made = f(words)
+        assert not set(tables.KEY.findall(made)) - set(n.entries)
+        rows = [x for x in made.splitlines() if " & " in x and "multicolumn" not in x]
+        assert len(rows) > 10 and all(x.count(" & ") == columns - 1 for x in rows)
+    assert all(pn.is_post_hoc(k) for k in tables.KEY.findall(tables.table_left(words) + tables.table_streets(words)) if not k.startswith("H"))
+
+
 def test_an_interval_with_degrees_of_freedom_is_that_of_t(tmp_path: Path) -> None:
     results = tmp_path / "results"
     shutil.copytree(pn.RESULTS, results)

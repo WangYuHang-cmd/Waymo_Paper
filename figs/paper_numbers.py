@@ -60,7 +60,7 @@ Keys are dotted, <subject>.<sample>.<detail>, sample = conf (confirmation part),
                                nbeside, nelse; .try attempts; kerb.S.rows.sdc|hdv.none|one|two|more  share of the rows by lanes to the kerb
   street.S.n|others|largest    stretches of street of 250 m (post hoc, deviations D6 and V4; s65): how many, how many other segments of the sample a segment
                                shares its own with, the largest; street.S.grow.<k>, the standard error over them against the one over segments
-                               (.least and .most of H1 to H5),
+                               (.least and .most of H1 to H5; street.S.grow<m>.<k> with squares of another size, <m> m),
                                and street.S.<k>.ci, the interval with the larger of the two: k = H1..H5, main (D4's comparison), place (by place), own, beyond,
                                total (D5); .try attempts
   left.S.<rows>.<held>         what is left of the excess ahead of the SDC (womdcut/other_trips.py), with the largest of the errors over segments and over
@@ -249,7 +249,7 @@ ATTEMPTS = {"attempts": "try", "attempts_reach_0.3_m": "reach", "completed": "do
 COMPLETE = {"complete": "full", "other": "other"}
 MEASURES = {"H2": ("follower_is_sdc", "H2_response"), "H3": ("follower_is_sdc", "H3_f_min_after"), "H5": ("cutter_is_sdc", "H5_response")}
 # keys that come from the post hoc blocks: extra strata, exposure and balance of H1's rows, event-time curves, D4
-POST_HOC = re.compile(rf"H1\.\w+\.({'|'.join(EXTRA_STRATA.values())}|rate|hours|rows)\.|bal\.|curve\.|(like|step|place|kept|weight|near|more|lane|kerb|nu|tg)\.")
+POST_HOC = re.compile(rf"H1\.\w+\.({'|'.join(EXTRA_STRATA.values())}|rate|hours|rows)\.|bal\.|curve\.|(like|step|place|kept|weight|near|more|lane|kerb|street|left|habit|manner|shared|nu|tg)\.")
 Z95, Z90 = 1.96, 1.645      # as s50 and s51
 MIN_EVENTS = 15             # as the contrasts of s43, s44 and s48
 
@@ -1002,7 +1002,8 @@ def streets(n: Numbers, s: str) -> None:
                 n.derive(f"street.{s}.{k}{o}.ci", [math.exp(b - Z95 * se), math.exp(b + Z95 * se)], interval(2), of)
             else:
                 n.derive(f"street.{s}.{k}.ci", [b - Z95 * se, b + Z95 * se], interval(3), of)
-            n.put(f"street.{s}.grow.{k}{o}", f["growth_of_the_standard_errors"][unit][f"{name} ({outcome})" if outcome else name], fix(2))
+            for of, m in ((unit, ""), *((u, re.sub(r"\D", "", u)) for u in f["growth_of_the_standard_errors"].value if u != unit)):
+                n.put(f"street.{s}.grow{m}.{k}{o}", f["growth_of_the_standard_errors"][of][f"{name} ({outcome})" if outcome else name], fix(2))
     grown = f["growth_of_the_standard_errors"][unit]
     for k, best in (("least", min), ("most", max)):
         n.derive(f"street.{s}.grow.{k}", best(grown[h].value for h in HYPOTHESES), fix(2), f"{k} of H1 to H5 in {grown.source}")
