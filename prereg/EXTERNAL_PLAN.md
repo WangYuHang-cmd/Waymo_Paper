@@ -1,8 +1,8 @@
 # External checks on nuPlan and TGSIM
 
-**Status: DRAFT 15, 2026-12-24. Not frozen. No comparison of cut-ins or of responses between a reference vehicle and other vehicles has been
-computed on nuPlan, and none on TGSIM outside the development site** (section 2 says what was looked at). The plan is frozen by the git tag
-`prereg-v1-external` together with the code and a manifest of the inputs (`prereg/data_manifest_external.json`, checked by
+**Status: frozen on 24 December 2026 by the tag `prereg-v1-external` (draft 15). Until then no comparison of cut-ins or of responses between a reference vehicle and other vehicles has been
+computed on nuPlan, and none on TGSIM outside the development site** (section 2 says what was looked at). The tag
+`prereg-v1-external` holds the plan together with the code and a manifest of the inputs (`prereg/data_manifest_external.json`, checked by
 `womdcut/external.py`). Each analysis script is then run once, as section 5 says.
 
 ## 1. Purpose
