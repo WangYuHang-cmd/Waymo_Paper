@@ -178,6 +178,14 @@ def test_the_change_between_two_models_has_the_error_of_complete_refits() -> Non
     assert got["se"] == pytest.approx(math.sqrt((n - 1) / n * np.square(off).sum()), rel=0.05)
 
 
+def test_the_habit_tells_the_lane_of_the_sdc(liked) -> None:
+    r = liked.tells()
+    share = r["share_of_the_sdc_by_class"]
+    assert near(r["slope"], math.e, 0.2) and r["slope"]["se"] < 0.05 and share == sorted(share) and share[0] < 0.25 and share[-1] > 0.7       # a log odds of 1
+    blind = trips({**world(1.0, 400, seed=5), "table": pd.DataFrame({"uid": np.arange(400), "frame": np.arange(400)})}).tells()          # no other trip anywhere
+    assert blind["slope"]["log_odds_ratio"] is None and blind["share_of_the_sdc_by_class"][0] is None
+
+
 def test_what_a_liking_leaves_in_the_odds_ratio(liked) -> None:
     r = liked.remains(draws=20)
     assert r["draws"] == 20 and r["log_without_the_habit"] > 0.4 and -0.1 < r["share_that_stays"] < 0.2 and r["se"]["habit"] < 0.03
@@ -197,6 +205,7 @@ def test_the_case_goes_by_the_larger_of_two_errors() -> None:
 
     for m in ("habit", "habit_and_speeds"):
         assert ot.case([r(0.3, 0.1, -0.1, 0.02), r(0.3, 0.12, -0.1, 0.03)], m) == "a"
+        assert ot.case([r(0.27, 0.12, -0.05, 0.02)], m) == "a" and ot.case([r(0.27, 0.12, -0.1, 0.02)], m) == "b"      # 0.27 - 0.235 = 0.035: more than half of 0.05, not of 0.1
         assert ot.case([r(0.3, 0.1, -0.1, 0.02), r(0.3, 0.16, -0.1, 0.03)], m) == "b" and ot.case([r(0.1, 0.1, -0.1, 0.02), r(0.1, 0.1, -0.1, 0.06)], m) == "c"
 
 

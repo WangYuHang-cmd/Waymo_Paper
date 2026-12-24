@@ -24,7 +24,7 @@ lane at the same place. The difference of the log of two models, fitted to the s
 
     c = Trips(near, path, table, drive)      near: of womdcut.beside.collect; path, table: of womdcut.streets, for all segments of the split; drive: uid -> its drive
         .models(rows, outcome, cluster)      MODELS, and the change that the habit and the speeds make; cluster: uid -> unit of the standard errors
-        .habits()                            how the SDC and those beside it are spread over the habit, and on how many other trips their places were passed
+        .habits(), .tells()                  how the SDC and those beside it are spread over the habit, and on how many other trips their places were passed
         .remains(draws)                      how much of a liking for the SDC's lanes the habit leaves in the odds ratio: simulated cut-ins on the rows
 """
 from __future__ import annotations
@@ -43,6 +43,7 @@ ONE, LANES = 1.0, 3.0                       # trips, added to S and to T: withou
 HALF, ROAD = 1.75, 15.0                     # m aside of a follower: in its lane; on its road
 APART, TURNED = 4.0, math.pi / 3            # m along a path between its points; how far the direction of a trip may be from that of the SDC now
 CHUNK = 400                                 # rows looked up at once
+MORE = 0.5                                  # of a fall that the habit makes: added to it before case a is read, for what the habit leaves (remains(): about a third)
 AT = (-2.2, -1.1, -0.4)                     # of the habit, between its classes: about a tenth, a third and two thirds of the other trips in the lane
 OWN = ("own_ahead", "own_behind")
 CLASSES = tuple(f"class_{j}" for j in range(1, len(AT) + 1))
@@ -162,7 +163,17 @@ class Trips:
             out[name] = {"rows": len(q), "habit_mean": round(float(q["habit"].mean()), 3), "habit_sd": round(float(q["habit"].std()), 3),
                          "share_in_the_lane": round(float((passed["in_lane"] / passed["on_road"]).mean()), 3), "other_trips_median": float(q["on_road"].median()),
                          "without_another_trip": round(float((q["on_road"] == 0).mean()), 4)}
-        return out
+        return {**out, "tells_the_lane_of_the_sdc": self.tells()}
+
+    def tells(self) -> dict:
+        """Does the habit tell in which lane the SDC is? At the instants with the SDC and a human follower beside it: the share of the rows that are the SDC's by class
+        of the habit, and the slope of the log odds of being the SDC's on it, 1 for a propensity that is known without error."""
+        x = self.rows[(self.rows["place"] <= 1).to_numpy()].drop_duplicates(["now", "follower"])
+        x = beside.at_both(x)
+        r = clogit.fit(x[["habit"]].to_numpy(float), np.ones(len(x)), x["sdc"].to_numpy(float), x["now"].to_numpy(np.int64), x["unit"].to_numpy(np.int64), each=True)
+        there = np.searchsorted(AT, x["habit"].to_numpy(), side="right")
+        return {"instants": int(x["now"].nunique()), "slope": slope(r, 0),
+                "share_of_the_sdc_by_class": [round(float(x["sdc"][there == j].mean()), 3) if (there == j).any() else None for j in range(len(AT) + 1)]}
 
     def remains(self, rows: str = "by_place", outcome: str = "attempts", draws: int = 60, seed: int = 1) -> dict:
         """The odds ratio of the SDC with simulated cut-ins on which it has no effect, but drivers like the lanes in which it drives on trips of one half of
@@ -226,10 +237,13 @@ def change(a: dict, b: dict, i: int, j: int) -> dict | None:
 
 def case(over: list[dict], model: str, of: str = "sdc") -> str:
     """The reading of a model, from the results of models() with either standard error: a, more cut-ins ahead of the SDC than what is held explains; b, what is
-    held accounts for a part of the excess, and none is shown beyond it; c, undecided. of: `own_ahead`, the same for the human followers ahead in its lane."""
+    held accounts for a part of the excess, and none is shown beyond it; c, undecided. of: `own_ahead`, the same for the human followers ahead in its lane.
+    If the odds ratio falls with the habit, case a must hold with this fall MORE times larger as well."""
     rows = [(r[model].get(of), r[OF[model]].get(of)) for r in over]
     if any(r is None or r["log_odds_ratio"] is None or c is None for r, c in rows):
         return "c"
     low = rows[0][0]["log_odds_ratio"] - 1.96 * max(r["se"] for r, _ in rows)
+    if "habit" in MODELS[model]:
+        low += MORE * min(0.0, over[0]["by_habit"][of]["log"])
     high = rows[0][1]["log"] + 1.96 * max(c["se"] for _, c in rows)
     return "a" if low > 0 else "b" if high < 0 else "c"

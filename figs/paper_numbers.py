@@ -57,6 +57,16 @@ Keys are dotted, <subject>.<sample>.<detail>, sample = conf (confirmation part),
   kerb.S.beside|along          D4's main comparison, and the same with the human followers at all places along the road, with (.lanes; along:
                                .byplace) and without the number of lanes to the kerb held constant (womdcut/beside.py): or, ci, nsdc,
                                nbeside, nelse; .try attempts; kerb.S.rows.sdc|hdv.none|one|two|more  share of the rows by lanes to the kerb
+  street.S.n|others|largest    stretches of street of 250 m (post hoc, deviations D6 and V4; s65): how many, how many other segments of the sample a segment
+                               shares its own with, the largest; street.S.grow.<k>, the standard error over them against the one over segments,
+                               and street.S.<k>.ci, the interval over them: k = H1..H5, main (D4's comparison), place (by place), own, beyond,
+                               total (D5); .try attempts
+  left.S.<rows>.<held>         what is left of the excess ahead of the SDC (womdcut/other_trips.py), with the larger of the errors over segments and over
+                               these stretches: rows = main, place; held = none, lane (the SDC's lane ahead and behind), habit, speed, both, classes:
+                               or, ci, and against `lane` .change.or, .change.ci; .ahead, a human follower ahead in the SDC's lane; .try attempts;
+                               left.S.case.<held>, the letter of the reading (.ahead for the lane)
+  habit.S.sdc|beside|else      the lane on other trips: share (of the trips past the place in the lane), others (median number of trips), none (share of
+                               rows without one); habit.S.slope.or, .ci, habit.S.class0..3, how well it tells the lane of the SDC
   yard.sdc|human|beside|cutter   D4's control with others in the place of the SDC (s55, development subset): the SDC itself, every human
                                driver, those beside the SDC, those with a possible cutter of their own: or, ci, nin, nout; .try attempts
   lsim.<traffic>.<estimate>    simulated traffic in which nobody knows the SDC (s56): main, control, own, beyond, total, and behind.own, ... with
@@ -135,19 +145,21 @@ FILES = {
              "gap": "confirm/cutin_by_gap.D1.json", "events": "confirm/interactions.json",
              "response": "confirm/response_dynamics.json", "headway": "confirm/headway_recovery.json",
              "post_checks": "confirm/cutin_checks.D3.json", "post_headway": "confirm/headway_recovery.D3.json",
-             "alike": "confirm/cutin_checks.D4.json", "near": "confirm/headway_recovery.D4.json", "lane": "confirm/lane_match.D5.json"},
+             "alike": "confirm/cutin_checks.D4.json", "near": "confirm/headway_recovery.D4.json", "lane": "confirm/lane_match.D5.json",
+             "streets": "confirm/street_errors.D6.json"},
     "val": {"family": "validation/confirmatory.json", "drives": "validation/confirmatory.json",
             "hazard": "validation/cutin_hazard.json", "checks": "validation/cutin_checks.json",
             "gap": "validation/cutin_by_gap.json", "events": "validation/interactions.json",
             "response": "validation/response_dynamics.json", "headway": "validation/headway_recovery.json",
             "post_checks": "validation/cutin_checks.V1.json", "post_headway": "validation/headway_recovery.V1.json",
-            "alike": "validation/cutin_checks.V2.json", "near": "validation/headway_recovery.V2.json", "lane": "validation/lane_match.V3.json"},
+            "alike": "validation/cutin_checks.V2.json", "near": "validation/headway_recovery.V2.json", "lane": "validation/lane_match.V3.json",
+            "streets": "validation/street_errors.V4.json"},
     "dev": {"family": "dev/confirmatory.json", "drives": "dev/confirmatory.json",
             "hazard": "dev/cutin_hazard.json", "checks": "dev/cutin_checks.json",
             "gap": "dev/cutin_by_gap.json", "events": "dev/interactions.json",
             "response": "dev/response_dynamics.json", "headway": "dev/headway_recovery.json",
             "post_checks": "dev/cutin_checks.json", "post_headway": "dev/headway_recovery.json",
-            "alike": "dev/cutin_checks.json", "near": "dev/headway_recovery.json", "lane": "dev/lane_match.json"},
+            "alike": "dev/cutin_checks.json", "near": "dev/headway_recovery.json", "lane": "dev/lane_match.json", "streets": "dev/street_errors.json"},
 }
 NUPLAN = "external/nuplan_h1.json"       # s62, run once after the tag prereg-v1-external
 BENCH = "external/tgsim_bench.json"      # s63, the same
@@ -184,6 +196,9 @@ ESTIMATORS = {"conditional_logit": "", "conditional_logit_adjusted": ".adj", "ma
 FOLLOWERS = {"sdc": "sdc", "human_beside_sdc": "beside", "human_with_sdc": "along", "human_other_direction": "other"}
 PLACES = {"behind_more_than_45_m": "back45", "behind_30_45_m": "back30", "behind_15_30_m": "back15", "sdc": "sdc",
           "in_the_sdcs_lane_within_15_m": "own", "ahead_15_30_m": "front15", "ahead_30_45_m": "front30", "ahead_more_than_45_m": "front45"}
+STREETS = {**{h: h for h in HYPOTHESES}, "added": "main", "by_place": "place", "lane": "own", "beyond_the_lane": "beyond", "sdc_vs_beside": "total"}      # deviation D6 (s65)
+HELD = {"nothing": "none", "own_lane": "lane", "habit": "habit", "speeds": "speed", "habit_and_speeds": "both", "habit_in_classes": "classes"}
+CHANGED = {"habit": "by_habit", "speeds": "by_speeds", "habit_and_speeds": "by_both", "habit_in_classes": "by_classes"}
 LANE_ALONG = {"ahead": "", "ahead_and_behind": "both."}              # deviation D5 (womdcut/lane_match.py)
 LANE_WAYS = {"map": "", "place": ".place"}
 LANE_RATIOS = {"lane": "own", "beyond_the_lane": "beyond", "sdc_vs_beside": "total"}
@@ -941,6 +956,65 @@ def lane(n: Numbers, s: str) -> None:
         lane_ratios(n, s, n.file(FILES[s]["lane"]))
 
 
+def streets(n: Numbers, s: str) -> None:
+    """s65, deviations D6 and V4: the errors over stretches of street, and what is left of the excess at equal habit of the lane and at equal speeds."""
+    if n.block(s, "streets", "explained") is None:
+        return
+    f = n.file(FILES[s]["streets"])
+    unit = f["main_unit"].value
+    q = f["units"][unit]
+    n.put(f"street.{s}.n", q["units"], count)
+    n.put(f"street.{s}.others", q["others_on_the_unit_of_a_segment"], fix(0))
+    n.put(f"street.{s}.largest", q["largest"], count)
+    q = f["over"][unit]
+    for name, k in STREETS.items():
+        for outcome in ("",) if name in HYPOTHESES else ("completed", "attempts"):
+            r, o = (q["alike"][outcome][name], OUTCOMES[outcome]) if outcome else (q["registered"][name], "")
+            b, se = r["log_odds_ratio" if outcome else "estimate"].value, r["se"].value
+            of = f"95% interval of {r.source}"
+            if outcome or name == "H1":
+                n.derive(f"street.{s}.{k}{o}.ci", [math.exp(b - Z95 * se), math.exp(b + Z95 * se)], interval(2), of)
+            else:
+                n.derive(f"street.{s}.{k}.ci", [b - Z95 * se, b + Z95 * se], interval(3), of)
+            n.put(f"street.{s}.grow.{k}{o}", f["growth_of_the_standard_errors"][unit][f"{name} ({outcome})" if outcome else name], fix(2))
+    left(n, s, f["explained"], ("segment", unit))
+    for name, k in {"sdc": "sdc", "human_beside_sdc": "beside", "human_elsewhere": "else"}.items():
+        q = f["explained"]["habits"][name]
+        n.put(f"habit.{s}.{k}.share", q["share_in_the_lane"], percent())
+        n.put(f"habit.{s}.{k}.others", q["other_trips_median"], fix(0))
+        n.put(f"habit.{s}.{k}.none", q["without_another_trip"], percent())
+    q = f["explained"]["habits"]["tells_the_lane_of_the_sdc"]
+    odds(n, f"habit.{s}.slope", q["slope"], "ci95")
+    for j, v in enumerate(q["share_of_the_sdc_by_class"].value):
+        if v is not None:
+            n.derive(f"habit.{s}.class{j}", v, percent(), f"{q.source}/share_of_the_sdc_by_class")
+
+
+def left(n: Numbers, s: str, x: Node, units: tuple[str, str]) -> None:
+    """womdcut/other_trips.py: every model with the larger of its errors over the two units, for the SDC and for the human followers ahead in its lane."""
+    def put(key: str, over: list[Node], log: str) -> None:
+        if any(r.value is None or r[log].value is None for r in over):
+            return
+        b, se = over[0][log].value, max(r["se"].value for r in over)
+        source = f"{over[0].source}, with the larger of its standard errors over {' and '.join(units)}"
+        n.derive(f"{key}.or", math.exp(b), fix(2), f"exp of {source}")
+        n.derive(f"{key}.ci", [math.exp(b - Z95 * se), math.exp(b + Z95 * se)], interval(2), f"95% interval of {source}")
+
+    for outcome in ("completed", "attempts"):
+        for rows, r in {"added": "main", "by_place": "place"}.items():
+            models = [x["over"][u][outcome][rows] for u in units]
+            for of, k in {"sdc": "", "own_ahead": ".ahead"}.items():
+                for held, h in HELD.items():
+                    if of in models[0][held]:
+                        key = f"left.{s}.{r}.{h}{k}{OUTCOMES[outcome]}"
+                        put(key, [m[held][of] for m in models], "log_odds_ratio")
+                        if held in CHANGED:
+                            put(f"{key}.change", [m[CHANGED[held]][of] for m in models], "log")
+    for of, k in {"sdc": "", "own_ahead": ".ahead"}.items():
+        for held in x["case"][of].value:
+            n.put(f"left.{s}.case.{HELD[held]}{k}", x["case"][of][held], str)
+
+
 def shown(r: Node) -> bool:
     """There is an odds ratio, and it does not rest on too few cut-ins (`few`: the external plan gives their numbers only)."""
     return r["log_odds_ratio"].value is not None and not too_few(r)
@@ -1385,7 +1459,7 @@ def build(results: Path = RESULTS) -> Numbers:
     for s in FILES:
         for part in (family, gap_bands, hazard, checks, responses, headway):
             part(n, s)
-        for part in (post_hoc_h1, curves, like_for_like, lane, near_sdc, more_checks, compare_post_hoc):       # never a reason to stop: what they miss is listed
+        for part in (post_hoc_h1, curves, like_for_like, lane, streets, near_sdc, more_checks, compare_post_hoc):       # never a reason to stop: what they miss is listed
             try:
                 part(n, s)
             except MissingPath as e:
