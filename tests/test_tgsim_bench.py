@@ -550,18 +550,17 @@ def test_the_key_covers_everything_the_scenes_use() -> None:
                 names.add(node.module.replace(".", "/") + ".py")
         return names | {f"scripts/{q}.py" for q in re.findall(r'"(s\d\d_\w+?)(?:\.py)?"', text)}
 
-    seen: set[str] = set()
+    seen = handed_over = {f"scripts/{q}.py" for q in s63.s46.HANDED_OVER.values()}         # s46 runs these for deviations of the WOMD analysis alone
     todo = {"scripts/s63_tgsim_bench.py"}
     while todo:
         path = todo.pop()
-        seen.add(path)
+        seen = seen | {path}
         todo |= {q for q in used(root / path) if (root / q).exists()} - seen
     harmless = {f"womdcut/{q}.py" for q in (
         "paths", "ingest", "download", "tfrecord", "events", "store", "splits", "proto_io", "sample", "manifest",
         "external", "bench_results", "like_for_like", "clogit", "window_design")} | {
         "scripts/s43_dev_interactions.py", "scripts/s53_attempt_tables.py"}
-    harmless |= {"scripts/s54_lane_match.py", *(f"womdcut/{q}.py" for q in ("beside", "drives", "kerb", "lane_match", "segments"))}    # s46 runs s54 for deviation D5 alone
-    assert seen - harmless == set(s63.CODE), sorted((seen - harmless) ^ set(s63.CODE))
+    assert seen - harmless - handed_over == set(s63.CODE), sorted((seen - harmless - handed_over) ^ set(s63.CODE))
 
     q = [q for q in ast.walk(ast.parse((root / "scripts/s63_tgsim_bench.py").read_text())) if isinstance(q, ast.Attribute)]
     for name, file in (("rl", "womdcut/record_loss.py"), ("s44", "scripts/s44_dev_response_dynamics.py"),
