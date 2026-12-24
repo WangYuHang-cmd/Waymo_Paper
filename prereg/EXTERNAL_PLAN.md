@@ -450,8 +450,9 @@ is in simulated views, not that none is left in WOMD.
    site, on the WOMD development subset and, with scrambled labels, on nuPlan mini.
 4. Independent review of plan and code. The result of deviation D5 on WOMD's confirmation part is among the inputs (`womdcut/external.py`).
    The cars seen twice (s58), the simulated studies (s57) and the dry runs of s62 and s63 again from a clean commit, after which no code
-   changes, and a trial of the final mode on stand-in tables; manifest (`scripts/s64_external_manifest.py`); tag `prereg-v1-external`, set
-   and pushed before the first start.
+   changes (after s57 and the run on WOMD's development subset two lines in the text of a reading in `womdcut/nuplan_h1.py` did, nothing
+   else), and a trial of the final mode on stand-in tables; manifest (`scripts/s64_external_manifest.py`); tag `prereg-v1-external`, set and
+   pushed before the first start.
 5. One run of each script, that is, until its result file exists (`results/external/nuplan_h1.json`, `results/external/tgsim_bench.json`),
    all starts from one checkout of its own at the tag, where the results are committed at once. Neither script shows or writes an estimate
    before its end. A start that ends without the result file (refused, not started by the queue, stopped for memory, killed, or an error)

@@ -28,6 +28,17 @@ WOMD v1.3.1, scenario format, from `gs://waymo_open_dataset_motion_v_1_3_1/uncom
 Access requires a Google account that has accepted the licence at <https://waymo.com/open>.
 See `docs/DATA_ACCESS.md`.
 
+The checks on external data (`scripts/s57` to `s64`, plan `prereg/EXTERNAL_PLAN.md`) use two more datasets, neither of which is
+in this repository:
+
+- nuPlan v1.1, the log databases of mini, val and test and the maps. nuPlan was accessed on 2026-12-21 and 2026-12-22 from
+  <https://registry.opendata.aws/motional-nuplan>. It is available under CC BY-NC-SA 4.0 and the Motional Dataset Terms, for
+  non-commercial use. What is given here are aggregate results and names of logs and tracks; Motional does not endorse this work.
+- Third Generation Simulation Data (TGSIM), U.S. Department of Transportation, Federal Highway Administration, in the public
+  domain, accessed on 2026-12-21: [I-294 L1](https://doi.org/10.21949/1404217), [I-294 L2](https://doi.org/10.21949/1404224),
+  [I-90/I-94 stationary](https://doi.org/10.21949/1404218), [I-90/I-94 moving](https://doi.org/10.21949/1404212) and
+  [I-395](https://doi.org/10.21949/1404222).
+
 ## Setup
 
 ```bash
