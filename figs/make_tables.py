@@ -58,6 +58,7 @@ THREATS = (
     ("room", (("leader", "<bal.{s}.sdc.haslead.mean> / <bal.{s}.hdv.haslead.mean>"),
               ("gap", "<bal.{s}.sdc.leadgap.mean> / <bal.{s}.hdv.leadgap.mean>"))),
     ("lane", (("control", "<like.{s}.out.lane.or> <like.{s}.out.lane.ci>"), ("matched", "<lane.{s}.own.or> <lane.{s}.own.ci>"))),
+    ("speed", (("held", "<left.{s}.main.hspeed.or> <left.{s}.main.hspeed.ci>"), ("all", "<left.{s}.main.all.or> <left.{s}.main.all.ci>"))),
     ("overlap", (("weakest", "<H5.{s}.indep.b> <H5.{s}.indep.ci>"),)),
     ("box", (("front", "<H4.{s}.front.b> <H4.{s}.front.ci>"),)),
     ("before", (("follower", "<resp.{s}.b4.before.neither.diff> <resp.{s}.b4.before.neither.ci>"),
