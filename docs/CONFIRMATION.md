@@ -42,8 +42,8 @@ fell below 6 GB.
 Sample sizes: H1 841 cut-ins in front of the SDC and 2,231 in front of human followers in informative strata
 (25,558 segments); H2 498 / 2,935 events; H3 545 / 3,244; H4 187 / 721; H5 128 / 2,935.
 
-Size. H1 is large. H2 and H3 are about 0.1 m/s², the size the plan set as its equivalence bound (the measurement
-floor). They are clearly different from zero but small. H4 and H5 lie between.
+Size. H1 as registered is large; between followers recorded alike it is 1.33 [1.04, 1.69] (deviation D4, below). H2 and H3 are about
+0.1 m/s², the size the plan set as its equivalence bound (the measurement floor). They are clearly different from zero but small. H4 and H5 lie between.
 
 Against the development dry run: H1 1.37 → 1.67 (the difference is within sampling error, z ≈ 1.6), H2 -0.09 →
 -0.11, H3 -0.18 → -0.09, H4 +0.09 → +0.14 s, H5 +0.15 → +0.15 m/s².
@@ -81,7 +81,9 @@ Against the development dry run: H1 1.37 → 1.67 (the difference is within samp
 
 ## What the results support
 
-(Wording revised on 2026-12-21; the numbers are unchanged.)
+(Wording revised on 2026-12-21 and 2026-12-24; the numbers are unchanged. The size to use for H1 is not the registered 1.67 but 1.33 [1.04,
+1.69], outside junctions and against the human cars beside the SDC, and some or all of it may be due to the lane the SDC drives in: see the
+paragraphs on deviations D4 and D5 below.)
 
 The odds that a human driver with an opportunity starts a cut-in that is then completed are 1.67 times as high ahead
 of the Waymo data-collection vehicle as ahead of a human-driven follower: within the same segment, at similar lag
@@ -169,7 +171,9 @@ and with weights for the records that end early, the odds ratio is **1.33 [1.04,
 `results/confirm/cutin_checks.D4.json`). By the reading fixed before the run, H1 stays evidence of more frequent cut-ins in
 front of the SDC, with this factor and not 1.67. A control without the SDC is above 1 too (1.74 [1.27, 2.39], humans in its lane
 against humans in other lanes), so part of the factor, or all of it, may belong to the lane it drives in. `docs/LIKE_FOR_LIKE.md`.
-The lane told from the SDC (deviation D5, `docs/LIKE_FOR_LIKE.md`): humans ahead in the SDC's lane against those in a neighbour's 1.52 [1.19, 1.94], the SDC beyond that 0.88 [0.64, 1.21], case (b).
+The model of the lane (deviation D5, `docs/LIKE_FOR_LIKE.md`): humans ahead in the SDC's lane against those in a neighbour's 1.52 [1.19, 1.94]; the
+SDC against a human in its lane, if the lane counts as much there, 0.88 [0.64, 1.21], and against the humans beside it 1.34 [1.10, 1.64]. Case (b):
+drivers enter the lane more often ahead of human drivers too, and nothing is shown for the SDC beyond that.
 
 H2 to H5 against only the human pairs near the SDC (`results/confirm/headway_recovery.D4.json`, run once on 2026-12-23) keep their signs
 at every distance. Within 15 m: H2 -0.148 [-0.226, -0.070], H3 -0.175 [-0.260, -0.090], H4 +0.147 [+0.050, +0.244], H5 +0.098 [-0.027,

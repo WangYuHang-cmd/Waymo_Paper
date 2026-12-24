@@ -22,7 +22,7 @@ VARIANTS = {"covariates": "more covariates", "own_lane_within_15_m": "with human
             "never_behind_the_sdc": "without cutters that were behind the SDC", "neighbours_without_possible_cutters": "neighbours' lanes without possible cutters"}
 RANGES = {"ahead_15_40_m": "15 to 40 m ahead", "ahead_15_60_m": "15 to 60 m ahead", "behind_15_45_m": "15 to 45 m behind"}
 PAIRS = {"sdc_vs_neighbour": "a neighbour's lane", "sdc_vs_others": "all other lanes"}
-CHECKS = {"by_drive": "standard error over drives", "independent_segments": "segments that share no time with another", "one_by_one": "one segment left out at a time",
+CHECKS = {"by_drive": "standard error over drives", "independent_segments": "independent segments (one per drive)", "one_by_one": "one segment left out at a time",
           "jackknife": "50 parts left out, weights anew"}
 KERB = {"beside": "main comparison of D4", "beside, lanes": "the same, lanes to the kerb held constant", "along_the_road": "humans at all places along the road",
         "along_the_road, lanes": "the same, lanes to the kerb held constant", "along_the_road, lanes by place": "the same, lanes with odds of their own beside the SDC"}
