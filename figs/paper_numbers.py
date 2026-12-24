@@ -35,7 +35,8 @@ Keys are dotted, <subject>.<sample>.<detail>, sample = conf (confirmation part),
                                the main comparison; also p, ci90, reading, and like.both.out.beside, the mean over conf and val),
                                beside10|20|30, notlane (no cutters from the SDC's lane),
                                cutter (the same cutter), along, every, lane (control: the SDC's lane without the SDC; and
-                               like.S.out.beside.overlane, the main comparison divided by this control; like.conf.out.beside.excess,
+                               like.S.out.beside.overlane, the main comparison divided by this control; like.S.out.beside.fromlane, the
+                               cut-ins ahead of those beside the SDC by cutters that leave its lane; like.conf.out.beside.excess,
                                the share of cut-ins ahead of the SDC beyond the rate beside it: also .lo, .hi); .plain without
                                weights, .twice weights squared, .try attempts, .reach those 0.3 m or more over the line; then .adj with
                                the covariates of the hazard model, .mh Mantel-Haenszel in H1's strata
@@ -52,8 +53,8 @@ Keys are dotted, <subject>.<sample>.<detail>, sample = conf (confirmation part),
   lane.S.adj|own15|bydist|fresh|calm.<ratio>   variants of it: more covariates; followers in the SDC's lane within 15 m of it as well; the factor of
                                the lane apart for 15-30 m and 30-60 m (.far); without cutters that have been behind the SDC; the neighbours'
                                lanes told without the vehicles that may be about to leave them: or, ci; .try attempts
-  lane.S.check.drive|apart|jack|one     the main comparison of D4 with standard errors over drives, on the segments that share no time with
-                               another one, by a jackknife that estimates the weights anew, and with one segment left out at a time: or, ci
+  lane.S.check.drive|apart|jack|one     the main comparison of D4 with standard errors over drives, on the independent segments (one per drive),
+                               by a jackknife that estimates the weights anew, and with one segment left out at a time: or, ci
   kerb.S.beside|along          D4's main comparison, and the same with the human followers at all places along the road, with (.lanes; along:
                                .byplace) and without the number of lanes to the kerb held constant (womdcut/beside.py): or, ci, nsdc,
                                nbeside, nelse; .try attempts; kerb.S.rows.sdc|hdv.none|one|two|more  share of the rows by lanes to the kerb
@@ -69,8 +70,10 @@ Keys are dotted, <subject>.<sample>.<detail>, sample = conf (confirmation part),
                                rows without one); habit.S.slope.or, .ci, habit.S.class0..3, how well it tells the lane of the SDC
   yard.sdc|human|beside|cutter   D4's control with others in the place of the SDC (s55, development subset): the SDC itself, every human
                                driver, those beside the SDC, those with a possible cutter of their own: or, ci, nin, nout; .try attempts
+  yard.speed|room.sdc|ahead    m/s, and m of recorded room ahead of the cutter, at the instants with both kinds: the SDC (own) and the vehicles
+                               beside it (other); the human followers 15 to 60 m ahead in its lane (own) and in a neighbour's (other); less
   lsim.<traffic>.<estimate>    simulated traffic in which nobody knows the SDC (s56): main, control, own, beyond, total, and behind.own, ... with
-                               the followers behind it; speed the SDC's against everybody's
+                               the followers behind it; speed the SDC's against everybody's; lsim.se.least|most the errors of those shown
   kept.S.<follower>.t1 ... t6  share of the cutters of H1's rows still on record; .near those expected to stay within 60 m; .line after
                                they touched the line, and n; follower = sdc, beside, along, other
   weight.S.<follower>          mean, max of a cut-in's weight outside junctions (.try: an attempt's); need, median length of record it takes
@@ -222,6 +225,7 @@ YARDSTICK, LANE_SIMULATION = "dev/lane_yardstick.json", "dev/lane_simulation.jso
 YARD = {"the_sdc": "sdc", "every_human_driver": "human", "beside_the_sdc": "beside", "with_a_cutter": "cutter"}
 TRAFFIC = {"ordinary": "ordinary", "sought_after": "sought", "10_percent_slower": "slower10", "20_percent_slower": "slower20", "longer_headway": "headway",
            "never_changes_lanes": "stays", "slower_longer_headway_never_changes_lanes": "allthree", "in_the_lane_most_entered": "busiest"}
+TRAFFIC_SHOWN = ("ordinary", "10_percent_slower", "longer_headway", "in_the_lane_most_entered")
 LANE_RANGES = {"ahead_15_40_m": "near", "ahead_15_60_m": "ahead", "behind_15_45_m": "behind"}
 MAIN = "outside_junctions"       # the rows of the main comparison of D4, with the followers beside the SDC
 LIMITS = {"all": "all", "within_15_m": "within15", "within_30_m": "within30", "within_45_m": "within45"}
@@ -922,6 +926,9 @@ def recorded_alike(n: Numbers, s: str, x: Node) -> None:
                     odds(n, f"place.{s}.{r}.{k}{OUTCOMES[outcome]}", q, "ci95")
                     n.put(f"place.{s}.{r}.{k}{OUTCOMES[outcome]}.n", q["events"], count)
     q, key = main_comparison(x), f"like.{s}.{ROADS[MAIN]}.beside"
+    if shown(q):
+        every, fewer = (x["designs"][MAIN][d]["completed"]["conditional_logit"]["events_in_those_strata"]["hdv"] for d in ("beside_sdc", "beside_not_from_the_sdcs_lane"))
+        n.derive(f"{key}.fromlane", every.value - fewer.value, count, f"{every.source} less {fewer.source}")
     c = x["lane_control"][MAIN]["completed"]["conditional_logit"]
     if shown(q):
         main_and_control(n, key, q, c)
@@ -1100,6 +1107,16 @@ def lane_background(n: Numbers) -> None:
             odds(n, key, q, "ci95")
             for side, e in (("in_its_lane", "nin"), ("in_other_lanes", "nout")):
                 n.put(f"{key}.{e}", q["events_in_those_strata"][side], count)
+    # the SDC, or a human follower in its lane, against the vehicles beside it or a human follower in a neighbour's lane
+    for name, k in {"the_sdc_against_those_beside_it": "sdc", "its_lane_against_a_neighbours_ahead_15_60_m": "ahead"}.items():
+        for what, w, nd in (("speed", "speed", 1), ("room", "room", 0)):
+            q = n.file(YARDSTICK)["contrasts"][name][what]
+            for end, e in (("first", "own"), ("second", "other")):
+                n.put(f"yard.{w}.{k}.{e}", q[end], fix(nd))
+            n.derive(f"yard.{w}.{k}.less", -q["difference"].value, fix(nd), f"-{q['difference'].source}")
+    shown_errors = [n.file(LANE_SIMULATION)["cases"][name][e]["se_of_log"] for name in TRAFFIC_SHOWN for e in ("main", "ahead.lane", "ahead.beyond_the_lane")]
+    for end, of in (("least", min), ("most", max)):
+        n.derive(f"lsim.se.{end}", of(e.value for e in shown_errors), fix(2), f"{end} se_of_log of the cases that the supplement gives, {LANE_SIMULATION}")
     for name, k in TRAFFIC.items():
         q = n.file(LANE_SIMULATION)["cases"][name]
         n.derive(f"lsim.{k}.speed", q["speed_m_s"]["sdc"].value / q["speed_m_s"]["all"].value - 1, percent(), f"{q['speed_m_s'].source}: sdc / all - 1")

@@ -406,3 +406,7 @@ direction and has no reading of its own.
 queue behind the first start of D5 and began when that ended (2026-12-23, 23:23:20); it was stopped by hand at once, because the check that had ended
 D5 was still at fault. It had shown nothing and written nothing. The result comes from the next start, 2026-12-24, 00:22 to 00:30, from commit
 21eacc6.
+
+**Second correction, 2026-12-24 (after both runs).** "No lane is preferred" in the text of D5 on the simulated traffic is inexact. In `scripts/s56_lane_simulation.py` the rate of
+lane changes for a route differs between the three lanes at random (standard deviation 0.3 of its logarithm). What the text needs holds: no driver there knows the SDC. The
+text itself stays as it was at the run.
