@@ -221,7 +221,7 @@ def test_what_is_left_at_equal_habit_and_speeds_over_both_units():
     r = s.explained(c, unit)
     assert set(r["over"]) == set(unit) and set(r["over"]["segment"]) == set(s.OUTCOMES) and set(r["over"]["segment"]["completed"]) == {"added", "by_place"}
     read = [r["over"][k]["completed"]["by_place"] for k in unit]
-    assert r["case"] == {m: s.other_trips.case(read, m) for m in ("habit", "speeds", "habit_and_speeds")} and read[0]["habit"]["sdc"]["se"] != read[1]["habit"]["sdc"]["se"]
+    assert r["case"]["sdc"] == {m: s.other_trips.case(read, m) for m in ("habit", "speeds", "habit_and_speeds")} and set(r["case"]) == {"sdc", "own_ahead"} and read[0]["habit"]["sdc"]["se"] != read[1]["habit"]["sdc"]["se"]
     assert read[0]["habit"]["sdc"]["log_odds_ratio"] == read[1]["habit"]["sdc"]["log_odds_ratio"] < read[0]["nothing"]["sdc"]["log_odds_ratio"]
     assert r["habits"]["sdc"]["share_in_the_lane"] > r["habits"]["human_beside_sdc"]["share_in_the_lane"] + 0.1
 

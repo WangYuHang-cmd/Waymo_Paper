@@ -74,14 +74,17 @@ def test_the_habit_takes_out_a_liking_for_the_lanes_that_the_sdc_takes(liked) ->
         r = liked.models(rows, "completed")
         assert r["nothing"]["sdc"]["log_odds_ratio"] > 0.35 and near(r["habit"]["sdc"], 1.0, most), (rows, r["nothing"], r["habit"])
         assert r["by_habit"]["sdc"]["log"] < -5 * r["by_habit"]["sdc"]["se"] and near(r["habit"]["habit"], math.exp(0.5), most)
-    assert r["own_lane"]["own_lane"]["log_odds_ratio"] > 0.3 and near(r["habit"]["own_lane"], 1.0, 0.15) and r["by_habit"]["own_lane"]["log"] < -0.25
-    assert ot.case([r, r], "habit") == "b" and ot.case([r, r], "speeds") == "a"
+        odds = [r["habit_in_classes"][k]["log_odds_ratio"] for k in ot.CLASSES]                    # four classes do nearly as much as the slope
+        assert near(r["habit_in_classes"]["sdc"], 1.0, 0.25) and 0.1 < odds[0] < odds[1] < odds[2] and r["by_classes"]["sdc"]["log"] < 0.7 * r["by_habit"]["sdc"]["log"]
+    assert r["own_lane"]["own_ahead"]["log_odds_ratio"] > 0.3 and near(r["habit"]["own_ahead"], 1.0, 0.15) and r["by_habit"]["own_ahead"]["log"] < -0.25
+    assert ot.case([r, r], "habit") == ot.case([r, r], "habit", "own_ahead") == "b" and ot.case([r, r], "speeds") == ot.case([r, r], "speeds", "own_ahead") == "a"
+    assert ot.case([r, r], "habit", "own_behind") == "c"                                          # nobody is there
 
 
 def test_an_effect_of_the_sdc_is_not_taken_for_its_lane() -> None:
     r = trips(world(1.4, 6000, seed=2, draws_in=1.6)).models("by_place", "completed")
-    assert near(r["nothing"]["sdc"], 1.4) and near(r["habit"]["sdc"], 1.4, 0.15) and near(r["habit"]["own_lane"], 1.6, 0.15) and near(r["habit"]["habit"], 1.0, 0.15)
-    assert ot.case([r, r], "habit") == "a"
+    assert near(r["nothing"]["sdc"], 1.4) and near(r["habit"]["sdc"], 1.4, 0.15) and near(r["habit"]["own_ahead"], 1.6, 0.15) and near(r["habit"]["habit"], 1.0, 0.15)
+    assert ot.case([r, r], "habit") == ot.case([r, r], "habit", "own_ahead") == "a"
 
 
 def test_the_speeds_and_both() -> None:
@@ -89,7 +92,7 @@ def test_the_speeds_and_both() -> None:
     r = c.models("by_place", "completed")
     assert near(r["habit_and_speeds"]["sdc"], 1.0, 0.15) and r["habit"]["sdc"]["log_odds_ratio"] > 0.15 and r["speeds"]["sdc"]["log_odds_ratio"] > 0.2
     assert near(r["habit_and_speeds"]["follower_faster"], math.exp(-0.15), 0.1) and near(r["habit_and_speeds"]["cutter"], 1.0, 0.1)
-    # the speeds are those of womdcut.beside, whose model has no own_lane
+    # the speeds are those of womdcut.beside, whose model does not have OWN
     for rows, name in (("added", "beside"), ("by_place", "along_the_road")):
         old, x = c.comparison.at_equal_speeds(name), c.among(rows, "completed")
         r = [ot.fit(x[0], x[2], held)[0] for held in (beside.PACE, ())]
@@ -150,6 +153,9 @@ def test_parts_units_and_places_that_no_other_trip_passes() -> None:
     assert same["habit"]["sdc"]["log_odds_ratio"] == pytest.approx(whole["habit"]["sdc"]["log_odds_ratio"], abs=1e-9) and same["events"] == whole["events"]
     pairs = c.models("by_place", "attempts", pd.Series(np.arange(400) // 4, index=np.arange(400)))
     assert pairs["habit"]["sdc"]["log_odds_ratio"] == pytest.approx(whole["habit"]["sdc"]["log_odds_ratio"], abs=1e-9) and pairs["habit"]["sdc"]["se"] != whole["habit"]["sdc"]["se"]
+    turned = trips({**w, "x": w["x"].assign(lon=lambda d: np.where(d["lon"] > 20, d["lon"] - 65, d["lon"]))}).models("by_place", "attempts")  # the same followers, but behind the SDC
+    assert turned["own_lane"]["own_behind"] == whole["own_lane"]["own_ahead"] and "own_ahead" not in turned["own_lane"] and "own_behind" not in whole["own_lane"]
+    assert set(whole["by_habit"]) == {"sdc", "own_ahead"} and set(turned["by_both"]) == {"sdc", "own_behind"}
     alone = trips({**w, "table": w["table"].assign(frame=np.arange(400))})                         # every segment has coordinates of its own
     assert np.allclose(alone.rows["habit"], math.log(1 / 3)) and alone.habits()["sdc"]["without_another_trip"] == 1
     r = alone.models("by_place", "attempts")

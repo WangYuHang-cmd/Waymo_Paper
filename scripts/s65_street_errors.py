@@ -17,8 +17,10 @@ No estimate changes.
   habit    at equal habit: how often the SDC takes the lane of a follower on its other trips past that place
   speeds   at equal speeds: H1's bands hold the gap and the cutter's speed, not the follower's, and a driver who passes a slower vehicle may move in
            ahead of it whoever drives there
-  habit_and_speeds, with both. Each comes with its change against `own_lane`, the model without them; READ is the one that decides (case).
-  before   the two models before anything is held, which must equal those on file
+  habit_and_speeds, with both. Each comes with its change against `own_lane`, the model without them; READ is the one that decides (case), for the SDC and
+           for the human followers ahead in its lane (`own_ahead`)
+  nothing  the model before anything is held, which must equal those on file
+  remains  development subset: how much of a liking for the lanes of the SDC stays in the odds ratio at equal habit, by simulated cut-ins
 `speeds`: how the SDC drives
   between     the speed of the SDC and of the human followers beside it, over all instants with both (near rows outside junctions)
   registered  `added` with the covariates of the registered hazard model (s45): those of its total model, as on file, and those of its direct one, which
@@ -130,10 +132,11 @@ def with_covariates(main: pd.DataFrame, weigh: tuple[np.ndarray, np.ndarray], ou
 
 
 def explained(c: other_trips.Trips, unit: dict[str, pd.Series]) -> dict:
-    """What is left of the excess at equal habit, at equal speeds, and at both, over each of the units, and the case of the reading."""
+    """What is left of the excess at equal habit, at equal speeds, and at both, over each of the units, and the cases of the reading: of the SDC and of the
+    human followers ahead in its lane."""
     over = {k: {o: {rows: c.models(rows, o, u) for rows in other_trips.ROWS} for o in OUTCOMES} for k, u in unit.items()}
     read = [v[READ[1]][READ[0]] for v in over.values()]
-    return {"habits": c.habits(), "over": over, "case": {m: other_trips.case(read, m) for m in ("habit", "speeds", "habit_and_speeds")}}
+    return {"habits": c.habits(), "over": over, "case": {of: {m: other_trips.case(read, m, of) for m in other_trips.OF} for of in ("sdc", "own_ahead")}}
 
 
 def differs(res: dict, h: dict, lane: dict, before: dict) -> list[str]:
@@ -206,7 +209,10 @@ def main(argv: list[str] | None = None) -> int:
     weigh = lane_match.curves(acc["records"], "main")
     speeds = {"between": {k: s55.difference(pace.assign(uid=pace["uid"].map(u))) for k, u in two.items()},
               "registered": {k: {o: with_covariates(lane_match.frames(acc, u)["main"], weigh, o) for o in OUTCOMES} for k, u in two.items()}}
-    what = explained(other_trips.Trips(near, pd.read_parquet(link_file(f"{SPLIT}_path")), pd.read_parquet(link_file(SPLIT)), known.set_index("uid")["drive"]), two)
+    trips = other_trips.Trips(near, pd.read_parquet(link_file(f"{SPLIT}_path")), pd.read_parquet(link_file(SPLIT)), known.set_index("uid")["drive"])
+    what = explained(trips, two)
+    if sample.name() == "dev":                                             # simulated cut-ins: how much of a liking for the lanes of the SDC the habit takes out
+        what["remains"] = {rows: trips.remains(rows) for rows in other_trips.ROWS}
     res = {"note": sample.describe() + "; post hoc, deviations D6 and V4", "main_unit": main_unit,
            "units": {name: of_the_streets(u, uids) for name, u in unit.items()}, "growth_of_the_standard_errors": growth(by_unit), "over": by_unit,
            "explained": what, "speeds": speeds}

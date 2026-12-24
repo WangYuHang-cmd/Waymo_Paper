@@ -13,10 +13,12 @@ HELD      what is held constant beside the bands of H1 (and the place):
                       than the other, a propensity score: whatever drivers like about the lanes themselves, at equal habit the SDC is in one of them rather
                       than in the other for reasons of the trip. Only the SDC's own path is read for it, no other vehicle and no cut-in. It is known
                       with an error, and nothing is known where no other trip passes, so a part of such a liking stays (remains()).
-            own_lane  in `by_place`: a human follower farther along the road in the lane in which the SDC is now (by the distance across its heading, as in D4's
-                      control). If the SDC draws drivers into its lane ahead of these followers too, this is not taken for a habit.
+            own_ahead, own_behind   in `by_place`: a human follower more than 15 m ahead of the SDC, or behind it, in the lane in which the SDC is now (by the distance
+                      across its heading, as in D4's control). If the SDC draws drivers into its lane there too, this is not taken for a habit. And if drivers
+                      enter this lane more often ahead of human followers (D5), the change with the habit tells whether they do so on every trip.
             speeds    the follower's less the cutter's, with one slope above 0 and one below, and the cutter's (womdcut.beside, SPEEDS HELD)
-MODELS    `nothing`, `own_lane`, `habit` (with own_lane), `speeds` (with own_lane), `habit_and_speeds`
+MODELS    `nothing`, `own_lane` (own_ahead and own_behind), and with these `habit`, `speeds`, `habit_and_speeds`, and `habit_in_classes`, odds of its own for each
+          of four classes of the habit (AT) in place of one slope
 Each gives the odds ratio of the SDC against the human followers beside it and, for `by_place`, of a human follower in the SDC's lane against one in another
 lane at the same place. The difference of the log of two models, fitted to the same rows, has the standard error of the one-step jackknife (clogit.moves).
 
@@ -41,9 +43,12 @@ ONE, LANES = 1.0, 3.0                       # trips, added to S and to T: withou
 HALF, ROAD = 1.75, 15.0                     # m aside of a follower: in its lane; on its road
 APART, TURNED = 4.0, math.pi / 3            # m along a path between its points; how far the direction of a trip may be from that of the SDC now
 CHUNK = 400                                 # rows looked up at once
-MODELS = {"nothing": (), "own_lane": ("own_lane",), "habit": ("own_lane", "habit"), "speeds": ("own_lane", *beside.PACE),
-          "habit_and_speeds": ("own_lane", "habit", *beside.PACE)}
-CHANGES = {"by_habit": ("habit", "own_lane"), "by_speeds": ("speeds", "own_lane"), "by_both": ("habit_and_speeds", "own_lane")}
+AT = (-2.2, -1.1, -0.4)                     # of the habit, between its classes: about a tenth, a third and two thirds of the other trips in the lane
+OWN = ("own_ahead", "own_behind")
+CLASSES = tuple(f"class_{j}" for j in range(1, len(AT) + 1))
+MODELS = {"nothing": (), "own_lane": OWN, "habit": (*OWN, "habit"), "speeds": (*OWN, *beside.PACE), "habit_and_speeds": (*OWN, "habit", *beside.PACE), "habit_in_classes": (*OWN, *CLASSES)}
+CHANGES = {"by_habit": ("habit", "own_lane"), "by_speeds": ("speeds", "own_lane"), "by_both": ("habit_and_speeds", "own_lane"), "by_classes": ("habit_in_classes", "own_lane")}
+OF = {"habit": "by_habit", "speeds": "by_speeds", "habit_and_speeds": "by_both"}         # the models that are read, with their change
 ROWS = {"added": "beside", "by_place": "along_the_road"}                              # of womdcut.beside
 
 
@@ -117,11 +122,13 @@ class Trips:
         self.half = pd.Series(np.random.default_rng(seed).integers(0, 2, len(drives)), index=drives)
         self.trips = on_other_trips(at, points, self.half)                                     # [rows, half of the drives, S and T]
         faster = np.rint((x["speed"] - x["v_c"]).to_numpy(float).clip(-beside.FASTER, beside.FASTER) / beside.FINE) * beside.FINE
-        place, trips = lfl.places(x), self.trips.sum(1)
+        place, trips, lon = lfl.places(x), self.trips.sum(1), x["lon"].to_numpy(float)
+        own = (place > 2) & (np.abs(x["lat"].to_numpy(float)) < rl.BESIDE_LAT)
         self.comparison = beside.Comparison({**near, "rows": [x]})
         self.rows = self.comparison.rows.assign(
             drive=at["drive"].to_numpy(), place=place, in_lane=trips[:, 0], on_road=trips[:, 1], habit=habit(trips),
-            own_lane=((place > 2) & (np.abs(x["lat"].to_numpy(float)) < rl.BESIDE_LAT)).astype(float),
+            own_ahead=(own & (lon > 0)).astype(float), own_behind=(own & (lon < 0)).astype(float),
+            **{k: (np.searchsorted(AT, habit(trips), side="right") == j).astype(float) for j, k in enumerate(CLASSES, 1)},
             **dict(zip(beside.PACE, (faster.clip(min=0.0), faster.clip(max=0.0), np.rint(x["v_c"].to_numpy(float)).clip(0, beside.OWN - 1)), strict=True)))
 
     def among(self, rows: str, outcome: str) -> tuple[pd.DataFrame, np.ndarray, np.ndarray]:
@@ -143,8 +150,7 @@ class Trips:
             out[name] = {"sdc": lfl.coefficient(r), **{k: slope(r, j) for j, k in enumerate(names[1:], 1) if k in MODELS[name]}}
         for name, (a, b) in CHANGES.items():
             out[name] = {"sdc": change(fits[a][0], fits[b][0], 0, 0)}
-        if "own_lane" in fits["habit"][1]:
-            out["by_habit"]["own_lane"] = change(fits["habit"][0], fits["own_lane"][0], fits["habit"][1].index("own_lane"), fits["own_lane"][1].index("own_lane"))
+            out[name] |= {k: change(fits[a][0], fits[b][0], fits[a][1].index(k), fits[b][1].index(k)) for k in OWN if k in fits[b][1]}
         return out
 
     def habits(self) -> dict:
@@ -196,7 +202,7 @@ def design(x: pd.DataFrame, held: tuple[str, ...], names: list[str] | None = Non
 
 def columns(x: pd.DataFrame, held: tuple[str, ...]) -> list[str]:
     there = x["place"].to_numpy()
-    return ["sdc", *(k for k in held if k != "own_lane" or (there > 2).any()), *(f"place_{p}" for p in range(2, beside.PLACED) if (there == p).any())]
+    return ["sdc", *(k for k in held if k not in (*OWN, *CLASSES) or (x[k] != 0).any()), *(f"place_{p}" for p in range(2, beside.PLACED) if (there == p).any())]
 
 
 def fit(x: pd.DataFrame, events: np.ndarray, held: tuple[str, ...]) -> tuple[dict, list[str]]:
@@ -218,11 +224,11 @@ def change(a: dict, b: dict, i: int, j: int) -> dict | None:
     return {"log": float(a["beta"][i] - b["beta"][j]), "se": float(np.sqrt((len(off) - 1) / len(off) * np.square(off).sum()))}
 
 
-def case(over: list[dict], model: str) -> str:
+def case(over: list[dict], model: str, of: str = "sdc") -> str:
     """The reading of a model, from the results of models() with either standard error: a, more cut-ins ahead of the SDC than what is held explains; b, what is
-    held accounts for a part of the excess, and none is shown beyond it; c, undecided."""
-    rows = [(r[model]["sdc"], r[f"by_{'both' if model == 'habit_and_speeds' else model}"]["sdc"]) for r in over]
-    if any(r["log_odds_ratio"] is None or c is None for r, c in rows):
+    held accounts for a part of the excess, and none is shown beyond it; c, undecided. of: `own_ahead`, the same for the human followers ahead in its lane."""
+    rows = [(r[model].get(of), r[OF[model]].get(of)) for r in over]
+    if any(r is None or r["log_odds_ratio"] is None or c is None for r, c in rows):
         return "c"
     low = rows[0][0]["log_odds_ratio"] - 1.96 * max(r["se"] for r, _ in rows)
     high = rows[0][1]["log"] + 1.96 * max(c["se"] for _, c in rows)
