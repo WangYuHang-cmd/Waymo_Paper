@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import importlib.util
+import json
 from pathlib import Path
 
 import numpy as np
@@ -13,8 +15,8 @@ from test_other_trips import in_d5, trips
 from test_other_trips import world as of_trips
 
 from womdcut import like_for_like as lfl
+from womdcut import paths, streets, synth
 from womdcut import record_loss as rl
-from womdcut import streets, synth
 from womdcut.attempts import vehicle_records
 from womdcut.kinematics import smooth
 from womdcut.opportunity import STEP_EVERY
@@ -114,7 +116,32 @@ def test_errors_over_segments_must_be_those_on_file():
     assert s.differs(one_result(), *on_file(before=0.1001)) == [f"{k} ({o})" for o in s.OUTCOMES for k in ("added", "by_place", *s.LANE)]
     none = one_result()
     none["alike"]["completed"]["lane"] = {"log_odds_ratio": None}
-    assert s.differs(none, *on_file()) == ["lane (completed)"]
+    none["alike"]["attempts"]["added"]["se"] = none["registered"]["H4"]["estimate"] = float("nan")
+    assert s.differs(none, *on_file()) == ["H4", "lane (completed)", "added (attempts)"]
+
+
+def test_the_tables_of_the_streets_are_the_pinned_ones_and_a_file_is_written_as_a_whole(tmp_path, monkeypatch):
+    s = s65()
+    monkeypatch.setattr(s, "link_file", lambda split: tmp_path / f"{split}.parquet")
+    monkeypatch.setattr(s, "PINNED", tmp_path / "pins.json")
+    for name in ("a", "a_path"):
+        (tmp_path / f"{name}.parquet").write_bytes(name.encode())
+    pins = {f"{name}.parquet": hashlib.sha256(name.encode()).hexdigest() for name in ("a", "a_path")}
+    s.PINNED.write_text(json.dumps({"note": "", **pins}))
+    assert s.pinned("a") == pins
+    (tmp_path / "a_path.parquet").write_bytes(b"other")
+    with pytest.raises(SystemExit, match="are not the tables"):
+        s.pinned("a")
+    with pytest.raises(SystemExit, match="exists"):
+        s.main(["--link", "a"])
+    assert set(json.loads((paths.CODE / "prereg" / "street_tables.json").read_text())) == {"note", *(f"{k}{p}.parquet" for k in ("training_20s", "validation_seg") for p in ("", "_path"))}
+    monkeypatch.setattr(s.sample, "stamp", lambda res: {**res, "bad": object()})
+    with pytest.raises(TypeError):
+        s.write(tmp_path / "out.json", {"a": 1})
+    assert not (tmp_path / "out.json").exists()
+    monkeypatch.setattr(s.sample, "stamp", lambda res: res)
+    s.write(tmp_path / "out.json", {"a": 1})
+    assert json.loads((tmp_path / "out.json").read_text()) == {"a": 1} and not list(tmp_path.glob("*.part"))
 
 
 def test_the_growth_of_an_error_is_its_ratio_to_the_one_over_segments():

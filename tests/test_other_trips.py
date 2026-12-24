@@ -80,7 +80,7 @@ def liked() -> ot.Trips:
 def in_d5(w: dict, c: ot.Trips) -> tuple[pd.DataFrame, dict]:
     """The rows of D5's model of the lane with what is held, and their curves: of the two followers farther ahead (both at 30 m here, so that the place does not
     tell the lane) one is in the SDC's lane, the other in that of the human beside the SDC or in a third."""
-    x = w["x"].assign(follower_id=w["rows"]["follower_id"], speed=w["rows"]["v_f"], gap=ot.room_ahead(w["rows"], w["records"]), lane=w["lane"], step=(w["x"]["t"] * 10).round().astype(int), lon=w["x"]["lon"].clip(upper=30.0))
+    x = w["x"].assign(follower_id=w["rows"]["follower_id"], speed=w["rows"]["v_f"], gap=beside.room_ahead(w["rows"], w["records"]), lane=w["lane"], step=(w["x"]["t"] * 10).round().astype(int), lon=w["x"]["lon"].clip(upper=30.0))
     beside_it = x[x["follower_id"] == 101].set_index(["uid", "step"])["lane"]
     code = x.assign(code=np.where(x["follower_id"] == 102, 0, np.where(x["lane"] == beside_it.reindex(pd.MultiIndex.from_frame(x[["uid", "step"]])).to_numpy(), 1, 2)))
     code = code.set_index(["uid", "step", "follower_id"])["code"]
@@ -174,11 +174,7 @@ def test_the_room_ahead() -> None:
     lane, weigh = in_d5(w, c)
     q = ot.lane_models(lane, weigh, "completed")
     assert q["nothing"]["sdc_vs_beside"]["log_odds_ratio"] > 0.3 and near(q["all"]["sdc_vs_beside"], 1.0, 0.15) and near(q["all_in_curves"]["sdc_vs_beside"], 1.0, 0.15)
-    # it is that of womdcut.beside, and beyond FAR all rooms are alike
-    x = c.rows.merge(w["rows"].assign(step=(w["rows"]["t"] * 10).round().astype(int), here=ot.room_ahead(w["rows"], w["records"])), left_on=["uid", "step", "follower"], right_on=["uid", "step", "follower_id"])
-    assert np.array_equal(x["here"], x["gap"]) and x["gap"].between(15.0, 95.0).all() and x["gap"].nunique() > 1000
-    far = ot.room(pd.DataFrame({"gap": [0.5, 20.0, 100.0, 140.0]}))
-    assert far["room"].tolist() == [0.05, 2.0, 10.0, 10.0] and far["room_free"].tolist() == [0, 0, 1, 1] and far["room_log"][0] == 0 and far["room_log"][2] == far["room_log"][3]
+    assert c.rows["gap"].between(15.0, 95.0).all() and c.rows["gap"].nunique() > 1000 and np.array_equal(c.rows["room"], np.rint(c.rows["gap"]) / 10)
 
 
 def test_the_curves_are_cubic_between_the_knots_and_straight_outside() -> None:
