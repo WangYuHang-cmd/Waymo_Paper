@@ -1,0 +1,16 @@
+{"start": "2026-12-24T15:09:39-0500", "script": "s62_nuplan_h1.py", "result": "nuplan_h1.json", "pid": 654104, "tag_commit": "63c4686c6f03f4bdf31a7b18b17f53feb321be9e"}
+{"start": "2026-12-24T16:04:28-0500", "script": "s63_tgsim_bench.py", "result": "tgsim_bench.json", "pid": 680843, "tag_commit": "63c4686c6f03f4bdf31a7b18b17f53feb321be9e"}
+{"start": "2026-12-24T16:09:59-0500", "script": "s63_tgsim_bench.py", "result": "tgsim_bench.json", "pid": 683349, "tag_commit": "63c4686c6f03f4bdf31a7b18b17f53feb321be9e"}
+{"start": "2026-12-24T16:15:53-0500", "script": "s63_tgsim_bench.py", "result": "tgsim_bench.json", "pid": 686169, "tag_commit": "63c4686c6f03f4bdf31a7b18b17f53feb321be9e"}
+{"start": "2026-12-24T16:21:33-0500", "script": "s63_tgsim_bench.py", "result": "tgsim_bench.json", "pid": 688772, "tag_commit": "63c4686c6f03f4bdf31a7b18b17f53feb321be9e"}
+{"start": "2026-12-24T16:27:03-0500", "script": "s63_tgsim_bench.py", "result": "tgsim_bench.json", "pid": 691423, "tag_commit": "63c4686c6f03f4bdf31a7b18b17f53feb321be9e"}
+{"start": "2026-12-24T16:33:24-0500", "script": "s63_tgsim_bench.py", "result": "tgsim_bench.json", "pid": 694722, "tag_commit": "63c4686c6f03f4bdf31a7b18b17f53feb321be9e"}
+{"start": "2026-12-24T16:38:58-0500", "script": "s63_tgsim_bench.py", "result": "tgsim_bench.json", "pid": 697663, "tag_commit": "63c4686c6f03f4bdf31a7b18b17f53feb321be9e"}
+{"start": "2026-12-24T16:44:48-0500", "script": "s63_tgsim_bench.py", "result": "tgsim_bench.json", "pid": 700839, "tag_commit": "63c4686c6f03f4bdf31a7b18b17f53feb321be9e"}
+{"start": "2026-12-24T16:51:02-0500", "script": "s63_tgsim_bench.py", "result": "tgsim_bench.json", "pid": 704423, "tag_commit": "63c4686c6f03f4bdf31a7b18b17f53feb321be9e"}
+{"start": "2026-12-24T16:56:57-0500", "script": "s63_tgsim_bench.py", "result": "tgsim_bench.json", "pid": 707316, "tag_commit": "63c4686c6f03f4bdf31a7b18b17f53feb321be9e"}
+{"start": "2026-12-24T17:03:00-0500", "script": "s63_tgsim_bench.py", "result": "tgsim_bench.json", "pid": 710359, "tag_commit": "63c4686c6f03f4bdf31a7b18b17f53feb321be9e"}
+{"start": "2026-12-24T17:08:51-0500", "script": "s63_tgsim_bench.py", "result": "tgsim_bench.json", "pid": 713551, "tag_commit": "63c4686c6f03f4bdf31a7b18b17f53feb321be9e"}
+{"start": "2026-12-24T17:15:02-0500", "script": "s63_tgsim_bench.py", "result": "tgsim_bench.json", "pid": 716954, "tag_commit": "63c4686c6f03f4bdf31a7b18b17f53feb321be9e"}
+{"start": "2026-12-24T17:22:10-0500", "script": "s63_tgsim_bench.py", "result": "tgsim_bench.json", "pid": 720599, "tag_commit": "63c4686c6f03f4bdf31a7b18b17f53feb321be9e"}
+{"start": "2026-12-24T17:27:59-0500", "script": "s63_tgsim_bench.py", "result": "tgsim_bench.json", "pid": 723611, "tag_commit": "63c4686c6f03f4bdf31a7b18b17f53feb321be9e"}
