@@ -122,12 +122,12 @@ well.
 **Why the lane is held constant.** D4 sets the reference vehicle against its neighbours, who are by definition in other lanes. On WOMD that
 does little harm. The SDC and its neighbours are not spread alike over the lanes there either (23%, 29%, 36% and 12% of the SDC's rows with
 0, 1, 2 and 3 or more lanes between it and the kerb against 18%, 36%, 27% and 18%, development subset), but the effects nearly cancel: with
-the lane odds given below and no effect of the SDC, D4's comparison would give 0.99 (1.04 if the odds of the lanes differ beside the SDC and
+the lane odds given below and no effect of the SDC, D4's comparison would give 0.99 (1.05 if the odds of the lanes differ beside the SDC and
 farther along the road; `qc/external_side_numbers.py`). On nuPlan it does harm, because the ego keeps near the kerb: on mini 26%, 56%, 18%
 and 0% of its rows at the instants with a human beside it had 0, 1, 2 and 3 or more lanes to the kerb, against 12%, 17%, 38% and 33% of its
 neighbours'. And drivers cut in more often there, whoever drives: among human followers alone (186 cut-ins in 35 drives) the odds against
 two lanes to the kerb were 3.70 [2.11, 6.50] in the lane next to the kerb, 1.87 [1.13, 3.11] with one lane in between and 1.87 [1.12, 3.12]
-with three or more. With these odds and no effect of the ego, D4's comparison would give 1.28 on nuPlan (1.44 if the odds of the lanes
+with three or more. With these odds and no effect of the ego, D4's comparison would give 1.28 on nuPlan (1.43 if the odds of the lanes
 differ beside the ego and farther along the road, as mini suggests).
 
 **Estimate.** `womdcut/beside.py`, estimator "along_the_road, lanes by place and other days" (`scripts/s62_nuplan_h1.py`): a conditional
