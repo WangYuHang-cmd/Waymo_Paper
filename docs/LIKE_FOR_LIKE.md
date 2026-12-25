@@ -84,6 +84,47 @@ With attempts the three are 1.42 [1.18, 1.72], 0.92 [0.73, 1.18] and 1.32 [1.13,
 
 **Validation split** (a check of direction, no reading of its own): 1.24 [0.72, 2.12], 1.00 [0.50, 1.98] and 1.24 [0.83, 1.85].
 
+## The lanes that the SDC usually takes, its speed and its room (deviations D6 and V4)
+
+D5 left open whether drivers like the lane that the SDC keeps to, whoever drives in it, and the SDC is slower than the vehicles beside it. D6 (section
+D6 of `prereg/DEVIATIONS.md`; post hoc, designed when D4 and D5 were known, its code and reading fixed before the run) holds three things constant:
+how often the SDC took the follower's lane on its *other* trips past that place (`habit`), the speeds of the cutter and of the follower, and the room
+ahead of the follower. Because holding the room can itself make an excess, one counts as left only if the odds ratio is above 1 in both models, with
+habit and speeds and with all three. It also asks how much larger the standard errors are when segments on one stretch of street go together. Code:
+`womdcut/streets.py`, `womdcut/other_trips.py`, `scripts/s65_street_errors.py`. Every interval below has the largest of four errors (over segments and
+over stretches of 250 m, sandwich and jackknife).
+
+**Runs.** Once on the confirmation part (branch `confirm-d6`, from `ca98a3d`, 24 December 2026, 17:39 to 18:40 EST), result
+`results/confirm/street_errors.D6.json`, committed as written in `763027c`. The validation split (V4) has no result yet: its first start (from `main`,
+`eac9966`, 25 December 2026, 01:05 EST) ended after ten minutes with `FileNotFoundError`, because the external disk with the tables of the streets had
+dropped out of the system while it ran. It showed and wrote nothing, so by the entry it may be repeated; it will be, from the same code and tables.
+
+**Confirmation part.** Odds ratio of a cut-in ahead of the SDC, and the factor by which what is held changes it:
+
+| | as on file | habit and speeds held | factor | all three held | factor |
+|---|---|---|---|---|---|
+| against the humans beside it (`added`, D4's main comparison) | 1.33 [1.04, 1.69] | 1.01 [0.76, 1.35] | 0.76 [0.65, 0.90] | 0.89 [0.64, 1.24] | 0.67 [0.54, 0.84] |
+| with the human followers at all places along the road (`by_place`) | 1.33 [1.12, 1.59] | 1.14 [0.96, 1.36] | 0.88 [0.83, 0.93] | 1.10 [0.92, 1.31] | 0.84 [0.79, 0.90] |
+| D5's `lane`: a human in the SDC's lane against one in a neighbour's | 1.52 [1.16, 1.99] | 1.49 [1.12, 1.99] | 0.98 [0.90, 1.07] | 1.47 [1.10, 1.97] | 0.97 [0.87, 1.08] |
+
+**Case (b) in both comparisons (outcome 3 of the reading).** The lanes that the SDC usually takes and its speed may account for a part of the excess, and
+none is shown beyond them that is there with the room held as well as without. Each of the two lowers the odds ratio by itself in both comparisons (habit
+alone 0.84 [0.75, 0.95] and 0.90 [0.86, 0.95]; speeds alone 0.89 [0.81, 0.98] and 0.96 [0.93, 0.99]); the room does not. That is a statement about what
+may explain the excess, not that it does: in simulated traffic a fall can come about without it. The sentence of D5 stays: the lane in which the SDC
+drives, which drivers enter more often ahead of human drivers too, may account for some or all of the excess. The 1.33 stays the answer to D4's question.
+
+**`lane`: case (a).** Habit, speeds and room do not account for all of the lane's factor. The SDC, how seldom it changes lanes, or what brought it into
+this lane on this trip may be behind the rest.
+
+**The same streets.** Over stretches of 250 m (6,244 of them; a segment shares its own with 62 others on average) the standard errors of H1 to H5 are 0.98
+to 1.09 times those over segments; with squares of the other sizes, and for the odds ratios of completed cut-ins, 0.95 to 1.12 times, for attempts up to
+1.26 times. No registered decision changes with any of the sizes: all five stay significant after Holm's correction (largest corrected p 0.019), and the
+interval of the main comparison stays [1.04, 1.69]. 82% of the segments of the confirmation part lie on a
+stretch that also holds segments of the development subset: the confirmation part is new segments, not new streets.
+
+**How the SDC drives.** At the instants with a vehicle beside it, the SDC drove at 9.9 m/s against 10.7 m/s and had 31 against 38 m of recorded room ahead
+(where both have somebody ahead, 22.6 against 23.4 m).
+
 ## Confirmation part (D4)
 
 #### Outside junctions
@@ -466,3 +507,95 @@ Written by `qc/d5_report.py`; brackets: 95% intervals.
 |---|---|---|---|---|
 | the SDC | 0.24 | 0.33 | 0.31 | 0.12 |
 | humans beside it | 0.17 | 0.29 | 0.27 | 0.26 |
+
+## Tables of deviations D6 and V4
+
+Written by `qc/d6_report.py` from `figs/numbers.json`; brackets: 95% intervals with the largest of the errors over segments and over stretches of 250 m
+(sandwich and jackknife).
+
+#### Confirmation part (D6)
+
+Stretches of 250 m with rows of H1: 6244; a segment shares its own with 62 others on average (the largest holds 474 segments). 82% of the segments lie on a stretch that also holds segments of the development subset.
+
+| Standard error over stretches against the one over segments | 250 m | 100 m | 500 m | 1,000 m | Estimate's interval with the larger of the two (250 m) |
+|---|---|---|---|---|---|
+| H1 | 1.07 | 1.07 | 1.10 | 1.09 | [1.51, 1.84] |
+| H2 | 1.02 | 1.03 | 1.03 | 1.00 | [−0.163, −0.048] |
+| H3 | 1.09 | 1.04 | 1.10 | 1.08 | [−0.154, −0.027] |
+| H4 | 0.98 | 0.99 | 0.99 | 0.99 | [0.073, 0.201] |
+| H5 | 1.06 | 1.01 | 1.05 | 1.10 | [0.030, 0.269] |
+| `added` | 0.99 | 0.98 | 1.00 | 0.95 | [1.04, 1.69] |
+| `by_place` | 1.01 | 1.02 | 1.04 | 1.03 | [1.12, 1.58] |
+| `lane` | 1.09 | 0.97 | 1.12 | 1.06 | [1.16, 1.99] |
+| `beyond_the_lane` | 1.06 | 0.99 | 1.08 | 0.97 | [0.63, 1.24] |
+| `sdc_vs_beside` | 1.04 | 1.03 | 1.07 | 0.98 | [1.09, 1.65] |
+
+| Odds ratio, completed cut-ins | as on file | habit | speeds | room | habit and speeds | speeds and room | all three | all three, speeds and room as curves | habit alone, in four classes |
+|---|---|---|---|---|---|---|---|---|---|
+| `added`: the SDC against the humans beside it (D4's main comparison) | 1.33 [1.04, 1.69] | 1.12 [0.85, 1.46] | 1.18 [0.91, 1.53] | 1.37 [1.05, 1.78] | 1.01 [0.76, 1.35] | 1.09 [0.82, 1.45] | 0.89 [0.64, 1.24] | 0.93 [0.67, 1.29] | 1.13 [0.86, 1.49] |
+| `by_place`: the same with the human followers at all places along the road | 1.33 [1.12, 1.59] | 1.18 [0.99, 1.40] | 1.25 [1.05, 1.48] | 1.28 [1.07, 1.52] | 1.14 [0.96, 1.36] | 1.20 [1.00, 1.43] | 1.10 [0.92, 1.31] | 1.10 [0.92, 1.31] | 1.19 [1.00, 1.42] |
+| D5's `lane`: a human in the SDC's lane against one in a neighbour's | 1.52 [1.16, 1.99] | 1.39 [1.05, 1.83] | 1.61 [1.22, 2.13] | 1.52 [1.16, 1.99] | 1.49 [1.12, 1.99] | 1.60 [1.20, 2.12] | 1.47 [1.10, 1.97] | 1.48 [1.10, 1.97] |  |
+| D5's `beyond_the_lane`: the SDC against a human in its lane | 0.88 [0.63, 1.24] | 0.87 [0.62, 1.23] | 0.76 [0.54, 1.08] | 0.82 [0.58, 1.15] | 0.76 [0.54, 1.07] | 0.68 [0.47, 0.97] | 0.68 [0.47, 0.97] | 0.68 [0.47, 0.97] |  |
+| D5's `sdc_vs_beside`: the SDC against a human in a neighbour's lane | 1.34 [1.09, 1.66] | 1.21 [0.97, 1.51] | 1.23 [0.99, 1.52] | 1.24 [1.00, 1.54] | 1.13 [0.90, 1.42] | 1.08 [0.87, 1.35] | 0.99 [0.78, 1.26] | 1.00 [0.79, 1.27] |  |
+
+| Factor on the odds ratio, completed cut-ins | habit | speeds | room | habit and speeds | speeds and room | all three | all three, speeds and room as curves | habit alone, in four classes |
+|---|---|---|---|---|---|---|---|---|
+| `added`: the SDC against the humans beside it (D4's main comparison) | 0.84 [0.75, 0.95] | 0.89 [0.81, 0.98] | 1.03 [0.93, 1.14] | 0.76 [0.65, 0.90] | 0.82 [0.71, 0.95] | 0.67 [0.54, 0.84] | 0.70 [0.57, 0.87] | 0.85 [0.75, 0.96] |
+| `by_place`: the same with the human followers at all places along the road | 0.90 [0.86, 0.95] | 0.96 [0.93, 0.99] | 0.98 [0.95, 1.00] | 0.88 [0.83, 0.93] | 0.92 [0.88, 0.96] | 0.84 [0.79, 0.90] | 0.84 [0.79, 0.90] | 0.91 [0.87, 0.96] |
+| D5's `lane`: a human in the SDC's lane against one in a neighbour's | 0.91 [0.86, 0.97] | 1.06 [1.00, 1.13] | 1.00 [0.96, 1.04] | 0.98 [0.90, 1.07] | 1.05 [0.96, 1.14] | 0.97 [0.87, 1.08] | 0.97 [0.87, 1.09] |  |
+| D5's `beyond_the_lane`: the SDC against a human in its lane | 0.99 [0.96, 1.02] | 0.86 [0.79, 0.94] | 0.92 [0.86, 0.99] | 0.86 [0.79, 0.94] | 0.77 [0.68, 0.86] | 0.76 [0.68, 0.86] | 0.77 [0.68, 0.87] |  |
+| D5's `sdc_vs_beside`: the SDC against a human in a neighbour's lane | 0.90 [0.84, 0.97] | 0.91 [0.86, 0.97] | 0.92 [0.88, 0.96] | 0.84 [0.76, 0.93] | 0.81 [0.75, 0.87] | 0.74 [0.66, 0.83] | 0.75 [0.67, 0.84] |  |
+
+| `by_place`, completed cut-ins | with the two indicators alone | all three |
+|---|---|---|
+| all instants | 1.31 [1.10, 1.55] | 1.10 [0.92, 1.31] |
+| a human beside the SDC | 1.30 [1.06, 1.61] | 1.06 [0.85, 1.31] |
+| nobody beside it | 1.31 [1.03, 1.66] | 1.15 [0.90, 1.46] |
+
+| Odds ratio, attempts | as on file | habit | speeds | room | habit and speeds | speeds and room | all three | all three, speeds and room as curves | habit alone, in four classes |
+|---|---|---|---|---|---|---|---|---|---|
+| `added`: the SDC against the humans beside it (D4's main comparison) | 1.30 [1.03, 1.65] | 1.20 [0.95, 1.52] | 1.17 [0.94, 1.47] | 1.31 [1.02, 1.68] | 1.09 [0.87, 1.38] | 1.09 [0.85, 1.39] | 0.99 [0.77, 1.27] | 1.03 [0.80, 1.33] | 1.15 [0.93, 1.44] |
+| `by_place`: the same with the human followers at all places along the road | 1.23 [1.06, 1.42] | 1.13 [0.98, 1.30] | 1.17 [1.01, 1.35] | 1.18 [1.02, 1.38] | 1.10 [0.95, 1.27] | 1.12 [0.97, 1.29] | 1.05 [0.91, 1.21] | 1.07 [0.92, 1.23] | 1.13 [0.98, 1.30] |
+| D5's `lane`: a human in the SDC's lane against one in a neighbour's | 1.42 [1.16, 1.74] | 1.35 [1.11, 1.64] | 1.43 [1.17, 1.75] | 1.40 [1.14, 1.71] | 1.36 [1.12, 1.66] | 1.39 [1.12, 1.71] | 1.31 [1.07, 1.61] | 1.32 [1.07, 1.62] |  |
+| D5's `beyond_the_lane`: the SDC against a human in its lane | 0.92 [0.72, 1.18] | 0.92 [0.72, 1.17] | 0.85 [0.67, 1.09] | 0.89 [0.69, 1.16] | 0.85 [0.67, 1.09] | 0.80 [0.62, 1.04] | 0.80 [0.62, 1.04] | 0.81 [0.63, 1.06] |  |
+| D5's `sdc_vs_beside`: the SDC against a human in a neighbour's lane | 1.32 [1.10, 1.57] | 1.24 [1.04, 1.47] | 1.22 [1.03, 1.45] | 1.25 [1.04, 1.50] | 1.16 [0.98, 1.38] | 1.12 [0.93, 1.34] | 1.05 [0.88, 1.26] | 1.07 [0.89, 1.28] |  |
+
+| Factor on the odds ratio, attempts | habit | speeds | room | habit and speeds | speeds and room | all three | all three, speeds and room as curves | habit alone, in four classes |
+|---|---|---|---|---|---|---|---|---|
+| `added`: the SDC against the humans beside it (D4's main comparison) | 0.92 [0.85, 1.00] | 0.90 [0.83, 0.98] | 1.01 [0.95, 1.07] | 0.84 [0.75, 0.94] | 0.83 [0.75, 0.93] | 0.76 [0.66, 0.88] | 0.79 [0.68, 0.92] | 0.89 [0.80, 0.98] |
+| `by_place`: the same with the human followers at all places along the road | 0.93 [0.89, 0.97] | 0.97 [0.95, 0.99] | 0.98 [0.96, 1.00] | 0.91 [0.86, 0.95] | 0.93 [0.90, 0.95] | 0.87 [0.82, 0.92] | 0.88 [0.83, 0.93] | 0.94 [0.90, 0.97] |
+| D5's `lane`: a human in the SDC's lane against one in a neighbour's | 0.95 [0.90, 0.99] | 1.01 [0.98, 1.04] | 0.98 [0.95, 1.01] | 0.96 [0.91, 1.01] | 0.97 [0.93, 1.02] | 0.92 [0.87, 0.98] | 0.93 [0.87, 0.99] |  |
+| D5's `beyond_the_lane`: the SDC against a human in its lane | 0.99 [0.98, 1.01] | 0.92 [0.88, 0.98] | 0.97 [0.92, 1.02] | 0.92 [0.87, 0.98] | 0.87 [0.81, 0.94] | 0.87 [0.80, 0.94] | 0.88 [0.81, 0.95] |  |
+| D5's `sdc_vs_beside`: the SDC against a human in a neighbour's lane | 0.94 [0.89, 0.99] | 0.93 [0.89, 0.97] | 0.95 [0.91, 0.98] | 0.88 [0.82, 0.95] | 0.85 [0.80, 0.90] | 0.80 [0.74, 0.86] | 0.81 [0.75, 0.88] |  |
+
+| `by_place`, attempts | with the two indicators alone | all three |
+|---|---|---|
+| all instants | 1.21 [1.05, 1.40] | 1.05 [0.91, 1.21] |
+| a human beside the SDC | 1.20 [1.00, 1.45] | 1.02 [0.85, 1.23] |
+| nobody beside it | 1.22 [1.02, 1.46] | 1.09 [0.91, 1.31] |
+
+| Reading (letters of the log of deviations) | Case |
+|---|---|
+| `added` | b |
+| `by_place` | b |
+| `lane` | a |
+
+| How the SDC drives beside human followers | SDC | Humans beside it | Difference (humans less the SDC) |
+|---|---|---|---|
+| speed, m/s | 9.9 | 10.7 | 0.8 [0.7, 1.0] |
+| room to the vehicle ahead, m | 31 | 38 | 7 [6, 8] |
+| nobody on record within 100 m ahead | 10% | 19% | 9% [8, 9] |
+| room where both have somebody ahead, m | 22.6 | 23.4 | 0.9 [0.5, 1.2] |
+
+| `added` with the covariates of the registered models | Cut-ins | Attempts |
+|---|---|---|
+| total model (as in D4) | 1.46 [1.12, 1.91] | 1.37 [1.06, 1.75] |
+| direct model (closing speed and accelerations as well) | 1.25 [0.94, 1.65] | 1.17 [0.92, 1.49] |
+
+| The lane on other trips | The SDC | Humans beside it | Humans elsewhere |
+|---|---|---|---|
+| share of the other trips past the place in the lane of the row | 46% | 21% | 30% |
+| other trips past the place, median | 29 | 29 | 26 |
+| rows without another trip | 5% | 9% | 8% |
+
+How well the habit tells the lane of the SDC: odds ratio 3.14 [2.64, 3.73] per unit; from the lowest class of the habit to the highest, 11%, 28%, 52%, 91% of the rows are the SDC's.

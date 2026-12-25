@@ -104,7 +104,7 @@ def test_every_key_of_the_tables_exists(numbers: pn.Numbers) -> None:
 
 def test_figures_have_their_size_and_real_fonts_also_without_the_post_hoc_results(tmp_path: Path) -> None:
     results = tmp_path / "results"
-    shutil.copytree(pn.RESULTS, results, ignore=shutil.ignore_patterns("*.D[345].json", "*.V[123].json"))
+    shutil.copytree(pn.RESULTS, results, ignore=shutil.ignore_patterns("*.D[3456].json", "*.V[1234].json"))
     n = pn.build(results)
     assert not any(pn.is_post_hoc(k) and (".conf." in k or ".val." in k) for k in n.entries)
     figures.style()
@@ -206,6 +206,20 @@ def test_the_results_of_the_bench_are_read_once_they_exist(numbers: pn.Numbers, 
     assert e["tg.made.H3.b"] == main["statements"]["H3"]["made_by_measurement"] and set(e) >= {"tg.made.H2.ci", "tg.n.windows", "tg.womd.lane.try.B.or"}
 
 
+def test_what_the_plan_reports_beside_the_external_results_is_among_the_numbers(numbers: pn.Numbers) -> None:
+    if not (pn.RESULTS / pn.BENCH).exists() or not (pn.RESULTS / pn.NUPLAN).exists():
+        pytest.skip("the external plan has not been run")
+    e, bench, nu = {k: v["value"] for k, v in numbers.entries.items()}, *(json.loads((pn.RESULTS / f).read_text()) for f in (pn.BENCH, pn.NUPLAN))
+    for k, name in (("all", "all_sites"), ("dev", "6a6e-vfvi"), ("one", "9uas-hf8b")):
+        x = bench["other_sets"][name]["odds_ratios"]["womd"]
+        assert e[f"tg.{k}.womd.beside.B.ci"] == x["beside_sdc"]["completed"]["B"]["ci95"] and e[f"tg.{k}.womd.registered.B.or"] == x["registered"]["completed_unweighted"]["B"]["value"]
+    assert e["tg.n.cutins.one"] == 271 and e["tg.n.cutins"] == 312
+    assert e["nu.se.days.refit"] == nu["taken_apart"]["without_one_day_of_a_vehicle"]["se_by_refits"] and e["nu.se.stretches"] == nu["first_question"]["N1"]["se_over_stretches"]
+    assert e["nu.met.clusters"] == 23
+    if "nu.N1.over.street.ci" in e:                                              # WOMD's counterpart with the larger error that deviation D6 gives it
+        assert e["nu.N1.over.street.ci"] == pytest.approx([0.7729, 1.2555], abs=1e-4) and e["nu.N1.over.street.ci"][1] > e["nu.N1.over.ci"][1]
+
+
 def test_the_external_table_has_every_number_once_both_results_exist(tmp_path: Path) -> None:
     results = tmp_path / "results"
     shutil.copytree(pn.RESULTS, results)
@@ -233,7 +247,8 @@ def test_the_tables_of_the_supplement_say_where_nuplan_has_too_few_cut_ins(tmp_p
         assert all(tables.left_out(t, before, "too few") == t for t in made.values())                                    # nothing is said before the results are there
     done = {f: tables.left_out(t, n, "too few") for f, t in made.items()}
     met = {f"nu.apart.{k}.{e}" for k in ("nevermet", "metasone") for e in ("nsdc", "nbeside", "nelse")}            # the dry run does not know who met
-    assert {k for t in done.values() for k in tables.KEY.findall(t)} - set(n.entries) <= met
+    sites = {f"tg.{k}.{v}.{d}.B.{e}" for k in ("all", "dev") for v in tables.SEEN for d in tables.KEPT for e in ("or", "ci")}                 # and has one site
+    assert {k for t in done.values() for k in tables.KEY.findall(t)} - set(n.entries) <= met | sites
     first = [x.split(" & ") for x in done[tables.table_nuplan].splitlines() if " & " in x][1:]
     assert len(first) == sum(x is not tables.RULE for x in tables.NUPLAN) and all(len(x) == 5 for x in first)
     for x, cells in zip((x for x in tables.NUPLAN if x is not tables.RULE), first, strict=True):

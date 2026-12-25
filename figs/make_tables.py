@@ -142,7 +142,7 @@ NUPLAN = (
     *((f"speed_{k}", f"nu.speed.{k}", "", False, "places") for k in ("below8ms", "8to15ms", "above15ms")),
     *((f"gap_{k}", f"nu.gap.{k}", "", False, "places") for k in ("below5m", "5to10m", "10to20m", "20to40m", "above40m")),
     RULE,
-    ("lasvegas", "nu.city.lasvegas", "", False, "places"), *((k, f"nu.apart.{k}", "", False, "places") for k in ("carsize", "late", "nevermet", "metasone")),
+    *((k, f"nu.apart.{k}", "", False, "places") for k in ("carsize", "late", "nevermet", "metasone")), ("lasvegas", "nu.city.lasvegas", "", False, "places"),
     RULE,
     ("lane_own", "lane.nu.own", "over", True, "lane"), *((f"lane_{k}", f"lane.nu.{k}", "over", True, "") for k in ("beyond", "total")),
     RULE,
@@ -157,7 +157,8 @@ DIFFERENCES = (("main", "nu.{h}", True, pn.HYPOTHESES[1:]), ("minus", "nu.{h}.mi
 # Table S9: the factor that the view from one car puts on an odds ratio (TGSIM): (row, key with {v} for the view)
 SEEN = ("range", "womd", "published")
 BENCH = (("registered", "tg.{v}.registered.B"), *((d, f"tg.{{v}}.{d}.B") for d in ("every", "beside", "notlane", "cutter", "lane")), RULE,
-         *((f"{d}_try", f"tg.{{v}}.{d}.try.B") for d in ("every", "beside", "notlane", "cutter", "lane")), RULE, ("beside_plain", "tg.{v}.beside.plain.B"))
+         *((f"{d}_try", f"tg.{{v}}.{d}.try.B") for d in ("every", "beside", "notlane", "cutter", "lane")), RULE, ("beside_plain", "tg.{v}.beside.plain.B"),
+         RULE, *((f"{k}_{d}", f"tg.{k}.{{v}}.{d}.B") for k in ("all", "dev") for d in ("registered", "beside")))            # beside the result, as the plan asks
 KEPT = ("registered", "beside")                  # of a planted effect
 
 # Table S10: what is left of the excess with the habit of the lane, the speeds and the room held (deviations D6 and V4): the columns, and (row, what is held, the columns that have it)

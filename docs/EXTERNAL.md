@@ -103,7 +103,9 @@ What belongs to this reading by the plan:
 
 - The 90% interval does not lie inside 0.80 to 1.25, so the sentence on a difference smaller than the smallest relevant one is not added.
 - The ratio to WOMD's counterpart (1.33 [1.13, 1.58], the form `by_place` on the confirmation part) "is an estimate with a 95% interval, not a test,
-  and 'not different from WOMD' is not used as a finding".
+  and 'not different from WOMD' is not used as a finding". Deviation D6 gives that counterpart a larger error over stretches of street than over
+  segments; with it the ratio is 0.99 [0.77, 1.26] for completed cut-ins (standard error of the counterpart 0.0877 in place of 0.0869) and 0.92 [0.75,
+  1.14] for attempts (standard error of the counterpart 0.0739 in place of 0.0667), as the plan asks.
 - For attempts the rule gives another outcome ("undecided. The 95% interval holds both no excess and one as large as the estimate from WOMD"). They
   are secondary: "If the two disagree, N1 decides." The estimate from WOMD is here its counterpart for attempts, 1.23 [1.08, 1.40]; the plan does not
   say which it means, and against the 1.33 of completed cut-ins the upper limit, 1.326, would lie just below.

@@ -643,3 +643,8 @@ is held for both comparisons, whatever they are. There the two differ already on
 `by_place`. The habit is known much worse there: at places of the SDC's own path 4 other trips pass in the median, against 19 in `training_20s`, and
 none at a quarter of the places. About half of a liking for its lanes would stay (the last of the shares above), so an odds ratio that does not move
 with the habit there does not speak against such a liking.
+
+*Starts.* The first start (from `eac9966`, 25 December 2026, 01:05 EST) ended after ten minutes with `FileNotFoundError`: the external disk that holds
+`derived/streets` had dropped out of the system while the script ran, and `validation_seg_path.parquet` was no longer there when it was to be read a second
+time. Nothing was shown or written. The run is started again from the same code; the script checks the sha256 of the tables (`prereg/street_tables.json`)
+before it works.

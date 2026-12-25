@@ -174,6 +174,10 @@ against humans in other lanes), so part of the factor, or all of it, may belong 
 The model of the lane (deviation D5, `docs/LIKE_FOR_LIKE.md`): humans ahead in the SDC's lane against those in a neighbour's 1.52 [1.19, 1.94]; the
 SDC against a human in its lane, if the lane counts as much there, 0.88 [0.64, 1.21], and against the humans beside it 1.34 [1.10, 1.64]. Case (b):
 drivers enter the lane more often ahead of human drivers too, and nothing is shown for the SDC beyond that.
+With the lanes that the SDC usually takes and the speeds held constant (deviation D6, run once on 2026-12-24,
+`results/confirm/street_errors.D6.json`) the 1.33 becomes 1.01 [0.76, 1.35], and 0.89 [0.64, 1.24] with the room ahead of the followers as well:
+these may account for a part of the excess, and none is shown beyond them. An excess also appears ahead of a sensor vehicle that is driven by hand
+(nuPlan, `docs/EXTERNAL.md`), so the one here is no evidence about the Waymo vehicle in particular.
 
 H2 to H5 against only the human pairs near the SDC (`results/confirm/headway_recovery.D4.json`, run once on 2026-12-23) keep their signs
 at every distance. Within 15 m: H2 -0.148 [-0.226, -0.070], H3 -0.175 [-0.260, -0.090], H4 +0.147 [+0.050, +0.244], H5 +0.098 [-0.027,

@@ -4,7 +4,7 @@
     python qc/external_report.py --check    exit status 1 if docs/EXTERNAL.md is not what the files give
 
 Every number is read from results/external/nuplan_h1.json, tgsim_bench.json, final_starts.jsonl and final_run_record.json (how each start ended, taken
-from the logs of the job queue once both results existed). The sentences are for the outcomes obtained on 24 December 2026: the script stops if a
+from the logs of the job queue once both results existed), and one standard error from results/confirm/street_errors.D6.json. The sentences are for the outcomes obtained on 24 December 2026: the script stops if a
 decision in the files is another one, so the words cannot stand beside other numbers. Sentences in quotation marks are the readings that
 prereg/EXTERNAL_PLAN.md (tag prereg-v1-external) fixed before the runs. Needs the standard library and scipy.stats only.
 """
@@ -22,6 +22,7 @@ from scipy.stats import t as student
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS, OUT = ROOT / "results/external", ROOT / "docs/EXTERNAL.md"
+STREETS = ROOT / "results/confirm/street_errors.D6.json"          # deviation D6: the errors of WOMD's counterpart over stretches of street
 PRIMARY = "along_the_road, lanes by place and other days"
 EXPECTED = {"N1": ("difference", "also_by_hand"), "attempts": ("inconclusive", "undecided"), "H2": ("equivalent", "none_of_relevant_size"),
             "H3": ("equivalent", "womds_not_left_out"), "H3 by its own track": ("difference", "other_sign"), "H4": ("inconclusive", "undecided")}
@@ -131,7 +132,19 @@ def record(starts: list[dict], rec: dict) -> list[str]:
     return out
 
 
-def document(n: dict, t: dict, starts: list[dict], rec: dict) -> str:
+def with_streets(n: dict, streets: dict) -> str:
+    """The ratio to WOMD's counterpart with the counterpart's error over stretches of street, which the plan asks for where that error is the larger one."""
+    said = []
+    for block, outcome, words in (("first_question", "completed", "completed cut-ins"), ("attempts_by_the_same_rule", "attempts", "attempts")):
+        w, se = n[block]["over_womd"]["womd"], streets["over"][streets["main_unit"]]["alike"][outcome]["by_place"]["se"]
+        if se > w["se"]:
+            said.append(f"{over(n[block]['N1'], {**w, 'se': se})} for {words} (standard error of the counterpart {num(se, 4)} in place of {num(w['se'], 4)})")
+    if not said:
+        return ""
+    return " Deviation D6 gives that counterpart a larger error over stretches of street than over segments; with it the ratio is " + " and ".join(said) + ", as the plan asks."
+
+
+def document(n: dict, t: dict, starts: list[dict], rec: dict, streets: dict | None = None) -> str:
     checked(n, t)
     q, tries, second, apart, data = n["first_question"], n["attempts_by_the_same_rule"], n["second_question"], n["taken_apart"], n["data"]
     n1, said, main = q["N1"], t["main"]["statements"], t["main"]
@@ -219,7 +232,7 @@ What belongs to this reading by the plan:
 
 - The 90% interval does not lie inside 0.80 to 1.25, so the sentence on a difference smaller than the smallest relevant one is not added.
 - The ratio to WOMD's counterpart ({odds(q['over_womd']['womd'])}, the form `by_place` on the confirmation part) "is an estimate with a 95% interval, not a test, and 'not
-  different from WOMD' is not used as a finding".
+  different from WOMD' is not used as a finding".{with_streets(n, streets) if streets else ""}
 - For attempts the rule gives another outcome ("{tries['reading']['text']}"). They are secondary: "If the two disagree, N1 decides." The estimate from
   WOMD is here its counterpart for attempts, {odds(tries['over_womd']['womd'])}; the plan does not say which it means, and against the 1.33 of completed cut-ins the
   upper limit, {num(tries['N1']['ci95'][1], 3)}, would lie just below.
@@ -436,11 +449,15 @@ def tidy(text: str, width: int = 150) -> str:
     return "\n\n".join(out)
 
 
-def main(argv: list[str] | None = None) -> int:
-    argv = sys.argv[1:] if argv is None else argv
+def files() -> tuple[dict, dict, list[dict], dict, dict | None]:
     n, t, rec = (json.loads((RESULTS / f).read_text()) for f in ("nuplan_h1.json", "tgsim_bench.json", "final_run_record.json"))
     starts = [json.loads(x) for x in (RESULTS / "final_starts.jsonl").read_text().splitlines() if x.strip()]
-    text = document(n, t, starts, rec)
+    return n, t, starts, rec, json.loads(STREETS.read_text()) if STREETS.exists() else None
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    text = document(*files())
     if "--check" in argv:
         same = OUT.exists() and OUT.read_text() == text
         print("docs/EXTERNAL.md is what the files give" if same else "docs/EXTERNAL.md is NOT what the files give")

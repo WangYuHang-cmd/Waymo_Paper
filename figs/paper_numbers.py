@@ -96,11 +96,11 @@ Keys are dotted, <subject>.<sample>.<detail>, sample = conf (confirmation part),
                                ego in the place of the SDC (sdc) and human followers (hdv); .over the ratio to WOMD's confirmation part:
                                or, ci. An odds ratio from fewer than 15 cut-ins of a kind is left out, its counts are there
   nu.N1                        the first question of the external plan: or, ci, ci90, p, decision, nsdc, nbeside, nelse; .over its ratio to WOMD's
-                               counterpart (.womd), .both to the mean of WOMD's two samples; nu.reading the row of the plan's table;
+                               counterpart (.womd; .over.street.ci with D6's larger error of it), .both to the mean of WOMD's two samples; nu.reading the row of the plan's table;
                                nu.N1.try, nu.reading.try the same for attempts
   nu.H1 ... nu.H5              H1 to H5 as registered for WOMD, on nuPlan: or | b, ci, nsdc, nhdv; .over or .minus: beside WOMD's; H2 to H4, the
                                second question: also ci90, pholm, decision, reading; H3 with the ego detected like the others, nu.H3.own by its own
-                               track; twice.<distance or direction>.b what detection does to H3's measure (s58), twice.rough.1 ... 9.b by the
+                               track, nu.H3.detect how much lower its values come out as if detected; twice.<distance or direction>.b what detection does to H3's measure (s58), twice.rough.1 ... 9.b by the
                                roughness of the track, twice.response.b to H2's; check.* the correction on followers with a known answer
                                (qc/nuplan_detection_check.py): cases, does (what detection does to them), left (what the correction leaves), place (what
                                one by distance would): min, max; check.rougher the tracks of mini's followers against those of recording cars
@@ -117,12 +117,17 @@ Keys are dotted, <subject>.<sample>.<detail>, sample = conf (confirmation part),
                                segments where recording cars met (nevermet), errors over the drives, theirs as one (metasone), without
                                one day of a vehicle or one stretch of road (oneday., onestretch.smallest, .largest); nu.speed.<band>,
                                nu.gap.<band>, nu.city.<city>: or, ci, nsdc, nbeside, nelse; nu.pace(.without|.beside)(.try) with the speeds of
-                               follower and cutter held, nu.manner(...) with these and the room ahead of the follower: also .change.or, .change.ci
+                               follower and cutter held, nu.manner(...) with these and the room ahead of the follower: also .change.or, .change.ci;
+                               nu.se.days|stretches(.refit) N1's standard error over one kind of unit, by the jackknife and by complete refits;
+                               nu.met.clusters|largest the clusters of the errors over drives in Las Vegas and the share of the largest
   nu.drives.speed|room|headway how the ego drives against those beside it: sdc, hdv, diff, ci; nu.n.*, nu.rows|hours|onsets|rate|completion.*
   tg.<setting>.<design>        TGSIM (s63): ordinary cars in the place of the SDC, everyone else recorded as such a car would see
                                them; setting = complete, range, womd, published; design = registered, beside, every, notlane,
                                cutter, lane, with .plain without weights and .try attempts: or, ci; .B the factor by which the
-                               setting changes the odds ratio: or, ci; .kept the share of a planted effect that is kept
+                               setting changes the odds ratio: or, ci; .kept the share of a planted effect that is kept;
+                               tg.all|dev|one.<setting>.registered|beside.B the same for all sites, for the development site and for the one run that
+                               holds most of the cut-ins; tg.n.cutins(.one) the cut-ins ahead of the reference as filmed, main comparison;
+                               tg.<setting>.registered|beside.left WOMD's odds ratio over the factor; tg.made.H2|H3 what measurement alone creates
   junc.in|out.sdc|beside       the cut-ins of D4's comparison in junctions and outside them (development subset): n, behind (their
                                follower was already behind the cutter); junc.in|out.n, .behind for both kinds of follower together
   sim                          the estimators on simulated cut-ins (s52, development subset), see simulation()
@@ -1274,6 +1279,7 @@ def nuplan(n: Numbers) -> None:
         q = x[block]
         first(n, f"nu.N1{o}", q)
         n.put(f"nu.reading{o}", q["reading"]["row"], row)
+    over_with_street_errors(n, x)
     for h in ("H2", "H3", "H4"):
         q = x["second_question"][h]
         for k, name, fmt in (("ci90", "ci90", interval(3)), ("pholm", "p_holm", pval), ("decision", "decision", str), ("reading", "row", row)):
@@ -1281,6 +1287,8 @@ def nuplan(n: Numbers) -> None:
         plain_interval(n, f"nu.{h}", q)
         for g in GROUPS:
             n.put(f"nu.{h}.n{g}", x["responses"][h][f"n_{g}"], count)
+        if "detection" in q:                                            # how much lower the ego's values come out as if detected
+            n.derive(f"nu.{h}.detect", -q["detection"]["mean_change"].value, fix(2), f"-{q['detection']['mean_change'].source}")
         if "by_its_own_track" in q:
             plain_interval(n, f"nu.{h}.own", q["by_its_own_track"])
             n.put(f"nu.{h}.own.reading", q["by_its_own_track"]["row"], row)
@@ -1323,11 +1331,18 @@ def nuplan(n: Numbers) -> None:
         if not too_few(x["first_question"]["N1"]) and apart[name].value is not None:
             for end in ("smallest", "largest"):
                 odds(n, f"nu.apart.{k}.{end}", apart[name][end], "ci95")
+            unit = {"oneday": "days", "onestretch": "stretches"}[k]
+            if "se_by_refits" in apart[name] and f"se_over_{unit}" in x["first_question"]["N1"]:          # the check of the standard errors that the plan reports
+                n.put(f"nu.se.{unit}", x["first_question"]["N1"][f"se_over_{unit}"], fix(3))
+                n.put(f"nu.se.{unit}.refit", apart[name]["se_by_refits"], fix(3))
+    if "by_city" in (q := apart["drives_that_met_as_one"]) and "las_vegas" in q["by_city"]:
+        n.put("nu.met.clusters", q["by_city"]["las_vegas"]["clusters"], count)
+        n.put("nu.met.largest", q["by_city"]["las_vegas"]["share_of_the_largest"], percent())
     for name, (k, nd) in {"speed_m_s": ("speed", 1), "gap_ahead_m": ("room", 0), "headway_s": ("headway", 1)}.items():
         q = apart["how_the_ego_drives"][name]
         for who, g in (("reference", "sdc"), ("beside_it", "hdv"), ("difference", "diff")):
             n.put(f"nu.drives.{k}.{g}", q[who], fix(nd))
-        n.put(f"nu.drives.{k}.ci", q["ci95"], interval(nd))
+        n.put(f"nu.drives.{k}.ci", q["ci95"], interval(nd + 1))         # one digit more, so that a limit does not read 0
     for city in x["by_city"].value or ():
         if x["by_city"][city].value is not None:
             events_by_place(n, f"nu.city.{city.replace('_', '')}", x["by_city"][city])
@@ -1367,6 +1382,23 @@ def first(n: Numbers, key: str, q: Node) -> None:
             odds(n, f"{key}.{k}.womd", q[name]["womd"], "ci95")
 
 
+def over_with_street_errors(n: Numbers, x: Node) -> None:
+    """N1's ratio to WOMD's counterpart with the error over stretches of street that deviation D6 gives this counterpart, if that is the larger one (external
+    plan, section 3); degrees of freedom by Welch and Satterthwaite, WOMD's error as normal, as in womdcut/nuplan_h1.py."""
+    rel = FILES["conf"]["streets"]
+    if not (n.results / rel).exists():
+        return
+    f = n.file(rel)
+    for block, outcome, o in (("first_question", "completed", ""), ("attempts_by_the_same_rule", "attempts", ".try")):
+        r, w = x[block]["N1"], x[block]["over_womd"]
+        street = f["over"][f["main_unit"].value]["alike"][outcome]["by_place"]["se"]
+        if street.value <= w["womd"]["se"].value or r["log_odds_ratio"].value is None:
+            continue
+        log, se = w["log_ratio"].value, math.hypot(r["se"].value, street.value)
+        half = float(student.ppf(0.975, se ** 4 / (r["se"].value ** 4 / r["df"].value))) * se
+        n.derive(f"nu.N1{o}.over.street.ci", [math.exp(log - half), math.exp(log + half)], interval(2), f"95% interval of {w['log_ratio'].source} with {street.source}")
+
+
 def beside_womd(n: Numbers, key: str, r: Node) -> None:
     """The ratio of an estimate on nuPlan to WOMD's, where there is one and both rest on enough cut-ins."""
     if not too_few(r) and "over_womd" in r and r["over_womd"].value is not None:
@@ -1394,6 +1426,16 @@ def tgsim(n: Numbers) -> None:
                     n.put(f"{key}.kept.ci", q["planted_kept"]["ci95"], lambda v: f"{dec(v[0], 0, 100)} to {dec(v[1], 0, 100)}" + r"\%")
     for name in ("windows", "cars"):
         n.put(f"tg.n.{name}", main[name], count)
+    others = n.file(BENCH)["other_sets"] if "other_sets" in n.file(BENCH) else Node({}, BENCH)
+    # the plan reports the first two of these beside the result; the third holds most of its cut-ins (the dry run has one site and no other sets)
+    for name, k in (("all_sites", "all"), ("6a6e-vfvi", "dev"), ("9uas-hf8b", "one")):
+        for setting in ("range", "womd", "published") if name in others else ():
+            for design, outcome, d in (("registered", "completed_unweighted", "registered"), ("beside_sdc", "completed", "beside")):
+                q = others[name]["odds_ratios"][setting][design][outcome]
+                if "B" in q and "ci95" in q["B"]:
+                    odds(n, f"tg.{k}.{setting}.{d}.B", q["B"], "ci95", "value")
+    for x, k in ((main, "cutins"), *(((others["9uas-hf8b"], "cutins.one"),) if "9uas-hf8b" in others else ())):
+        n.put(f"tg.n.{k}", x["odds_ratios"]["complete"]["beside_sdc"]["completed"]["events"][0], count)
     said = main["statements"]
     for setting in ("womd", "published"):                               # T1, T2: WOMD's odds ratio over B
         for name, key in (("registered", "registered"), ("main", "beside")):
