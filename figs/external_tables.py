@@ -5,7 +5,8 @@
 
 One table per block of scripts/s62_nuplan_h1.py (nuPlan) and scripts/s63_tgsim_bench.py (TGSIM), one row per estimate in the order of the file: its path
 in the block, the estimate with its 95% interval, the events it rests on, and its ratio to WOMD's estimate or difference from it. A secondary odds ratio
-from fewer than 15 cut-ins of a kind is marked `few` by s62; the plan gives the numbers of cut-ins only.
+from fewer than 15 cut-ins of a kind is marked `few` by s62; the plan gives the numbers of cut-ins only. Where s63 gives an odds ratio without an interval (the
+estimate without one of the blocks does not exist, so there is no standard error) the row says so, and `none` where the odds ratio itself does not exist.
 """
 from __future__ import annotations
 
@@ -44,6 +45,8 @@ def estimate(x: dict) -> str | None:
     if "value" in x and "ci95" in x:
         digits = 2 if "log" in x else 3
         return f"{x['value']:.{digits}f} {interval(x['ci95'], digits)}"
+    if x.get("bare"):                                                           # s63: no estimate, or one whose standard error does not exist
+        return "none" if x.get("value") is None else f"{x['value']:.2f} (no interval)"
     return None
 
 
@@ -70,7 +73,7 @@ def rows(x: object, path: tuple[str, ...] = ()) -> Iterator[tuple[str, dict]]:
             yield ", ".join(path), x
         for k, v in x.items():
             if k == "odds_ratio" and isinstance(v, dict):                       # s63: the odds ratio with its events beside it
-                yield ", ".join(path), {**v, "events": x.get("events")}
+                yield ", ".join(path), {**v, "events": x.get("events"), "bare": "ci95" not in v}
             elif k == "above_the_one_without":                                  # s62: with the speeds, or these and the room, held against the one without
                 if v and not x.get("few"):
                     yield ", ".join((*path, "over the one without them")), {"value": math.exp(v["log"]), "log": v["log"],

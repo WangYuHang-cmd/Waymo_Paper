@@ -269,6 +269,11 @@ def count(v: float) -> str:
     return dec(v, 0)
 
 
+def row(v: str) -> str:
+    """The name of a row of one of the plan's reading tables, in words: a macro cannot hold an underscore. The value keeps the name as the file has it."""
+    return str(v).replace("_", " ")
+
+
 def pval(p: float) -> str:
     """Three decimals, below 0.001 one significant figure as a x 10^b."""
     if p >= 0.001:
@@ -1157,17 +1162,17 @@ def nuplan(n: Numbers) -> None:
     for block, o in (("first_question", ""), ("attempts_by_the_same_rule", ".try")):
         q = x[block]
         first(n, f"nu.N1{o}", q)
-        n.put(f"nu.reading{o}", q["reading"]["row"], str)
+        n.put(f"nu.reading{o}", q["reading"]["row"], row)
     for h in ("H2", "H3", "H4"):
         q = x["second_question"][h]
-        for k, name, fmt in (("ci90", "ci90", interval(3)), ("pholm", "p_holm", pval), ("decision", "decision", str), ("reading", "row", str)):
+        for k, name, fmt in (("ci90", "ci90", interval(3)), ("pholm", "p_holm", pval), ("decision", "decision", str), ("reading", "row", row)):
             n.put(f"nu.{h}.{k}", q[name], fmt)
         plain_interval(n, f"nu.{h}", q)
         for g in GROUPS:
             n.put(f"nu.{h}.n{g}", x["responses"][h][f"n_{g}"], count)
         if "by_its_own_track" in q:
             plain_interval(n, f"nu.{h}.own", q["by_its_own_track"])
-            n.put(f"nu.{h}.own.reading", q["by_its_own_track"]["row"], str)
+            n.put(f"nu.{h}.own.reading", q["by_its_own_track"]["row"], row)
             n.put(f"nu.{h}.own.minus.b", q["by_its_own_track"]["minus_womd"]["estimate"], fix(3))
             n.put(f"nu.{h}.own.minus.ci", q["by_its_own_track"]["minus_womd"]["ci95"], interval(3))
     difference(n, "nu.H5", x["responses"]["H5"])

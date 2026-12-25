@@ -53,3 +53,10 @@ def test_an_estimate_with_the_speeds_held_has_its_ratio_to_the_one_without():
     lines = et.block("b", {"a": odds(1.2, **held), "t": odds(1.2, df=8, **held), "few": odds(1.2, few=True, **held), "none": odds(1.2, above_the_one_without=None)})[4:-1]
     assert [x for x in lines if "over the one" in x] == ["| a, over the one without them | 0.80 [0.73, 0.88] |  |", "| t, over the one without them | 0.80 [0.71, 0.90] |  |"]
     assert et.estimate({"estimate": 0.0, "se": 1.0, "df": 8}) == "0.000 [-2.306, 2.306]"
+
+
+def test_an_odds_ratio_of_the_bench_without_an_interval_or_without_a_value_keeps_its_row():
+    bench = {"site": {"complete": {"a": {"odds_ratio": {"value": 0.7037}, "events": [35.0, 20.0]}, "b": {"odds_ratio": {"value": None}, "events": [4.0, 15.0]},
+                                   "c": {"odds_ratio": {"value": 1.2, "log": 0.18, "ci95": [1.0, 1.4]}, "events": [12.5, 30.0]}}}}
+    assert et.block("b", bench)[4:-1] == ["| site, complete, a | 0.70 (no interval) | 35 / 20 |", "| site, complete, b | none | 4 / 15 |", "| site, complete, c | 1.20 [1.00, 1.40] | 12.5 / 30 |"]
+    assert et.estimate({"value": 0.7}) is None                                   # a bare number elsewhere in a file is no estimate

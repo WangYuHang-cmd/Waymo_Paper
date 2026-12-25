@@ -678,7 +678,7 @@ OUTSIDE = (                                # (row, key, source); a row without a
         ("Against followers beside it; nuPlan: in like lanes", None, None),
         ("WOMD", "place.conf.out.sdc", "womd"), ("nuPlan", "nu.N1", "nuplan"),
         ("The same instants, whatever their lanes", None, None),
-        ("WOMD", "like.conf.out.beside", "womd"), ("nuPlan", "like.nu.out.beside", "nuplan"),
+        ("WOMD", "like.conf.out.beside", "womd"), ("nuPlan", "kerb.nu.beside", "nuplan"),      # nuPlan with the errors of its first question, as in Table S7
         ("H1 as registered: every follower", None, None),
         ("WOMD", "H1.conf", "womd"), ("nuPlan", "nu.H1", "nuplan"))),
     ("b", "Factor that the viewpoint adds (TGSIM)", (
