@@ -60,3 +60,18 @@ def test_an_odds_ratio_of_the_bench_without_an_interval_or_without_a_value_keeps
                                    "c": {"odds_ratio": {"value": 1.2, "log": 0.18, "ci95": [1.0, 1.4]}, "events": [12.5, 30.0]}}}}
     assert et.block("b", bench)[4:-1] == ["| site, complete, a | 0.70 (no interval) | 35 / 20 |", "| site, complete, b | none | 4 / 15 |", "| site, complete, c | 1.20 [1.00, 1.40] | 12.5 / 30 |"]
     assert et.estimate({"value": 0.7}) is None                                   # a bare number elsewhere in a file is no estimate
+
+
+def test_a_block_says_which_errors_its_intervals_have_and_gives_its_other_numbers():
+    lines = et.block("responses_near_the_ego", {"all": {"H3": {"estimate": 0.127, "se": 0.02, "ci95": [0.0813, 0.1724]}}})
+    assert "OWN track" in lines[2] and "ALONE" in lines[2] and lines[6] == "| all, H3 | 0.127 [0.081, 0.172] |  |"
+    apart = {"lanes": {"sdc": {"none": 0.237}}, "without_one_stretch": {"units": 97, "se_by_refits": 0.0842, "smallest": odds(1.27)},
+             "drives_that_met_as_one": {**odds(1.31), "by_city": {"las_vegas": {"clusters": 23, "share_of_the_largest": 0.19}}}}
+    text = "\n".join(et.others("taken_apart", apart))
+    assert '"none": 0.237' in text and '"se_by_refits": 0.0842' in text and '"clusters": 23' in text and "smallest" not in text
+    assert et.others("estimators", apart) == []
+
+
+def test_what_was_fitted_on_too_few_cut_ins_is_left_out_and_halves_are_rounded_up():
+    assert et.block("b", {"city": {**odds(0.67, few=True), "lanes_to_the_kerb": {"none": odds(3000.0)}}})[4:-1] == ["| city | too few | 40 / 50 |"]
+    assert et.interval([-0.0595, 0.0516], 3) == "[-0.060, 0.052]" and et.interval([1.335, 1.5], 2) == "[1.34, 1.50]"

@@ -5,7 +5,7 @@
 
 One table per block of scripts/s62_nuplan_h1.py (nuPlan) and scripts/s63_tgsim_bench.py (TGSIM), one row per estimate in the order of the file: its path
 in the block, the estimate with its 95% interval, the events it rests on, and its ratio to WOMD's estimate or difference from it. A secondary odds ratio
-from fewer than 15 cut-ins of a kind is marked `few` by s62; the plan gives the numbers of cut-ins only. Where s63 gives an odds ratio without an interval (the
+from fewer than 15 cut-ins of a kind is marked `few` by s62; the plan gives the numbers of cut-ins only (also for what was fitted with it). Where s63 gives an odds ratio without an interval (the
 estimate without one of the blocks does not exist, so there is no standard error) the row says so, and `none` where the odds ratio itself does not exist.
 """
 from __future__ import annotations
@@ -14,6 +14,7 @@ import argparse
 import json
 import math
 from collections.abc import Iterator
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 from scipy.stats import t as student
@@ -21,6 +22,22 @@ from scipy.stats import t as student
 ROOT = Path(__file__).resolve().parents[1]
 NUPLAN, TGSIM, OUT = ROOT / "results/external/nuplan_h1.json", ROOT / "results/external/tgsim_bench.json", ROOT / "docs/EXTERNAL_TABLES.md"
 BESIDE = ("over_womd", "minus_womd", "womd", "over_both_womd_samples")          # shown in the row of the estimate that they belong to
+NOTES = {                                                                      # which errors stand behind the intervals of a block (plan, section 3)
+    "first_question": "Errors over the day of a vehicle and the stretch of road, Student's t.",
+    "second_question": "Errors over the day of a vehicle and the stretch of road, Student's t; H3 with the ego's values as if detected, and by its own track.",
+    "attempts_by_the_same_rule": "Secondary. Errors over the day of a vehicle and the stretch of road, Student's t.",
+    "estimators": "Secondary, not corrected for multiple tests. Errors over the day of a vehicle and the stretch of road, Student's t.",
+    "taken_apart": "Secondary, not corrected for multiple tests. Errors over the day of a vehicle and the stretch of road, Student's t.",
+    "by_city": "Secondary, not corrected for multiple tests. Errors over the day of a vehicle and the stretch of road, Student's t.",
+    "lane": "Secondary, not corrected for multiple tests. Errors over the days of each vehicle ALONE and the normal distribution, as on WOMD: these intervals are narrower than those of the first question.",
+    "registered": "Secondary, not corrected for multiple tests. Errors over the days of each vehicle ALONE (a bootstrap), as on WOMD.",
+    "like_for_like": "Secondary, not corrected for multiple tests. Errors over the days of each vehicle ALONE and the normal distribution, as on WOMD: these intervals are narrower than those of the first question "
+                     "(D4's main comparison, `designs, outside_junctions, beside_sdc, completed, conditional_logit`, is `completed, beside` in the block `estimators`, there with the errors of the first question).",
+    "responses": "H2 to H4 are decided in the block `second_question`. H3 here is by the ego's OWN track, not the version that the plan decides. Errors over the day of a vehicle and the stretch of road, Student's t.",
+    "responses_near_the_ego": "Secondary, not corrected for multiple tests. H3 by the ego's OWN track. Errors over the days of each vehicle ALONE and the normal distribution, as on WOMD: `all` is the estimate of the "
+                              "second question with these narrower intervals, which decide nothing.",
+}
+MORE = {"taken_apart": ("lanes", "how_the_ego_drives", "without_one_day_of_a_vehicle", "without_one_stretch", "drives_that_met_as_one")}          # their numbers that are no odds ratio
 PLAIN = ("data", "rows", "attempts", "windows", "cars", "blocks", "counts", "records", "coverage", "provenance")          # blocks of numbers without intervals
 
 
@@ -29,8 +46,13 @@ def reach(x: dict) -> float:
     return float(student.ppf(0.975, x["df"])) if x.get("df") else 1.96
 
 
+def fix(v: float, digits: int) -> str:
+    """Halves away from zero on the stored decimal digits, as figs/paper_numbers.py rounds for the paper and qc/external_report.py for docs/EXTERNAL.md."""
+    return f"{Decimal(repr(float(v))).quantize(Decimal(1).scaleb(-digits), ROUND_HALF_UP):f}"
+
+
 def interval(ci: list[float], digits: int) -> str:
-    return f"[{ci[0]:.{digits}f}, {ci[1]:.{digits}f}]"
+    return f"[{fix(ci[0], digits)}, {fix(ci[1], digits)}]"
 
 
 def estimate(x: dict) -> str | None:
@@ -38,15 +60,15 @@ def estimate(x: dict) -> str | None:
     if "log_odds_ratio" in x:
         if x.get("few") or x["log_odds_ratio"] is None:
             return "too few" if x.get("few") else "none"
-        return f"{math.exp(x['log_odds_ratio']):.2f} {interval(x['ci95'], 2)}"
+        return f"{fix(math.exp(x['log_odds_ratio']), 2)} {interval(x['ci95'], 2)}"
     if "estimate" in x and "se" in x:
         b, se = x["estimate"], x["se"]
-        return "none" if b is None else f"{b:.3f} {interval(x.get('ci95') or [b + s * reach(x) * se for s in (-1, 1)], 3)}"
+        return "none" if b is None else f"{fix(b, 3)} {interval(x.get('ci95') or [b + s * reach(x) * se for s in (-1, 1)], 3)}"
     if "value" in x and "ci95" in x:
         digits = 2 if "log" in x else 3
-        return f"{x['value']:.{digits}f} {interval(x['ci95'], digits)}"
+        return f"{fix(x['value'], digits)} {interval(x['ci95'], digits)}"
     if x.get("bare"):                                                           # s63: no estimate, or one whose standard error does not exist
-        return "none" if x.get("value") is None else f"{x['value']:.2f} (no interval)"
+        return "none" if x.get("value") is None else f"{fix(x['value'], 2)} (no interval)"
     return None
 
 
@@ -62,7 +84,7 @@ def beside(x: dict) -> str:
     if not r or x.get("few"):
         return ""
     if "log_ratio" in r:
-        return f"{math.exp(r['log_ratio']):.2f} {interval(r['ci95'], 2)}"
+        return f"{fix(math.exp(r['log_ratio']), 2)} {interval(r['ci95'], 2)}"
     return estimate(r) or ""
 
 
@@ -72,6 +94,8 @@ def rows(x: object, path: tuple[str, ...] = ()) -> Iterator[tuple[str, dict]]:
         if estimate(x) is not None:
             yield ", ".join(path), x
         for k, v in x.items():
+            if x.get("few") and k in ("lanes_to_the_kerb", "held"):             # the same fit on too few cut-ins
+                continue
             if k == "odds_ratio" and isinstance(v, dict):                       # s63: the odds ratio with its events beside it
                 yield ", ".join(path), {**v, "events": x.get("events"), "bare": "ci95" not in v}
             elif k == "above_the_one_without":                                  # s62: with the speeds, or these and the room, held against the one without
@@ -89,7 +113,8 @@ def block(name: str, x: object) -> list[str]:
         return []
     wide = any(beside(r) for _, r in found)
     head = ["estimate of", "value [95% interval]", "events", *(["against WOMD's"] if wide else [])]
-    lines = [f"### {name}", "", "| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+    note = [NOTES[name], ""] if name in NOTES else []
+    lines = [f"### {name}", "", *note, "| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     return lines + ["| " + " | ".join([path or "(the block)", estimate(r), events(r), *([beside(r)] if wide else [])]) + " |" for path, r in found] + [""]
 
 
@@ -103,6 +128,13 @@ def question(x: dict) -> dict:
 def numbers(name: str, x: object) -> list[str]:
     """A block of plain numbers as it is in the file."""
     return [f"### {name}", "", "```json", json.dumps(x, indent=1), "```", ""]
+
+
+def others(name: str, b: dict) -> list[str]:
+    """What a block holds beside odds ratios and differences: shares of lanes, how the ego drives, the errors by complete refits, the number of clusters."""
+    found = {k: {i: v for i, v in b[k].items() if k in ("lanes", "how_the_ego_drives") or i in ("units", "without_an_estimate", "se_by_refits", "se_over_days", "se_over_stretches", "by_city")}
+             for k in MORE.get(name, ()) if b.get(k)}
+    return ["Its other numbers:", "", "```json", json.dumps(found, indent=1), "```", ""] if found else []
 
 
 def document(nuplan: dict | None, tgsim: dict | None) -> str:
@@ -119,6 +151,7 @@ def document(nuplan: dict | None, tgsim: dict | None) -> str:
                 out += [*block(name, question(b)), f"Reading: {b['reading']['row']}.", ""]
             else:
                 out += block(name, b)
+                out += others(name, b) if isinstance(b, dict) else []
     return "\n".join(out).rstrip("\n") + "\n"
 
 

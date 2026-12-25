@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import sys
+import textwrap
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
@@ -61,20 +63,33 @@ def plain(x: dict, d: int = 3) -> str:
 
 
 def change(x: dict) -> str:
-    """The ratio of an estimate with speeds (and room) held to the same estimate without them."""
+    """The ratio of an estimate with speeds (and room) held to the same estimate without them, to three decimals: the plan asks whether its interval lies below 1."""
     c = x["above_the_one_without"]
-    return f"{num(math.exp(c['log']), 2)} {ci([math.exp(c['log'] + z * reach(x) * c['se']) for z in (-1, 1)])}"
+    return f"{num(math.exp(c['log']), 3)} {ci([math.exp(c['log'] + z * reach(x) * c['se']) for z in (-1, 1)], 3)}"
+
+
+def over(x: dict, w: dict) -> str:
+    """The ratio of nuPlan's odds ratio x to WOMD's w, both with log and standard error; degrees of freedom by Welch and Satterthwaite, WOMD's error as normal (plan, section 3)."""
+    log, se = x["log_odds_ratio"] - w["log_odds_ratio"], math.hypot(x["se"], w["se"])
+    h = float(student.ppf(0.975, se ** 4 / (x["se"] ** 4 / x["df"]))) * se
+    return f"{num(math.exp(log))} {ci([math.exp(log - h), math.exp(log + h)])}"
 
 
 def counts(x: dict) -> str:
     return " / ".join(f"{v:,}" for v in x["events_in_those_strata"].values())
 
 
-def bench(q: dict | None) -> str:
+def bench(q: dict | None, d: int = 2) -> str:
     """An odds ratio or a factor B of s63."""
     if not q or q.get("value") is None:
         return "none"
-    return f"{num(q['value'], 2)} {ci(q['ci95'])}" if "ci95" in q else f"{num(q['value'], 2)} (no interval)"
+    return f"{num(q['value'], d)} {ci(q['ci95'], d)}" if "ci95" in q else f"{num(q['value'], d)} (no interval)"
+
+
+def node(x: dict, path: tuple[str, ...]) -> dict:
+    for k in path:
+        x = x[k]
+    return x
 
 
 def checked(n: dict, t: dict) -> None:
@@ -105,14 +120,14 @@ def record(starts: list[dict], rec: dict) -> list[str]:
     by = {r["start"]: r for r in rec["starts"]}
     if [s["start"] for s in starts] != [r["start"] for r in rec["starts"]]:
         raise SystemExit("final_run_record.json does not list the starts of final_starts.jsonl")
-    out = ["| Start (EST) | Script | Ended | Peak memory, GB |", "|---|---|---|---|"]
+    out = ["| Passed the guard (EST) | Script | Ended | Peak memory of the main process, GB |", "|---|---|---|---|"]
     for s in starts:
         r = by[s["start"]]
         if r["exit_status"] == 0:
             how = f"status 0 after {num(r['minutes'], 0)} min; wrote `{s['result']}`"
         else:
             how = f"status {r['exit_status']} after {num(r['minutes'], 0)} min: {r['chunks_left']} of {r['of']} chunks left, started again"
-        out.append(f"| {s['start'][:16].replace('T', ' ')} | `{s['script']}` | {how} | {num(r['peak_rss_gb_of_the_main_process'], 2)} |")
+        out.append(f"| {s['start'][:19].replace('T', ' ')} | `{s['script']}` | {how} | {num(r['peak_rss_gb_of_the_main_process'], 2)} |")
     return out
 
 
@@ -123,6 +138,7 @@ def document(n: dict, t: dict, starts: list[dict], rec: dict) -> str:
     lv = n["by_city"]["las_vegas"]
     h2, h3, h4, own, h5 = second["H2"], second["H3"], second["H4"], second["H3"]["by_its_own_track"], n["responses"]["H5"]
     held = apart["at_equal_speeds_and_room"]["completed"][PRIMARY]
+    womd_h2 = h2["estimate"] - h2["minus_womd"]["estimate"]
     low, high = (f(math.exp(x["log_odds_ratio"]) for k, x in n["estimators"]["completed"].items() if k != PRIMARY) for f in (min, max))
     bw, bp = said["womd"], said["published"]
     out = [f"""# The two checks outside WOMD (plan `prereg/EXTERNAL_PLAN.md`, tag `prereg-v1-external`)
@@ -150,15 +166,16 @@ is marked as not fixed in advance.
 | TGSIM, T2: the same for the main comparison | {num(bw['main']['B'], 2)} {ci(bw['main']['B_ci95'])}, upper limit below WOMD's {num(bw['main']['womd'], 3)} | true |
 | TGSIM, T3 and T4: what measurement alone creates in the measures of H2 and H3 | {num(said['H2']['made_by_measurement'], 3, True)} {ci(said['H2']['ci95'], 3)} and {num(said['H3']['made_by_measurement'], 3, True)} {ci(said['H3']['ci95'], 3)} m/s², against {num(said['H2']['womd'], 3)} and {num(said['H3']['womd'], 3)} in WOMD | true |
 
-1. **The excess of cut-ins is not particular to the Waymo vehicle.** Ahead of nuPlan's recording vehicle, which professionals drive by hand, the odds
-   of a cut-in were {odds(n1)} times those ahead of the human followers beside it in like lanes. WOMD's counterpart is {odds(q['over_womd']['womd'])}; the
+1. **An excess of cut-ins also appears ahead of a sensor vehicle that is driven by hand, so the one on WOMD is no evidence about the Waymo vehicle in
+   particular.** Ahead of nuPlan's recording vehicle, which professionals drive (nearly all of the data are from Las Vegas), the odds of a cut-in were {odds(n1)} times those ahead of the human followers beside it in like lanes. WOMD's counterpart is {odds(q['over_womd']['womd'])}; the
    ratio of the two is {ratio(q['over_womd'])}, an estimate, not a test. The plan's reading: "{q['reading']['text']}". The five forms of
    the estimator that the plan did not choose give {num(low, 2)} to {num(high, 2)} with intervals that hold 1 (secondary).
-2. **The response of H2 did not come out for the hand-driven vehicle.** "{h2['text']}". The plan does not read the difference between the two datasets
-   as an effect of automated driving. On H3 these data do not tell, and H4 is undecided.
-3. **The view from one vehicle did not by itself produce the results on the filmed highways.** All four statements are true in the view that decides
-   (`womd`), and the harsher view (`published`) gives the same answers on T1 and T2. The view does raise both odds ratios, and T2 holds by a small
-   margin (section TGSIM).
+2. **On H2, giving way, the hand-driven vehicle shows no difference of a relevant size.** "{h2['text']}". The estimate has the sign of WOMD's and
+   {num(100 * h2['estimate'] / womd_h2, 0)}% of its size; the difference between the two, {num(h2['minus_womd']['estimate'], 3, True)} {ci(h2['minus_womd']['ci95'], 3)}, holds 0, and the plan does not read it as an effect of automated driving. On H3 these
+   data do not tell, and H4 is undecided.
+3. **The view from one vehicle did not by itself produce results of the size of WOMD's on the filmed highways.** All four statements are true in the view
+   that decides (`womd`), and the harsher view (`published`) gives the same answers on T1 and T2. But the view does raise H1's estimator, and T2, on the
+   main comparison, holds by a small margin and rests mostly on one run (section TGSIM).
 
 ## How the runs went
 
@@ -171,10 +188,11 @@ for every start that passed the guard, with how it ended:
 `s62_nuplan_h1.py` wrote its result at its first start. `s63_tgsim_bench.py` works for a fixed time at each start, keeps the chunks that are done and
 ends with status 1 while chunks are left; the plan foresees that it "is started again until no chunk is left". Its {rec['chunks_computed']} chunks were computed once
 each{'' if not rec['chunks_computed_twice'] else ' (except ' + ', '.join(rec['chunks_computed_twice']) + ')'}; the starts that ended with status 1 printed the names of their chunks and no estimate. No start was refused, stopped for memory or killed, and none
-ended with an error; no log holds a traceback or a warning. No result file and no log was opened before both result files existed: the helper
-that made the starts showed return codes and file sizes only. The two result files were committed
+ended with an error; no log holds a traceback or a warning. Nobody opened a result file or a log before both result files existed: the helper that
+made the starts showed return codes and file sizes only (the job queue reads the line on memory at the end of every log by itself). The plan wants the
+results committed at once; nuPlan's was committed together with TGSIM's, 92 minutes after it had been written, unopened until then. Both were committed
 as written, in the checkout of the tag, before anything was derived from them (commit 989429a), and `results/external/final_run_record.json` holds the
-table above. Software as at the freeze (the files list no change): Python {n['provenance']['software']['python']}, numpy {n['provenance']['software']['numpy']}, pandas {n['provenance']['software']['pandas']}, scipy {n['provenance']['software']['scipy']}, statsmodels {n['provenance']['software']['statsmodels']}.
+table above. The memory of the two worker processes of `s63_tgsim_bench.py`, up to 0.7 GB each, is not in the table. Software as at the freeze (the files list no change): Python {n['provenance']['software']['python']}, numpy {n['provenance']['software']['numpy']}, pandas {n['provenance']['software']['pandas']}, scipy {n['provenance']['software']['scipy']}, statsmodels {n['provenance']['software']['statsmodels']}.
 
 ## nuPlan: a sensor vehicle driven by hand
 
@@ -202,16 +220,22 @@ What belongs to this reading by the plan:
 - The 90% interval does not lie inside 0.80 to 1.25, so the sentence on a difference smaller than the smallest relevant one is not added.
 - The ratio to WOMD's counterpart ({odds(q['over_womd']['womd'])}, the form `by_place` on the confirmation part) "is an estimate with a 95% interval, not a test, and 'not
   different from WOMD' is not used as a finding".
-- For attempts the rule gives another outcome ("{tries['reading']['text']}"). They are secondary: "If the two disagree, N1 decides."
+- For attempts the rule gives another outcome ("{tries['reading']['text']}"). They are secondary: "If the two disagree, N1 decides." The estimate from
+  WOMD is here its counterpart for attempts, {odds(tries['over_womd']['womd'])}; the plan does not say which it means, and against the 1.33 of completed cut-ins the
+  upper limit, {num(tries['N1']['ci95'][1], 3)}, would lie just below.
 - What else goes into it: nuPlan's web page says that its operators were told to drive "safely, confidently and assertively", its paper "to use a
   natural driving style and drive safely" (arXiv 2403.04133); they drove by hand towards a goal on routes known beforehand. "An assertive driver may
   be cut in on less than the average human follower, and one who slows down near a goal more, so the way they drive may hide an effect of the look or
   the viewpoint or add to it. The cities, roads and label pipelines differ too. WOMD's segments were selected for interactions; no selection for
-  interactions is documented for nuPlan".
+  interactions is documented for nuPlan, whose splits were balanced across days, cities and driving scenarios and which leaves out night and heavy
+  rain."
 - What the cut-ins of other days cannot tell: every cut-in that this covariate counts was seen from the recording vehicle, which keeps to its lanes.
   The covariate "cannot tell a lane that drivers like from one into which the ego draws them", and a part of such an effect is taken out of the
-  vehicle's own. Without the covariate the estimate has the opposite fault (a liking for its lanes counts as its effect); that estimate is
-  {odds(n['estimators']['completed']['along_the_road, lanes by place'])} here (table below).
+  vehicle's own. "The reverse holds as well: if cut-ins ahead of the followers in its own lane were a fifth rarer, or were seen that much less often, a
+  true 1 would come out as 1.08." Here the covariate raises the estimate: without it, it is {odds(n['estimators']['completed']['along_the_road, lanes by place'])},
+  {over(n['estimators']['completed']['along_the_road, lanes by place'], q['over_womd']['womd'])} times WOMD's counterpart. The plan has a row of its own only for the opposite disagreement (an excess without the
+  covariate and none with it), so N1's row stands as it is.
+- "The first question is about the average over cut-ins, not about the typical drive."
 
 ### Its other versions and its parts (secondary, no correction for multiple tests)
 
@@ -227,7 +251,8 @@ The six estimators of `womdcut/beside.py`; the first is the main comparison of d
 {num(low, 2)} and {num(high, 2)} with intervals that hold 1. The plan chose the form before the run, on mini and in simulated studies, because with lanes
 that are liked for themselves "it is centred at the true value and scatters least"; the others are given whatever they show.
 
-**How the vehicle is driven** (plan, secondary 3). At the instants with a cut-in or an attempt ahead of any follower, the recording vehicle drove at
+**How the vehicle is driven** (plan, secondary 3). At the instants with a cut-in or an attempt ahead of any follower (they are chosen by the outcome), the
+recording vehicle drove at
 {num(apart['how_the_ego_drives']['speed_m_s']['reference'], 2)} m/s and the vehicles beside it at {num(apart['how_the_ego_drives']['speed_m_s']['beside_it'], 2)} m/s (difference {num(apart['how_the_ego_drives']['speed_m_s']['difference'], 2, True)} {ci(apart['how_the_ego_drives']['speed_m_s']['ci95'])}); the room to the vehicle ahead was {num(apart['how_the_ego_drives']['gap_ahead_m']['reference'], 1)} against {num(apart['how_the_ego_drives']['gap_ahead_m']['beside_it'], 1)} m
 (difference {num(apart['how_the_ego_drives']['gap_ahead_m']['difference'], 1, True)} {ci(apart['how_the_ego_drives']['gap_ahead_m']['ci95'], 1)}), the headway {num(apart['how_the_ego_drives']['headway_s']['reference'], 2)} against {num(apart['how_the_ego_drives']['headway_s']['beside_it'], 2)} s. With these held constant:
 
@@ -258,10 +283,13 @@ sentence is not added. Nothing is read from the excess that is left ({odds(held)
     for city in ("las_vegas", "boston", "singapore", "pittsburgh"):
         x = n["by_city"][city]
         out.append(f"| {city.replace('_', ' ').title()} alone | {odds(x)} | {counts(x)} |")
-    day, stretch = apart["without_one_day_of_a_vehicle"], apart["without_one_stretch"]
+    day, stretch, met = apart["without_one_day_of_a_vehicle"], apart["without_one_stretch"], apart["drives_that_met_as_one"]["by_city"]["las_vegas"]
     lane = n["lane"]["together"]["ahead"]["map"]
     out += ["", f"""Without any one of the {day['units']} days of a vehicle that hold a cut-in the odds ratio lies between {num(math.exp(day['smallest']['log_odds_ratio']), 2)} and {num(math.exp(day['largest']['log_odds_ratio']), 2)}, without any one of the
-{stretch['units']} stretches of road between {num(math.exp(stretch['smallest']['log_odds_ratio']), 2)} and {num(math.exp(stretch['largest']['log_odds_ratio']), 2)}. Outside Las Vegas the cut-ins are too few for an estimate of any use, as the plan foresaw.
+{stretch['units']} stretches of road between {num(math.exp(stretch['smallest']['log_odds_ratio']), 2)} and {num(math.exp(stretch['largest']['log_odds_ratio']), 2)}. Complete refits, "a check that is reported", give standard errors of {num(day['se_by_refits'], 4)} over the days and {num(stretch['se_by_refits'], 4)}
+over the stretches, against {num(n1['se_over_days'], 4)} and {num(n1['se_over_stretches'], 4)} by the one-step jackknife that is used. The error over drives rests on {met['clusters']} clusters in Las Vegas, one of
+them with {num(100 * met['share_of_the_largest'], 0)}% of the segments there, "so that this error is itself uncertain". Outside Las Vegas the cut-ins are too few for an estimate of any
+use, as the plan foresaw. The parts have no reading of their own.
 
 **The lane model of deviation D5** (plan, secondary 5; a human follower 15 to 60 m ahead of the recording vehicle in its lane against one in the lane
 of a vehicle beside it, and the vehicle against a human follower in its lane):
@@ -283,7 +311,8 @@ those of the first question, which also allow for stretches of road that are pas
 {odds(n['estimators']['completed']['beside']).split(' ')[0]} here, has {ci(n['estimators']['completed']['beside']['ci95'])} by the errors of the first question (table of the six estimators) and {ci(alike['ci95'])} by these.
 
 **H1 as registered for WOMD** (all followers, with junctions; secondary 6): {num(math.exp(reg['log_odds_ratio']), 2)} {ci(reg['ci95'])} from {reg['events_in_those_strata']['sdc']:,} and {reg['events_in_those_strata']['hdv']:,} cut-ins, {ratio(reg['over_womd'])} times WOMD's.
-This estimator is raised by uneven recording on WOMD (deviation D4) and in the bench below, so it is no evidence of an excess here either.
+It is given for completeness. Not a reading of the plan: uneven recording raises this estimator on WOMD (deviation D4) and in the bench below, so we do
+not count it as evidence of an excess here either.
 
 ### Second question: do the responses of H2 to H4 come out for the recording vehicle as well?
 
@@ -305,8 +334,8 @@ tests; "equivalent" if not different and the 90% interval lies within 0.10 m/s²
   vehicles that others of them detected). The two versions lead to different rows, so the plan's addition applies: "{h3['adds']}".
 - H4: "{h4['text']}".
 
-The differences from WOMD's estimates are given, not tested, and by the plan "not read as an effect of automated driving". Neither difference for H3 is
-clean, because detection works in opposite directions in the two datasets.
+The differences from WOMD's estimates are given, not tested; by the plan such a difference "is not read as an effect of automated driving". For H3 it adds
+that "neither difference is clean": detection raises "ego minus human" by about 0.14 m/s² on nuPlan and by about 0.03 on WOMD.
 
 **H5** (human followers when the recording vehicle changes lanes; secondary 8, outside Holm's correction): {plain(h5)} m/s² ({h5['n_sdc']:,} / {h5['n_hdv']:,} events),
 {num(h5['minus_womd']['estimate'], 3, True)} {ci(h5['minus_womd']['ci95'], 3)} from WOMD's estimate. Against the pairs of human-driven vehicles whose follower is within 15, 30 and 45 m of the recording vehicle,
@@ -329,21 +358,29 @@ records that break off or start late as often as WOMD's at the same distance); `
     for name, h in (("T3, H2", "H2"), ("T4, H3", "H3")):
         x = said[h]
         out.append(f"| {name} | `womd` | {num(x['womd'], 3, True)} m/s² | measurement alone creates {num(x['made_by_measurement'], 3, True)} {ci(x['ci95'], 3)} m/s² | | {yes[x['not_by_the_viewpoint_alone']]} |")
-    b2 = bw["main"]
+    b2, comparison = bw["main"], ("odds_ratios", "womd", "beside_sdc", "completed", "B")
+    every, covered, alone = (node(o, comparison) for o in (t["other_sets"]["all_sites"], main["well_covered_windows"], t["other_sets"]["9uas-hf8b"]))
+    big, allf = (o["odds_ratios"]["complete"]["beside_sdc"]["completed"]["events"][0] for o in (t["other_sets"]["9uas-hf8b"], main))
     out += ["", f"""The plan's sentence for four true statements: "losses and errors like those of WOMD's records do not by themselves produce the registered odds ratio
 among vehicles that drive with the SDC", "nor that of the main comparison", "nor the differences of H2 and H3". `published` gives the same answer as
 `womd` on T1 and T2, so nothing is added for it. What measurement alone creates in the measures of H2 and H3 has the sign opposite to WOMD's
 differences.
 
-Two things a reader should know beside the statements; neither is a reading that the plan fixed:
+Three things a reader should know beside the statements; none of them is a reading that the plan fixed:
 
-- **The view from one vehicle raises both odds ratios.** B is above 1 for H1's estimator ({num(bw['registered']['B'], 2)} {ci(bw['registered']['B_ci95'])}) and for the main comparison ({num(b2['B'], 2)} {ci(b2['B_ci95'])}):
-  on these runs an ordinary car, recorded as WOMD records, appears to be cut in on more often than as filmed.
+- **The view from one vehicle raises H1's estimator, and probably the main comparison.** B is {num(bw['registered']['B'], 2)} {ci(bw['registered']['B_ci95'])} for the first ({num(bp['registered']['B'], 2)} {ci(bp['registered']['B_ci95'])} in
+  `published`) and {num(b2['B'], 2)} {ci(b2['B_ci95'])} for the second. The second is less firm: it is {num(bp['main']['B'], 2)} {ci(bp['main']['B_ci95'])} in `published`, {bench(every)} with the
+  development site and {bench(covered)} in the windows that are filmed far enough ahead and behind. So on these runs an ordinary car, recorded as WOMD
+  records, appears to be cut in on more often than as filmed.
 - **T2 holds by a small margin and treats WOMD's estimate as exact.** The upper limit of B, {num(b2['B_ci95'][1], 3)}, is below WOMD's {num(b2['womd'], 3)} (in `published` {num(bp['main']['B_ci95'][1], 3)}). With the
   error of WOMD's own estimate, {num(b2['womd'], 3)} is {bench(b2['womd_over_B'])} times B, an interval that holds 1: that the main comparison on WOMD exceeds what
   such recording creates is not shown at this level once both errors count. The plan uses no factor B to correct an estimate of WOMD (highways in
-  one direction against city streets), so this ratio is no corrected estimate. The plan itself warns that few blocks carry the variance, "so these
-  intervals are still somewhat too narrow".
+  one direction against city streets), so this ratio is no corrected estimate. The plan had expected T2 to come out true if B was below about 1.09; B
+  is higher, and T2 is true because its error is smaller than on the development site. The plan itself warns that few blocks carry the variance, "so
+  these intervals are still somewhat too narrow".
+- **One run carries the result.** {big:g} of the {allf:g} completed cut-ins ahead of the reference in the main comparison, as filmed, come from run 4 of the site
+  I-90/I-94 stationary, on the same highway as the development site. On that run alone the upper limit of B for the main comparison is {num(alone['ci95'][1], 3)}, above
+  WOMD's {num(b2['womd'], 3)}; the runs on I-294 lower it and add blocks.
 
 By site, in the view `womd` (odds ratio of the reference as recorded, and B; completed cut-ins ahead of the reference / of the human followers as
 filmed):
@@ -354,25 +391,25 @@ filmed):
     for name, o in sets:
         r, m = o["odds_ratios"]["womd"]["registered"]["completed_unweighted"], o["odds_ratios"]["womd"]["beside_sdc"]["completed"]
         filmed = o["odds_ratios"]["complete"]["beside_sdc"]["completed"]["events"]
-        out.append(f"| {name} | {bench(r['odds_ratio'])} | {bench(r.get('B'))} | {bench(m['odds_ratio'])} | {bench(m.get('B'))} | {filmed[0]:g} / {filmed[1]:g} |")
-    big = t["other_sets"]["9uas-hf8b"]["odds_ratios"]["complete"]["beside_sdc"]["completed"]["events"][0]
-    allf = main["odds_ratios"]["complete"]["beside_sdc"]["completed"]["events"][0]
-    out += ["", f"""{big:g} of the {allf:g} completed cut-ins ahead of the reference in the main comparison come from the one run of the site I-90/I-94 stationary, so the result
-rests mostly on that run. As filmed, the reference is an ordinary car: its odds ratios are {bench(main['odds_ratios']['complete']['registered']['completed_unweighted']['odds_ratio'])} (H1's estimator) and {bench(main['odds_ratios']['complete']['beside_sdc']['completed']['odds_ratio'])} (main
+        out.append(f"| {name} | {bench(r['odds_ratio'])} | {bench(r.get('B'), 3)} | {bench(m['odds_ratio'])} | {bench(m.get('B'), 3)} | {filmed[0]:g} / {filmed[1]:g} |")
+    out += ["", f"""As filmed, the reference is an ordinary car: its odds ratios are {bench(main['odds_ratios']['complete']['registered']['completed_unweighted']['odds_ratio'])} (H1's estimator) and {bench(main['odds_ratios']['complete']['beside_sdc']['completed']['odds_ratio'])} (main
 comparison).
 
-Limits, from the plan: the losses of `womd` depend on distance only, while WOMD loses cutters ahead of human followers somewhat more often than ahead
+Limits, from the plan: "The bench says nothing about look or driving, because the reference is an ordinary car"; "the sites are taken as they are, so no
+interval covers other roads"; T1 uses the followers that TGSIM has, and the inflation of H1 over all followers and roads is larger (on WOMD the loss of
+records alone gives 1.25, outside junctions 1.32); the losses of `womd` depend on distance only, while WOMD loses cutters ahead of human followers somewhat more often than ahead
 of the SDC at equal distance; these are highways in one direction without junctions, and no factor B is used to correct an estimate of WOMD for city
 streets; and "the bench shows how large an effect of recording is in simulated views, not that none is left in WOMD".
 
 ## What follows for the paper
 
-- The abstract, the results and the conclusion say that drivers also cut in more readily ahead of a sensor vehicle driven by hand in Las Vegas, and
-  that the excess on WOMD is therefore no evidence about the Waymo vehicle in particular. The look of a sensor vehicle, what is left of the viewpoint
-  or of a liking for its lanes, professional driving and the labels are named as what can produce it; none of them is shown to do so.
-- H2 is reported as not produced by being a recording vehicle with a professional driver; H3 as not told apart, with the sentence on its own track;
-  H4 without a statement.
-- The bench is reported with its four statements, with both factors B and with the limits above.
+- The abstract, the results and the conclusion say that an excess of cut-ins also appears ahead of a sensor vehicle that professionals drive by hand in
+  Las Vegas, and that the excess on WOMD therefore does not count as evidence about the Waymo vehicle in particular. The look of a sensor vehicle, what
+  is left of the viewpoint or of a liking for its lanes, professional driving and the labels are named as what can produce it; none of them is shown to
+  do so.
+- H2: no difference of a relevant size for that vehicle, so being a recording vehicle with a professional driver does not produce the difference found
+  on WOMD; not an effect of automated driving. H3: these data do not tell, with the sentence on the vehicle's own track. H4: no statement.
+- The bench is reported with its four statements, with the factors B of both views and with the limits above.
 - The run record above is the public list of the starts.
 
 ## Data and terms
@@ -381,9 +418,22 @@ nuPlan v1.1 is available under CC BY-NC-SA 4.0 and the Motional Dataset Terms, f
 and 2026-12-22 (val, test) from https://registry.opendata.aws/motional-nuplan. The Third Generation Simulation Data (TGSIM; U.S. Department of
 Transportation, Federal Highway Administration, public domain) were accessed on 2026-12-21: I-294 L1 (https://doi.org/10.21949/1404217), I-294 L2
 (https://doi.org/10.21949/1404224) and I-90/I-94 stationary (https://doi.org/10.21949/1404218) for the result, I-90/I-94 moving
-(https://doi.org/10.21949/1404212) for development. No raw or derived trajectory data of either dataset is in this repository; what is given are
+(https://doi.org/10.21949/1404212) for development; I-395 (https://doi.org/10.21949/1404222) was loaded, and its run is out of scale and was not used. No raw or derived trajectory data of either dataset is in this repository; what is given are
 aggregate results. Neither provider endorses this work."""]
-    return "\n".join(out) + "\n"
+    return tidy("\n".join(out)) + "\n"
+
+
+def tidy(text: str, width: int = 150) -> str:
+    """The paragraphs and the items of lists filled to one width; headings and tables as they are."""
+    out = []
+    for block in text.split("\n\n"):
+        if block.lstrip().startswith(("|", "#")):
+            out.append(block)
+            continue
+        items = re.split(r"\n(?=(?:- |\d\. ))", block)
+        out.append("\n".join(textwrap.fill(" ".join(x.split()), width, subsequent_indent=re.match(r"(?:- |\d\. )?", x).end() * " ", break_long_words=False,
+                                            break_on_hyphens=False) for x in items))
+    return "\n\n".join(out)
 
 
 def main(argv: list[str] | None = None) -> int:

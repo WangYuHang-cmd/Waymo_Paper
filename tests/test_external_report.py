@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import importlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -61,3 +62,17 @@ def test_an_odds_ratio_from_too_few_cut_ins_is_not_printed():
     assert er.odds({"log_odds_ratio": -0.4, "ci95": [0.0, 405376.66], "few": True}) == "too few"
     assert er.odds({"log_odds_ratio": None}) == "none" and er.odds(None) == "none"
     assert er.bench({"value": 0.6034}) == "0.60 (no interval)" and er.bench({"value": None}) == "none"
+
+
+def test_every_quotation_is_in_the_frozen_plan():
+    def plain(text: str) -> str:
+        return re.sub(r"\s+", " ", re.sub(r"[`*]", "", text))
+
+    plan, seen = plain((er.ROOT / "prereg/EXTERNAL_PLAN.md").read_text()).lower().replace("'", '"'), 0
+    for block in er.OUT.read_text().split("\n\n"):
+        parts = plain(block).split('"')
+        assert len(parts) % 2 == 1, block[:80]
+        for passage in (x.strip(" .;,") for q in parts[1::2] for x in q.split("...")):
+            seen += len(passage) > 2
+            assert passage.lower().replace("'", '"') in plan, passage
+    assert seen > 30

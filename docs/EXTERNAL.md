@@ -5,11 +5,11 @@ decision in the files is another one. Every estimate is in `docs/EXTERNAL_TABLES
 
 The analyses of WOMD left two questions that WOMD cannot answer. Does the excess of cut-ins ahead of the SDC need the Waymo vehicle, or does a sensor
 vehicle that a professional drives by hand show it too (nuPlan)? And how large an odds ratio does the view from one vehicle create by itself (TGSIM,
-filmed from outside the traffic)? The plan for both was frozen and pushed on 24 December 2026 (commit `63c4686`), before any comparison of
-cut-ins or of responses between nuPlan's recording vehicle and other vehicles had been computed (on its small split mini the analysis had run with
-scrambled labels only), and before the bench had been run on the 22 runs of TGSIM that were not used for development. Section 2 of the plan lists
-everything that had been seen. The plan fixes how every outcome is read. Sentences in quotation marks below are its words; whatever goes beyond them
-is marked as not fixed in advance.
+filmed from outside the traffic)? The plan for both was frozen and pushed on 24 December 2026 (commit `63c4686`), before any comparison of cut-ins or
+of responses between nuPlan's recording vehicle and other vehicles had been computed (on its small split mini the analysis had run with scrambled
+labels only), and before the bench had been run on the 22 runs of TGSIM that were not used for development. Section 2 of the plan lists everything
+that had been seen. The plan fixes how every outcome is read. Sentences in quotation marks below are its words; whatever goes beyond them is marked as
+not fixed in advance.
 
 ## In short
 
@@ -23,85 +23,103 @@ is marked as not fixed in advance.
 | TGSIM, T2: the same for the main comparison | 1.14 [1.01, 1.27], upper limit below WOMD's 1.325 | true |
 | TGSIM, T3 and T4: what measurement alone creates in the measures of H2 and H3 | +0.013 [0.005, 0.022] and +0.035 [0.022, 0.049] m/s², against -0.106 and -0.090 in WOMD | true |
 
-1. **The excess of cut-ins is not particular to the Waymo vehicle.** Ahead of nuPlan's recording vehicle, which professionals drive by hand, the odds
-   of a cut-in were 1.31 [1.11, 1.56] times those ahead of the human followers beside it in like lanes. WOMD's counterpart is 1.33 [1.13, 1.58]; the
-   ratio of the two is 0.99 [0.77, 1.25], an estimate, not a test. The plan's reading: "an excess also appears ahead of a sensor vehicle that a professional drives by hand, beyond what the place of its lane on the road and the cut-ins there on other days explain, so it needs neither the Waymo vehicle nor an automated driver. The look, what is left of the viewpoint or of a liking for the lanes that it uses, the way professionals drive or the labels can produce it. The excess on WOMD no longer counts as evidence about the Waymo vehicle in particular, in the abstract too". The five forms of
-   the estimator that the plan did not choose give 1.13 to 1.29 with intervals that hold 1 (secondary).
-2. **The response of H2 did not come out for the hand-driven vehicle.** "no difference of a relevant size, and the 95% interval leaves out the estimate from WOMD, taken as exact. Being a recording vehicle with a professional driver does not produce the difference found on WOMD here". The plan does not read the difference between the two datasets
-   as an effect of automated driving. On H3 these data do not tell, and H4 is undecided.
-3. **The view from one vehicle did not by itself produce the results on the filmed highways.** All four statements are true in the view that decides
-   (`womd`), and the harsher view (`published`) gives the same answers on T1 and T2. The view does raise both odds ratios, and T2 holds by a small
-   margin (section TGSIM).
+1. **An excess of cut-ins also appears ahead of a sensor vehicle that is driven by hand, so the one on WOMD is no evidence about the Waymo vehicle in
+   particular.** Ahead of nuPlan's recording vehicle, which professionals drive (nearly all of the data are from Las Vegas), the odds of a cut-in were
+   1.31 [1.11, 1.56] times those ahead of the human followers beside it in like lanes. WOMD's counterpart is 1.33 [1.13, 1.58]; the ratio of the two
+   is 0.99 [0.77, 1.25], an estimate, not a test. The plan's reading: "an excess also appears ahead of a sensor vehicle that a professional drives by
+   hand, beyond what the place of its lane on the road and the cut-ins there on other days explain, so it needs neither the Waymo vehicle nor an
+   automated driver. The look, what is left of the viewpoint or of a liking for the lanes that it uses, the way professionals drive or the labels can
+   produce it. The excess on WOMD no longer counts as evidence about the Waymo vehicle in particular, in the abstract too". The five forms of the
+   estimator that the plan did not choose give 1.13 to 1.29 with intervals that hold 1 (secondary).
+2. **On H2, giving way, the hand-driven vehicle shows no difference of a relevant size.** "no difference of a relevant size, and the 95% interval
+   leaves out the estimate from WOMD, taken as exact. Being a recording vehicle with a professional driver does not produce the difference found on
+   WOMD here". The estimate has the sign of WOMD's and 42% of its size; the difference between the two, +0.061 [-0.013, 0.135], holds 0, and the plan
+   does not read it as an effect of automated driving. On H3 these data do not tell, and H4 is undecided.
+3. **The view from one vehicle did not by itself produce results of the size of WOMD's on the filmed highways.** All four statements are true in the
+   view that decides (`womd`), and the harsher view (`published`) gives the same answers on T1 and T2. But the view does raise H1's estimator, and T2,
+   on the main comparison, holds by a small margin and rests mostly on one run (section TGSIM).
 
 ## How the runs went
 
-Both scripts were run from one checkout of the tag (`63c4686`), without arguments, with the inputs of `prereg/data_manifest_external.json` (compared before
-the first start and again after the last; `scripts/s64_external_manifest.py`), through the job queue of the machine. The plan (section 5, step 5) asks
-for every start that passed the guard, with how it ended:
+Both scripts were run from one checkout of the tag (`63c4686`), without arguments, with the inputs of `prereg/data_manifest_external.json` (compared
+before the first start and again after the last; `scripts/s64_external_manifest.py`), through the job queue of the machine. The plan (section 5, step
+5) asks for every start that passed the guard, with how it ended:
 
-| Start (EST) | Script | Ended | Peak memory, GB |
+| Passed the guard (EST) | Script | Ended | Peak memory of the main process, GB |
 |---|---|---|---|
-| 2026-12-24 15:09 | `s62_nuplan_h1.py` | status 0 after 55 min; wrote `nuplan_h1.json` | 1.49 |
-| 2026-12-24 16:04 | `s63_tgsim_bench.py` | status 1 after 6 min: 163 of 212 chunks left, started again | 0.54 |
-| 2026-12-24 16:09 | `s63_tgsim_bench.py` | status 1 after 6 min: 144 of 212 chunks left, started again | 0.54 |
-| 2026-12-24 16:15 | `s63_tgsim_bench.py` | status 1 after 6 min: 130 of 212 chunks left, started again | 0.53 |
-| 2026-12-24 16:21 | `s63_tgsim_bench.py` | status 1 after 6 min: 117 of 212 chunks left, started again | 0.62 |
-| 2026-12-24 16:27 | `s63_tgsim_bench.py` | status 1 after 6 min: 104 of 212 chunks left, started again | 0.62 |
-| 2026-12-24 16:33 | `s63_tgsim_bench.py` | status 1 after 6 min: 92 of 212 chunks left, started again | 0.53 |
-| 2026-12-24 16:38 | `s63_tgsim_bench.py` | status 1 after 6 min: 79 of 212 chunks left, started again | 0.56 |
-| 2026-12-24 16:44 | `s63_tgsim_bench.py` | status 1 after 6 min: 66 of 212 chunks left, started again | 0.63 |
-| 2026-12-24 16:51 | `s63_tgsim_bench.py` | status 1 after 6 min: 54 of 212 chunks left, started again | 0.62 |
-| 2026-12-24 16:56 | `s63_tgsim_bench.py` | status 1 after 6 min: 40 of 212 chunks left, started again | 0.65 |
-| 2026-12-24 17:03 | `s63_tgsim_bench.py` | status 1 after 6 min: 32 of 212 chunks left, started again | 0.62 |
-| 2026-12-24 17:08 | `s63_tgsim_bench.py` | status 1 after 6 min: 23 of 212 chunks left, started again | 0.53 |
-| 2026-12-24 17:15 | `s63_tgsim_bench.py` | status 1 after 7 min: 13 of 212 chunks left, started again | 0.53 |
-| 2026-12-24 17:22 | `s63_tgsim_bench.py` | status 1 after 6 min: 5 of 212 chunks left, started again | 0.53 |
-| 2026-12-24 17:27 | `s63_tgsim_bench.py` | status 0 after 7 min; wrote `tgsim_bench.json` | 0.66 |
+| 2026-12-24 15:09:39 | `s62_nuplan_h1.py` | status 0 after 55 min; wrote `nuplan_h1.json` | 1.49 |
+| 2026-12-24 16:04:28 | `s63_tgsim_bench.py` | status 1 after 6 min: 163 of 212 chunks left, started again | 0.54 |
+| 2026-12-24 16:09:59 | `s63_tgsim_bench.py` | status 1 after 6 min: 144 of 212 chunks left, started again | 0.54 |
+| 2026-12-24 16:15:53 | `s63_tgsim_bench.py` | status 1 after 6 min: 130 of 212 chunks left, started again | 0.53 |
+| 2026-12-24 16:21:33 | `s63_tgsim_bench.py` | status 1 after 6 min: 117 of 212 chunks left, started again | 0.62 |
+| 2026-12-24 16:27:03 | `s63_tgsim_bench.py` | status 1 after 6 min: 104 of 212 chunks left, started again | 0.62 |
+| 2026-12-24 16:33:24 | `s63_tgsim_bench.py` | status 1 after 6 min: 92 of 212 chunks left, started again | 0.53 |
+| 2026-12-24 16:38:58 | `s63_tgsim_bench.py` | status 1 after 6 min: 79 of 212 chunks left, started again | 0.56 |
+| 2026-12-24 16:44:48 | `s63_tgsim_bench.py` | status 1 after 6 min: 66 of 212 chunks left, started again | 0.63 |
+| 2026-12-24 16:51:02 | `s63_tgsim_bench.py` | status 1 after 6 min: 54 of 212 chunks left, started again | 0.62 |
+| 2026-12-24 16:56:57 | `s63_tgsim_bench.py` | status 1 after 6 min: 40 of 212 chunks left, started again | 0.65 |
+| 2026-12-24 17:03:00 | `s63_tgsim_bench.py` | status 1 after 6 min: 32 of 212 chunks left, started again | 0.62 |
+| 2026-12-24 17:08:51 | `s63_tgsim_bench.py` | status 1 after 6 min: 23 of 212 chunks left, started again | 0.53 |
+| 2026-12-24 17:15:02 | `s63_tgsim_bench.py` | status 1 after 7 min: 13 of 212 chunks left, started again | 0.53 |
+| 2026-12-24 17:22:10 | `s63_tgsim_bench.py` | status 1 after 6 min: 5 of 212 chunks left, started again | 0.53 |
+| 2026-12-24 17:27:59 | `s63_tgsim_bench.py` | status 0 after 7 min; wrote `tgsim_bench.json` | 0.66 |
 
 `s62_nuplan_h1.py` wrote its result at its first start. `s63_tgsim_bench.py` works for a fixed time at each start, keeps the chunks that are done and
-ends with status 1 while chunks are left; the plan foresees that it "is started again until no chunk is left". Its 212 chunks were computed once
-each; the starts that ended with status 1 printed the names of their chunks and no estimate. No start was refused, stopped for memory or killed, and none
-ended with an error; no log holds a traceback or a warning. No result file and no log was opened before both result files existed: the helper
-that made the starts showed return codes and file sizes only. The two result files were committed
-as written, in the checkout of the tag, before anything was derived from them (commit 989429a), and `results/external/final_run_record.json` holds the
-table above. Software as at the freeze (the files list no change): Python 3.12.4, numpy 2.1.1, pandas 2.2.2, scipy 1.17.1, statsmodels 0.15.0.
+ends with status 1 while chunks are left; the plan foresees that it "is started again until no chunk is left". Its 212 chunks were computed once each;
+the starts that ended with status 1 printed the names of their chunks and no estimate. No start was refused, stopped for memory or killed, and none
+ended with an error; no log holds a traceback or a warning. Nobody opened a result file or a log before both result files existed: the helper that
+made the starts showed return codes and file sizes only (the job queue reads the line on memory at the end of every log by itself). The plan wants the
+results committed at once; nuPlan's was committed together with TGSIM's, 92 minutes after it had been written, unopened until then. Both were
+committed as written, in the checkout of the tag, before anything was derived from them (commit 989429a), and `results/external/final_run_record.json`
+holds the table above. The memory of the two worker processes of `s63_tgsim_bench.py`, up to 0.7 GB each, is not in the table. Software as at the
+freeze (the files list no change): Python 3.12.4, numpy 2.1.1, pandas 2.2.2, scipy 1.17.1, statsmodels 0.15.0.
 
 ## nuPlan: a sensor vehicle driven by hand
 
 **Data.** nuPlan v1.1, splits val and test without the 20 logs that mini also contains: 2,710 logs of 274 drives, cut into 33,211 segments of 20 s
-(183.6 h), 68 days of one vehicle, 410 stretches of road. 21,262 of the segments are in Las Vegas, and so are 581 of the 609 cut-ins ahead of
-the recording vehicle that enter the first question. As the plan says, "the result is one about this fleet in Las Vegas". The train split was not
-used and will not be added.
+(183.6 h), 68 days of one vehicle, 410 stretches of road. 21,262 of the segments are in Las Vegas, and so are 581 of the 609 cut-ins ahead of the
+recording vehicle that enter the first question. As the plan says, "the result is one about this fleet in Las Vegas". The train split was not used and
+will not be added.
 
 ### First question: do drivers cut in more ahead of the recording vehicle than ahead of the human drivers beside it?
 
-The estimator, chosen on mini without the recording vehicle's outcomes, is `along_the_road, lanes by place and other days`: the human followers at all places along the road in one
-model, with the number of lanes to the kerb and the cut-ins into the same lane on other days held constant. One two-sided test at the level 0.05;
-"equivalent" if not different and the 90% interval lies inside 0.80 to 1.25. Standard errors over the day of one vehicle and the stretch of road,
-Student's t with 57 degrees of freedom. Cut-ins: ahead of the recording vehicle / of the human followers beside it / of human followers elsewhere.
+The estimator, chosen on mini without the recording vehicle's outcomes, is `along_the_road, lanes by place and other days`: the human followers at all
+places along the road in one model, with the number of lanes to the kerb and the cut-ins into the same lane on other days held constant. One two-sided
+test at the level 0.05; "equivalent" if not different and the 90% interval lies inside 0.80 to 1.25. Standard errors over the day of one vehicle and
+the stretch of road, Student's t with 57 degrees of freedom. Cut-ins: ahead of the recording vehicle / of the human followers beside it / of human
+followers elsewhere.
 
 | | Odds ratio [95%] | 90% interval | p | Cut-ins | Outcome | Over WOMD's counterpart | Over the mean of WOMD's two samples |
 |---|---|---|---|---|---|---|---|
 | **N1**, completed cut-ins | 1.31 [1.11, 1.56] | [1.14, 1.52] | 0.0025 | 609 / 880 / 2,655 | difference | 0.99 [0.77, 1.25] | 0.97 [0.77, 1.22] |
 | attempts (secondary) | 1.13 [0.97, 1.33] | [0.99, 1.29] | 0.122 | 993 / 1,555 / 4,876 | inconclusive | 0.92 [0.75, 1.13] | 0.90 [0.74, 1.09] |
 
-Reading fixed in advance for a difference above 1: "an excess also appears ahead of a sensor vehicle that a professional drives by hand, beyond what the place of its lane on the road and the cut-ins there on other days explain, so it needs neither the Waymo vehicle nor an automated driver. The look, what is left of the viewpoint or of a liking for the lanes that it uses, the way professionals drive or the labels can produce it. The excess on WOMD no longer counts as evidence about the Waymo vehicle in particular, in the abstract too".
+Reading fixed in advance for a difference above 1: "an excess also appears ahead of a sensor vehicle that a professional drives by hand, beyond what
+the place of its lane on the road and the cut-ins there on other days explain, so it needs neither the Waymo vehicle nor an automated driver. The
+look, what is left of the viewpoint or of a liking for the lanes that it uses, the way professionals drive or the labels can produce it. The excess on
+WOMD no longer counts as evidence about the Waymo vehicle in particular, in the abstract too".
 
 What belongs to this reading by the plan:
 
 - The 90% interval does not lie inside 0.80 to 1.25, so the sentence on a difference smaller than the smallest relevant one is not added.
-- The ratio to WOMD's counterpart (1.33 [1.13, 1.58], the form `by_place` on the confirmation part) "is an estimate with a 95% interval, not a test, and 'not
-  different from WOMD' is not used as a finding".
-- For attempts the rule gives another outcome ("undecided. The 95% interval holds both no excess and one as large as the estimate from WOMD"). They are secondary: "If the two disagree, N1 decides."
+- The ratio to WOMD's counterpart (1.33 [1.13, 1.58], the form `by_place` on the confirmation part) "is an estimate with a 95% interval, not a test,
+  and 'not different from WOMD' is not used as a finding".
+- For attempts the rule gives another outcome ("undecided. The 95% interval holds both no excess and one as large as the estimate from WOMD"). They
+  are secondary: "If the two disagree, N1 decides." The estimate from WOMD is here its counterpart for attempts, 1.23 [1.08, 1.40]; the plan does not
+  say which it means, and against the 1.33 of completed cut-ins the upper limit, 1.326, would lie just below.
 - What else goes into it: nuPlan's web page says that its operators were told to drive "safely, confidently and assertively", its paper "to use a
   natural driving style and drive safely" (arXiv 2403.04133); they drove by hand towards a goal on routes known beforehand. "An assertive driver may
   be cut in on less than the average human follower, and one who slows down near a goal more, so the way they drive may hide an effect of the look or
   the viewpoint or add to it. The cities, roads and label pipelines differ too. WOMD's segments were selected for interactions; no selection for
-  interactions is documented for nuPlan".
+  interactions is documented for nuPlan, whose splits were balanced across days, cities and driving scenarios and which leaves out night and heavy
+  rain."
 - What the cut-ins of other days cannot tell: every cut-in that this covariate counts was seen from the recording vehicle, which keeps to its lanes.
   The covariate "cannot tell a lane that drivers like from one into which the ego draws them", and a part of such an effect is taken out of the
-  vehicle's own. Without the covariate the estimate has the opposite fault (a liking for its lanes counts as its effect); that estimate is
-  1.18 [0.92, 1.52] here (table below).
+  vehicle's own. "The reverse holds as well: if cut-ins ahead of the followers in its own lane were a fifth rarer, or were seen that much less often,
+  a true 1 would come out as 1.08." Here the covariate raises the estimate: without it, it is 1.18 [0.92, 1.52], 0.89 [0.66, 1.20] times WOMD's
+  counterpart. The plan has a row of its own only for the opposite disagreement (an excess without the covariate and none with it), so N1's row stands
+  as it is.
+- "The first question is about the average over cut-ins, not about the typical drive."
 
 ### Its other versions and its parts (secondary, no correction for multiple tests)
 
@@ -117,27 +135,27 @@ The six estimators of `womdcut/beside.py`; the first is the main comparison of d
 | along_the_road, lanes by place | 1.18 [0.92, 1.52] | 609 / 880 / 2,655 | 0.88 [0.65, 1.19] | 1.07 [0.86, 1.33] | 0.84 [0.65, 1.08] |
 | along_the_road, lanes by place and other days (**N1**) | 1.31 [1.11, 1.56] | 609 / 880 / 2,655 |  | 1.13 [0.97, 1.33] |  |
 
-Only the estimator of the first question has an interval above 1 for completed cut-ins; the five forms that were not chosen lie between
-1.13 and 1.29 with intervals that hold 1. The plan chose the form before the run, on mini and in simulated studies, because with lanes
-that are liked for themselves "it is centred at the true value and scatters least"; the others are given whatever they show.
+Only the estimator of the first question has an interval above 1 for completed cut-ins; the five forms that were not chosen lie between 1.13 and 1.29
+with intervals that hold 1. The plan chose the form before the run, on mini and in simulated studies, because with lanes that are liked for themselves
+"it is centred at the true value and scatters least"; the others are given whatever they show.
 
-**How the vehicle is driven** (plan, secondary 3). At the instants with a cut-in or an attempt ahead of any follower, the recording vehicle drove at
-8.47 m/s and the vehicles beside it at 9.63 m/s (difference -1.16 [-1.34, -0.98]); the room to the vehicle ahead was 39.8 against 41.9 m
-(difference -2.1 [-3.9, -0.3]), the headway 4.41 against 4.18 s. With these held constant:
+**How the vehicle is driven** (plan, secondary 3). At the instants with a cut-in or an attempt ahead of any follower (they are chosen by the outcome),
+the recording vehicle drove at 8.47 m/s and the vehicles beside it at 9.63 m/s (difference -1.16 [-1.34, -0.98]); the room to the vehicle ahead was
+39.8 against 41.9 m (difference -2.1 [-3.9, -0.3]), the headway 4.41 against 4.18 s. With these held constant:
 
 | Estimator | Held constant | Completed cut-ins | Times the one without them | Attempts | Times the one without them |
 |---|---|---|---|---|---|
-| along_the_road, lanes by place and other days | speeds | 1.28 [1.07, 1.54] | 0.98 [0.94, 1.01] | 1.11 [0.94, 1.31] | 0.98 [0.95, 1.00] |
-| along_the_road, lanes by place | speeds | 1.13 [0.87, 1.46] | 0.95 [0.92, 0.99] | 1.03 [0.83, 1.29] | 0.96 [0.93, 1.00] |
-| beside | speeds | 1.01 [0.75, 1.34] | 0.85 [0.77, 0.94] | 1.12 [0.89, 1.40] | 0.87 [0.75, 0.99] |
-| along_the_road, lanes by place and other days | speeds and room | 1.26 [1.04, 1.52] | 0.96 [0.92, 1.01] | 1.10 [0.93, 1.30] | 0.97 [0.93, 1.01] |
-| along_the_road, lanes by place | speeds and room | 1.12 [0.86, 1.45] | 0.95 [0.90, 1.00] | 1.03 [0.82, 1.29] | 0.96 [0.92, 1.00] |
-| beside | speeds and room | 1.00 [0.75, 1.33] | 0.84 [0.75, 0.95] | 1.12 [0.90, 1.39] | 0.87 [0.75, 1.00] |
+| along_the_road, lanes by place and other days | speeds | 1.28 [1.07, 1.54] | 0.976 [0.942, 1.011] | 1.11 [0.94, 1.31] | 0.978 [0.954, 1.002] |
+| along_the_road, lanes by place | speeds | 1.13 [0.87, 1.46] | 0.954 [0.916, 0.994] | 1.03 [0.83, 1.29] | 0.964 [0.931, 0.999] |
+| beside | speeds | 1.01 [0.75, 1.34] | 0.851 [0.769, 0.943] | 1.12 [0.89, 1.40] | 0.866 [0.754, 0.995] |
+| along_the_road, lanes by place and other days | speeds and room | 1.26 [1.04, 1.52] | 0.959 [0.915, 1.005] | 1.10 [0.93, 1.30] | 0.972 [0.934, 1.011] |
+| along_the_road, lanes by place | speeds and room | 1.12 [0.86, 1.45] | 0.945 [0.897, 0.996] | 1.03 [0.82, 1.29] | 0.961 [0.919, 1.004] |
+| beside | speeds and room | 1.00 [0.75, 1.33] | 0.844 [0.746, 0.954] | 1.12 [0.90, 1.39] | 0.866 [0.746, 1.005] |
 
 The plan reads the version with the room, and only a fall: "If N1 is a difference above 1 and the ratio of the estimate at equal speeds and room to it
 lies below 1 (95% interval), the paper adds that the speed at which the vehicle is driven and the room ahead of it may account for a part of the
-excess or for all of it ...; otherwise it gives the numbers without that sentence." The ratio is 0.96 [0.92, 1.01]; its interval does not lie below 1, so the
-sentence is not added. Nothing is read from the excess that is left (1.26 [1.04, 1.52]), because holding the room can itself make one.
+excess or for all of it ...; otherwise it gives the numbers without that sentence." The ratio is 0.959 [0.915, 1.005]; its interval does not lie below
+1, so the sentence is not added. Nothing is read from the excess that is left (1.26 [1.04, 1.52]), because holding the room can itself make one.
 
 **Parts** (the estimator of N1 in each).
 
@@ -160,8 +178,11 @@ sentence is not added. Nothing is read from the excess that is left (1.26 [1.04,
 | Singapore alone | too few | 10 / 2 / 14 |
 | Pittsburgh alone | none | 1 / 1 / 8 |
 
-Without any one of the 58 days of a vehicle that hold a cut-in the odds ratio lies between 1.28 and 1.36, without any one of the
-97 stretches of road between 1.27 and 1.35. Outside Las Vegas the cut-ins are too few for an estimate of any use, as the plan foresaw.
+Without any one of the 58 days of a vehicle that hold a cut-in the odds ratio lies between 1.28 and 1.36, without any one of the 97 stretches of road
+between 1.27 and 1.35. Complete refits, "a check that is reported", give standard errors of 0.0769 over the days and 0.0842 over the stretches,
+against 0.0759 and 0.0864 by the one-step jackknife that is used. The error over drives rests on 23 clusters in Las Vegas, one of them with 19% of the
+segments there, "so that this error is itself uncertain". Outside Las Vegas the cut-ins are too few for an estimate of any use, as the plan foresaw.
+The parts have no reading of their own.
 
 **The lane model of deviation D5** (plan, secondary 5; a human follower 15 to 60 m ahead of the recording vehicle in its lane against one in the lane
 of a vehicle beside it, and the vehicle against a human follower in its lane):
@@ -175,13 +196,14 @@ of a vehicle beside it, and the vehicle against a human follower in its lane):
 Read as in D5: `beyond_the_lane` is not above 1 (95% interval) and `lane` is not either, so "these data do not tell the two apart". By the plan this
 "changes nothing in the reading of N1". On WOMD's confirmation part `lane` is 1.52 [1.19, 1.94] and `beyond_the_lane` 0.88 [0.64, 1.21].
 
-The intervals of this model, of H1 as registered below and of the responses near the recording vehicle use errors over the days of each vehicle
-alone and the normal distribution (the bootstrap for H1), as on WOMD and as the plan fixes for them (secondary 5, 6 and 8). They are narrower than
-those of the first question, which also allow for stretches of road that are passed again and again: the main comparison of deviation D4,
-1.18 here, has [0.87, 1.60] by the errors of the first question (table of the six estimators) and [1.03, 1.36] by these.
+The intervals of this model, of H1 as registered below and of the responses near the recording vehicle use errors over the days of each vehicle alone
+and the normal distribution (the bootstrap for H1), as on WOMD and as the plan fixes for them (secondary 5, 6 and 8). They are narrower than those of
+the first question, which also allow for stretches of road that are passed again and again: the main comparison of deviation D4, 1.18 here, has [0.87,
+1.60] by the errors of the first question (table of the six estimators) and [1.03, 1.36] by these.
 
-**H1 as registered for WOMD** (all followers, with junctions; secondary 6): 1.47 [1.33, 1.62] from 846 and 2,932 cut-ins, 0.88 [0.77, 1.01] times WOMD's.
-This estimator is raised by uneven recording on WOMD (deviation D4) and in the bench below, so it is no evidence of an excess here either.
+**H1 as registered for WOMD** (all followers, with junctions; secondary 6): 1.47 [1.33, 1.62] from 846 and 2,932 cut-ins, 0.88 [0.77, 1.01] times
+WOMD's. It is given for completeness. Not a reading of the plan: uneven recording raises this estimator on WOMD (deviation D4) and in the bench below,
+so we do not count it as evidence of an excess here either.
 
 ### Second question: do the responses of H2 to H4 come out for the recording vehicle as well?
 
@@ -195,25 +217,30 @@ tests; "equivalent" if not different and the 90% interval lies within 0.10 m/s²
 | H3 by its own track, m/s² | +0.127 [0.057, 0.197] | [0.068, 0.185] | 0.002 | difference | -0.090 | +0.217 [0.126, 0.308] | 812 / 5,327 |
 | H4, s | +0.055 [-0.039, 0.149] | [-0.023, 0.133] | 0.489 | inconclusive | +0.137 | -0.082 [-0.195, 0.031] | 214 / 1,045 |
 
-- H2: "no difference of a relevant size, and the 95% interval leaves out the estimate from WOMD, taken as exact. Being a recording vehicle with a professional driver does not produce the difference found on WOMD here".
-- H3: "no difference as large as the bound. The 95% interval also holds the estimate from WOMD, so these data do not tell whether being a recording vehicle with a professional driver produces the difference found there". The plan decides H3 with the recording vehicle's values changed to what they would have been, had it been detected like the
-  others, because noise lowers a lowest acceleration and only this vehicle has an exact track (mean change -0.155 m/s², measured on recording
-  vehicles that others of them detected). The two versions lead to different rows, so the plan's addition applies: "By the ego's own exact track the outcome is another one, so here the noise of detected tracks is as large as the effect in question".
+- H2: "no difference of a relevant size, and the 95% interval leaves out the estimate from WOMD, taken as exact. Being a recording vehicle with a
+  professional driver does not produce the difference found on WOMD here".
+- H3: "no difference as large as the bound. The 95% interval also holds the estimate from WOMD, so these data do not tell whether being a recording
+  vehicle with a professional driver produces the difference found there". The plan decides H3 with the recording vehicle's values changed to what
+  they would have been, had it been detected like the others, because noise lowers a lowest acceleration and only this vehicle has an exact track
+  (mean change -0.155 m/s², measured on recording vehicles that others of them detected). The two versions lead to different rows, so the plan's
+  addition applies: "By the ego's own exact track the outcome is another one, so here the noise of detected tracks is as large as the effect in
+  question".
 - H4: "undecided; no statement".
 
-The differences from WOMD's estimates are given, not tested, and by the plan "not read as an effect of automated driving". Neither difference for H3 is
-clean, because detection works in opposite directions in the two datasets.
+The differences from WOMD's estimates are given, not tested; by the plan such a difference "is not read as an effect of automated driving". For H3 it
+adds that "neither difference is clean": detection raises "ego minus human" by about 0.14 m/s² on nuPlan and by about 0.03 on WOMD.
 
-**H5** (human followers when the recording vehicle changes lanes; secondary 8, outside Holm's correction): -0.027 [-0.109, 0.056] m/s² (376 / 4,588 events),
--0.176 [-0.315, -0.037] from WOMD's estimate. Against the pairs of human-driven vehicles whose follower is within 15, 30 and 45 m of the recording vehicle,
-H2 is -0.004 [-0.060, 0.052], -0.031 [-0.077, 0.015], -0.033 [-0.071, 0.004] (errors over the days of each vehicle alone, normal distribution).
+**H5** (human followers when the recording vehicle changes lanes; secondary 8, outside Holm's correction): -0.027 [-0.109, 0.056] m/s² (376 / 4,588
+events), -0.176 [-0.315, -0.037] from WOMD's estimate. Against the pairs of human-driven vehicles whose follower is within 15, 30 and 45 m of the
+recording vehicle, H2 is -0.004 [-0.060, 0.052], -0.031 [-0.077, 0.015], -0.033 [-0.071, 0.004] (errors over the days of each vehicle alone, normal
+distribution).
 
 ## TGSIM: how large an excess can the viewpoint create?
 
-Every vehicle is filmed from outside, and an ordinary human-driven car takes the part of the SDC. The same 20 s are analysed as filmed and as that
-car would have recorded them; B is the odds ratio of the second analysis over that of the first. The result comes from the 22 runs of three sites that
-were not used for development: 2,966 windows around 2,506 cars. The view `womd` decides (vehicles within 78 m, errors that grow with distance,
-records that break off or start late as often as WOMD's at the same distance); `published` is a harsher case and decides nothing.
+Every vehicle is filmed from outside, and an ordinary human-driven car takes the part of the SDC. The same 20 s are analysed as filmed and as that car
+would have recorded them; B is the odds ratio of the second analysis over that of the first. The result comes from the 22 runs of three sites that
+were not used for development: 2,966 windows around 2,506 cars. The view `womd` decides (vehicles within 78 m, errors that grow with distance, records
+that break off or start late as often as WOMD's at the same distance); `published` is a harsher case and decides nothing.
 
 | Statement | View | WOMD's estimate | B [95%] | WOMD's over B [95%] | By the plan's rule |
 |---|---|---|---|---|---|
@@ -229,44 +256,52 @@ among vehicles that drive with the SDC", "nor that of the main comparison", "nor
 `womd` on T1 and T2, so nothing is added for it. What measurement alone creates in the measures of H2 and H3 has the sign opposite to WOMD's
 differences.
 
-Two things a reader should know beside the statements; neither is a reading that the plan fixed:
+Three things a reader should know beside the statements; none of them is a reading that the plan fixed:
 
-- **The view from one vehicle raises both odds ratios.** B is above 1 for H1's estimator (1.17 [1.08, 1.26]) and for the main comparison (1.14 [1.01, 1.27]):
-  on these runs an ordinary car, recorded as WOMD records, appears to be cut in on more often than as filmed.
-- **T2 holds by a small margin and treats WOMD's estimate as exact.** The upper limit of B, 1.275, is below WOMD's 1.325 (in `published` 1.306). With the
-  error of WOMD's own estimate, 1.325 is 1.17 [0.88, 1.54] times B, an interval that holds 1: that the main comparison on WOMD exceeds what
-  such recording creates is not shown at this level once both errors count. The plan uses no factor B to correct an estimate of WOMD (highways in
-  one direction against city streets), so this ratio is no corrected estimate. The plan itself warns that few blocks carry the variance, "so these
-  intervals are still somewhat too narrow".
+- **The view from one vehicle raises H1's estimator, and probably the main comparison.** B is 1.17 [1.08, 1.26] for the first (1.17 [0.99, 1.39] in
+  `published`) and 1.14 [1.01, 1.27] for the second. The second is less firm: it is 1.05 [0.84, 1.31] in `published`, 1.08 [0.98, 1.19] with the
+  development site and 1.01 [0.81, 1.25] in the windows that are filmed far enough ahead and behind. So on these runs an ordinary car, recorded as
+  WOMD records, appears to be cut in on more often than as filmed.
+- **T2 holds by a small margin and treats WOMD's estimate as exact.** The upper limit of B, 1.275, is below WOMD's 1.325 (in `published` 1.306). With
+  the error of WOMD's own estimate, 1.325 is 1.17 [0.88, 1.54] times B, an interval that holds 1: that the main comparison on WOMD exceeds what such
+  recording creates is not shown at this level once both errors count. The plan uses no factor B to correct an estimate of WOMD (highways in one
+  direction against city streets), so this ratio is no corrected estimate. The plan had expected T2 to come out true if B was below about 1.09; B is
+  higher, and T2 is true because its error is smaller than on the development site. The plan itself warns that few blocks carry the variance, "so
+  these intervals are still somewhat too narrow".
+- **One run carries the result.** 271 of the 312 completed cut-ins ahead of the reference in the main comparison, as filmed, come from run 4 of the
+  site I-90/I-94 stationary, on the same highway as the development site. On that run alone the upper limit of B for the main comparison is 1.333,
+  above WOMD's 1.325; the runs on I-294 lower it and add blocks.
 
 By site, in the view `womd` (odds ratio of the reference as recorded, and B; completed cut-ins ahead of the reference / of the human followers as
 filmed):
 
 | Runs | H1's estimator | B | Main comparison | B | Cut-ins of the main comparison as filmed |
 |---|---|---|---|---|---|
-| the 22 unseen runs (the result) | 1.16 [1.01, 1.33] | 1.17 [1.08, 1.26] | 1.02 [0.81, 1.28] | 1.14 [1.01, 1.27] | 312 / 315 |
-| all four sites | 1.20 [1.08, 1.34] | 1.16 [1.09, 1.24] | 1.03 [0.85, 1.26] | 1.08 [0.98, 1.19] | 463 / 430 |
-| I-90/I-94 moving (development) (`6a6e-vfvi`) | 1.37 [1.09, 1.73] | 1.12 [0.96, 1.31] | 1.05 [0.57, 1.93] | 0.93 [0.76, 1.13] | 151 / 115 |
-| I-294 L1 (`7zjf-a4zf`) | 0.85 [0.50, 1.46] | 1.05 [0.77, 1.43] | 0.60 (no interval) | 0.84 (no interval) | 35 / 20 |
-| I-90/I-94 stationary (`9uas-hf8b`) | 1.27 [1.10, 1.46] | 1.22 [1.12, 1.32] | 1.10 [0.85, 1.43] | 1.18 [1.05, 1.33] | 271 / 284 |
-| I-294 L2 (`tpsq-zrwa`) | 0.79 [0.32, 1.92] | 0.86 [0.58, 1.26] | 0.42 [0.07, 2.44] | 1.58 [0.30, 8.24] | 6 / 11 |
+| the 22 unseen runs (the result) | 1.16 [1.01, 1.33] | 1.170 [1.082, 1.265] | 1.02 [0.81, 1.28] | 1.137 [1.014, 1.275] | 312 / 315 |
+| all four sites | 1.20 [1.08, 1.34] | 1.161 [1.086, 1.242] | 1.03 [0.85, 1.26] | 1.080 [0.981, 1.189] | 463 / 430 |
+| I-90/I-94 moving (development) (`6a6e-vfvi`) | 1.37 [1.09, 1.73] | 1.125 [0.963, 1.313] | 1.05 [0.57, 1.93] | 0.929 [0.765, 1.129] | 151 / 115 |
+| I-294 L1 (`7zjf-a4zf`) | 0.85 [0.50, 1.46] | 1.050 [0.773, 1.427] | 0.60 (no interval) | 0.844 (no interval) | 35 / 20 |
+| I-90/I-94 stationary (`9uas-hf8b`) | 1.27 [1.10, 1.46] | 1.219 [1.123, 1.323] | 1.10 [0.85, 1.43] | 1.184 [1.052, 1.333] | 271 / 284 |
+| I-294 L2 (`tpsq-zrwa`) | 0.79 [0.32, 1.92] | 0.856 [0.582, 1.261] | 0.42 [0.07, 2.44] | 1.576 [0.302, 8.235] | 6 / 11 |
 
-271 of the 312 completed cut-ins ahead of the reference in the main comparison come from the one run of the site I-90/I-94 stationary, so the result
-rests mostly on that run. As filmed, the reference is an ordinary car: its odds ratios are 0.99 [0.88, 1.12] (H1's estimator) and 0.89 [0.73, 1.10] (main
-comparison).
+As filmed, the reference is an ordinary car: its odds ratios are 0.99 [0.88, 1.12] (H1's estimator) and 0.89 [0.73, 1.10] (main comparison).
 
-Limits, from the plan: the losses of `womd` depend on distance only, while WOMD loses cutters ahead of human followers somewhat more often than ahead
-of the SDC at equal distance; these are highways in one direction without junctions, and no factor B is used to correct an estimate of WOMD for city
-streets; and "the bench shows how large an effect of recording is in simulated views, not that none is left in WOMD".
+Limits, from the plan: "The bench says nothing about look or driving, because the reference is an ordinary car"; "the sites are taken as they are, so
+no interval covers other roads"; T1 uses the followers that TGSIM has, and the inflation of H1 over all followers and roads is larger (on WOMD the
+loss of records alone gives 1.25, outside junctions 1.32); the losses of `womd` depend on distance only, while WOMD loses cutters ahead of human
+followers somewhat more often than ahead of the SDC at equal distance; these are highways in one direction without junctions, and no factor B is used
+to correct an estimate of WOMD for city streets; and "the bench shows how large an effect of recording is in simulated views, not that none is left in
+WOMD".
 
 ## What follows for the paper
 
-- The abstract, the results and the conclusion say that drivers also cut in more readily ahead of a sensor vehicle driven by hand in Las Vegas, and
-  that the excess on WOMD is therefore no evidence about the Waymo vehicle in particular. The look of a sensor vehicle, what is left of the viewpoint
-  or of a liking for its lanes, professional driving and the labels are named as what can produce it; none of them is shown to do so.
-- H2 is reported as not produced by being a recording vehicle with a professional driver; H3 as not told apart, with the sentence on its own track;
-  H4 without a statement.
-- The bench is reported with its four statements, with both factors B and with the limits above.
+- The abstract, the results and the conclusion say that an excess of cut-ins also appears ahead of a sensor vehicle that professionals drive by hand
+  in Las Vegas, and that the excess on WOMD therefore does not count as evidence about the Waymo vehicle in particular. The look of a sensor vehicle,
+  what is left of the viewpoint or of a liking for its lanes, professional driving and the labels are named as what can produce it; none of them is
+  shown to do so.
+- H2: no difference of a relevant size for that vehicle, so being a recording vehicle with a professional driver does not produce the difference found
+  on WOMD; not an effect of automated driving. H3: these data do not tell, with the sentence on the vehicle's own track. H4: no statement.
+- The bench is reported with its four statements, with the factors B of both views and with the limits above.
 - The run record above is the public list of the starts.
 
 ## Data and terms
@@ -275,5 +310,5 @@ nuPlan v1.1 is available under CC BY-NC-SA 4.0 and the Motional Dataset Terms, f
 and 2026-12-22 (val, test) from https://registry.opendata.aws/motional-nuplan. The Third Generation Simulation Data (TGSIM; U.S. Department of
 Transportation, Federal Highway Administration, public domain) were accessed on 2026-12-21: I-294 L1 (https://doi.org/10.21949/1404217), I-294 L2
 (https://doi.org/10.21949/1404224) and I-90/I-94 stationary (https://doi.org/10.21949/1404218) for the result, I-90/I-94 moving
-(https://doi.org/10.21949/1404212) for development. No raw or derived trajectory data of either dataset is in this repository; what is given are
-aggregate results. Neither provider endorses this work.
+(https://doi.org/10.21949/1404212) for development; I-395 (https://doi.org/10.21949/1404222) was loaded, and its run is out of scale and was not used.
+No raw or derived trajectory data of either dataset is in this repository; what is given are aggregate results. Neither provider endorses this work.
