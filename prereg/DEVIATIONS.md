@@ -647,4 +647,4 @@ with the habit there does not speak against such a liking.
 *Starts.* The first start (from `eac9966`, 25 December 2026, 01:05 EST) ended after ten minutes with `FileNotFoundError`: the external disk that holds
 `derived/streets` had dropped out of the system while the script ran, and `validation_seg_path.parquet` was no longer there when it was to be read a second
 time. Nothing was shown or written. The run is started again from the same code; the script checks the sha256 of the tables (`prereg/street_tables.json`)
-before it works.
+before it works. The second start (from `56a4dc7`, 01:20) wrote the result.
