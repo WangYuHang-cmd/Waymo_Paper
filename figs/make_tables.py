@@ -1,4 +1,4 @@
-"""Tables I-V of the manuscript and S1-S9 of its supplement as LaTeX. Every number is a macro \\nv{key} of paper/numbers.tex.
+"""Tables I-V of the manuscript and S1-S11 of its supplement as LaTeX. Every number is a macro \\nv{key} of paper/numbers.tex.
 
     python figs/make_tables.py            # write paper/tables/*.tex
     python figs/make_tables.py --check    # write nothing; exit 1 if a table is stale or uses an unknown key
@@ -6,7 +6,7 @@
 This file holds which numbers a table shows: keys of figs/paper_numbers.py, written <key>, with {s} for the sample. The
 wording (captions, row labels, notes and all of Table I) belongs to the manuscript, which is not part of this
 repository, and is read from paper/tables/table_text.toml; without that file there is nothing to do.
-A key must be an entry of paper_numbers.build(). The only exception are the post hoc keys (deviations D3 to D5, V1 to V3) and those of the external
+A key must be an entry of paper_numbers.build(). The only exception are the post hoc keys (deviations D3 to D6, V1 to V4) and those of the external
 plan whose results do not exist yet: they are listed, print as ??key?? in the PDF, and need no new run of this script once
 paper_numbers.py has found them. Where nuPlan's results are there and an odds ratio of them is not, it rests on fewer cut-ins than the plan asks for: the
 table then says so (left_out()). The tables need the packages booktabs and array.
@@ -58,6 +58,7 @@ THREATS = (
     ("room", (("leader", "<bal.{s}.sdc.haslead.mean> / <bal.{s}.hdv.haslead.mean>"),
               ("gap", "<bal.{s}.sdc.leadgap.mean> / <bal.{s}.hdv.leadgap.mean>"))),
     ("lane", (("control", "<like.{s}.out.lane.or> <like.{s}.out.lane.ci>"), ("matched", "<lane.{s}.own.or> <lane.{s}.own.ci>"))),
+    ("speed", (("held", "<left.{s}.main.hspeed.or> <left.{s}.main.hspeed.ci>"), ("all", "<left.{s}.main.all.or> <left.{s}.main.all.ci>"))),
     ("overlap", (("weakest", "<H5.{s}.indep.b> <H5.{s}.indep.ci>"),)),
     ("box", (("front", "<H4.{s}.front.b> <H4.{s}.front.ci>"),)),
     ("before", (("follower", "<resp.{s}.b4.before.neither.diff> <resp.{s}.b4.before.neither.ci>"),
@@ -158,6 +159,18 @@ SEEN = ("range", "womd", "published")
 BENCH = (("registered", "tg.{v}.registered.B"), *((d, f"tg.{{v}}.{d}.B") for d in ("every", "beside", "notlane", "cutter", "lane")), RULE,
          *((f"{d}_try", f"tg.{{v}}.{d}.try.B") for d in ("every", "beside", "notlane", "cutter", "lane")), RULE, ("beside_plain", "tg.{v}.beside.plain.B"))
 KEPT = ("registered", "beside")                  # of a planted effect
+
+# Table S10: what is left of the excess with the habit of the lane, the speeds and the room held (deviations D6 and V4): the columns, and (row, what is held, the columns that have it)
+LEFT = ("main", "place", *pn.LANE_RATIOS.values())
+HELD = (("none", "none", LEFT), ("lane", "lane", ("main", "place")), ("lane_with", "lane.with", ("place",)), ("lane_without", "lane.without", ("place",)), RULE,
+        ("habit", "habit", LEFT), ("classes", "classes", ("main", "place")), ("speed", "speed", LEFT), ("room", "room", LEFT), RULE,
+        ("hspeed", "hspeed", LEFT), ("hspeed_change", "hspeed.change", LEFT), ("all", "all", LEFT), ("all_change", "all.change", LEFT), ("curves", "curves", LEFT),
+        ("with", "all.with", ("place",)), ("without", "all.without", ("place",)), RULE,
+        ("none_try", "none.try", LEFT), ("hspeed_try", "hspeed.try", LEFT), ("all_try", "all.try", LEFT))
+HELD_VALIDATION = ("none", "hspeed", "all", RULE, "none_try", "hspeed_try", "all_try")
+
+# Table S11: the errors over stretches of street against those over segments, by the size of the squares ("" for the main one, 250 m)
+CELLS = ("100", "", "500", "1000")
 
 
 def nv(cell: str, **names: str) -> str:
@@ -342,9 +355,32 @@ def table_bench(text: dict) -> str:
     return table(text, "@{}lccc@{}", [row(["", *text["columns"]])], body)
 
 
+def left_cells(s: str, held: str, columns: tuple[str, ...]) -> list[str]:
+    return [f"<left.{s}.{r}.{held}.or> <left.{s}.{r}.{held}.ci>" if r in columns else "" for r in LEFT]
+
+
+def table_left(text: dict) -> str:
+    rows, body = {x[0]: x for x in HELD if x is not RULE}, []
+    for s, title, shown in zip(("conf", "val"), text["samples"], (HELD, [x if x is RULE else rows[x] for x in HELD_VALIDATION]), strict=True):
+        body += ([r"\midrule"] if body else []) + [rf"\multicolumn{{6}}{{@{{}}l}}{{\emph{{{title}}}}} \\"]
+        body += [r"\addlinespace[2pt]" if x is RULE else row([text["rows"][x[0]], *map(nv, left_cells(s, x[1], x[2]))]) for x in shown]
+    return table(text, "@{}lccccc@{}", [row(["", *text["columns"]])], body)
+
+
+def street_cells(s: str, k: str) -> list[str]:
+    return [f"<street.{s}.{k}.ci>", *(f"<street.{s}.grow{m}.{k}>" for m in CELLS)]
+
+
+def table_streets(text: dict) -> str:
+    head = [row(["", *(rf"\multicolumn{{5}}{{c}}{{{c}}}" for c in text["samples"])]), r"\cmidrule(lr){2-6}\cmidrule(l){7-11}", row(["", *(text["columns"] * 2)])]
+    body = [row([text["rows"][k], *(nv(c) for s in ("conf", "val") for c in street_cells(s, k))]) for k in pn.STREETS.values()]
+    return table(text, "@{}lcccccccccc@{}", head, body)
+
+
 BUILD = {"table1_behaviours": table_behaviours, "table2_samples": table_samples, "table3_family": table_family,
          "table4_threats": table_threats, "table5_external": table_external, "tableA1_conference": table_conference, "tableS2_alike": table_alike, "tableS3_lane": table_lane,
-         "tableS4_near": table_near, "tableS5_more": table_more, "tableS6_complete": table_complete, "tableS7_nuplan": table_nuplan, "tableS8_responses": table_responses, "tableS9_bench": table_bench}
+         "tableS4_near": table_near, "tableS5_more": table_more, "tableS6_complete": table_complete, "tableS7_nuplan": table_nuplan, "tableS8_responses": table_responses, "tableS9_bench": table_bench,
+         "tableS10_left": table_left, "tableS11_streets": table_streets}
 PAIR = re.compile(r"\\nv\{((?:\w+\.)?nu\.[^{}]*)\.or\} \\nv\{\1\.ci\}")            # an odds ratio of nuPlan with its interval
 
 
@@ -379,6 +415,8 @@ def keys_in_code() -> set[str]:
     cells += [(f"<more.{s}.{k}.{h}.{e}>", {}) for s in ("conf", "val") for k in COMPLETE for h in pn.MEASURES for e in ("b", "ci", "nsdc", "nhdv")]
     cells += [(c, {}) for x in LANE if x is not RULE for s in ("conf", "val") for c in lane_cells(x[1], s)]
     cells += [(f"<lane.{s}.n.{k}>", {}) for s in ("conf", "val") for k in ("sdc", "own", "next", "third")]
+    cells += [(c, {}) for x in HELD if x is not RULE for s in ("conf", "val") if s == "conf" or x[0] in HELD_VALIDATION for c in left_cells(s, x[1], x[2])]
+    cells += [(c, {}) for k in pn.STREETS.values() for s in ("conf", "val") for c in street_cells(s, k)]
     cells += [(c, {}) for x in NUPLAN if x is not RULE for c in nuplan_cells(*x[1:])]
     cells += [(c, {}) for x in DIFFERENCES if x is not RULE for e in ("<{k}.b> <{k}.ci>", *(["<{k}.nsdc> / <{k}.nhdv>"] if x[2] else [])) for c in difference_cells(x[1], x[3], e)]
     cells += [(f"<{x[1]}.or> <{x[1]}.ci>", {"v": v}) for x in BENCH if x is not RULE for v in SEEN] + [(f"<tg.{v}.{d}.kept> <tg.{v}.{d}.kept.ci>", {}) for v in SEEN for d in KEPT]

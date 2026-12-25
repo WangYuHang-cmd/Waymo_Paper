@@ -1,0 +1,7 @@
+{
+ "note": "sha256 of the tables of scripts/s65_street_errors.py --link: where the segments lie and the SDC drives, in common coordinates (derived data, not in this repository)",
+ "training_20s.parquet": "464576a840d4279633c812b869ac3d671065d969d0a269e5c0f1e1a253bfe410",
+ "training_20s_path.parquet": "bdadbda47b5cb3598dac2a999a3343c08c7984e7eb25faf836d6679afe0129f1",
+ "validation_seg.parquet": "5f0ad496db99ae5acd6c3aeeaac79f80fa22254d2b1b6d207f6a3661fc97a403",
+ "validation_seg_path.parquet": "e02f130d389f7c676fac1d6c10292ac0271e7cbef2011a67f645f3121cc080cf"
+}

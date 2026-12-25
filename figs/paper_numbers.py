@@ -58,6 +58,22 @@ Keys are dotted, <subject>.<sample>.<detail>, sample = conf (confirmation part),
   kerb.S.beside|along          D4's main comparison, and the same with the human followers at all places along the road, with (.lanes; along:
                                .byplace) and without the number of lanes to the kerb held constant (womdcut/beside.py): or, ci, nsdc,
                                nbeside, nelse; .try attempts; kerb.S.rows.sdc|hdv.none|one|two|more  share of the rows by lanes to the kerb
+  street.S.n|others|largest    stretches of street of 250 m (post hoc, deviations D6 and V4; s65): how many, how many other segments of the sample a segment
+                               shares its own with, the largest; street.S.grow.<k>, the standard error over them against the one over segments
+                               (.least and .most of H1 to H5; street.S.grow<m>.<k> with squares of another size, <m> m),
+                               and street.S.<k>.ci, the interval with the larger of the two: k = H1..H5, main (D4's comparison), place (by place), own, beyond,
+                               total (D5); .try attempts
+  left.S.<rows>.<held>         what is left of the excess ahead of the SDC (womdcut/other_trips.py), with the largest of the errors over segments and over
+                               these stretches: rows = main, place, and own, beyond, total (D5's ratios); held = none, lane (main and place: the SDC's
+                               lane ahead and behind), habit, speed, room, hspeed (habit and speed), drive (speed and room), all, curves (all, as curves),
+                               classes (of the habit): or, ci, and .change.or, .change.ci against `lane` (D5: `none`); .try attempts; left.S.place.<held>.with|
+                               without, the SDC with a human beside it, and with none; held = lane, all; left.S.case.main|place|own, the letter of the reading
+  shared.S.share|median        segments of the confirmation part on a stretch of 250 m that also holds segments of the development subset, and of how many
+  habit.S.sdc|beside|else      the lane on other trips: share (of the trips past the place in the lane), others (median number of trips), none (share of
+                               rows without one); habit.S.slope.or, .ci, habit.S.class0..3, how well it tells the lane of the SDC
+  manner.S.speed|room|nobody|known   how the SDC drives beside human followers, over all instants with both: m/s; m to the vehicle ahead, none within
+                               100 m counted as 100; share with nobody on record there; m where both have somebody: sdc, beside, less (beside it
+                               less the SDC), ci; manner.S.total|direct, D4's main comparison with the covariates of the registered models
   yard.sdc|human|beside|cutter   D4's control with others in the place of the SDC (s55, development subset): the SDC itself, every human
                                driver, those beside the SDC, those with a possible cutter of their own: or, ci, nin, nout; .try attempts
   yard.speed|room.sdc|ahead    m/s, and m of recorded room ahead of the cutter, at the instants with both kinds: the SDC (own) and the vehicles
@@ -142,19 +158,21 @@ FILES = {
              "gap": "confirm/cutin_by_gap.D1.json", "events": "confirm/interactions.json",
              "response": "confirm/response_dynamics.json", "headway": "confirm/headway_recovery.json",
              "post_checks": "confirm/cutin_checks.D3.json", "post_headway": "confirm/headway_recovery.D3.json",
-             "alike": "confirm/cutin_checks.D4.json", "near": "confirm/headway_recovery.D4.json", "lane": "confirm/lane_match.D5.json"},
+             "alike": "confirm/cutin_checks.D4.json", "near": "confirm/headway_recovery.D4.json", "lane": "confirm/lane_match.D5.json",
+             "streets": "confirm/street_errors.D6.json"},
     "val": {"family": "validation/confirmatory.json", "drives": "validation/confirmatory.json",
             "hazard": "validation/cutin_hazard.json", "checks": "validation/cutin_checks.json",
             "gap": "validation/cutin_by_gap.json", "events": "validation/interactions.json",
             "response": "validation/response_dynamics.json", "headway": "validation/headway_recovery.json",
             "post_checks": "validation/cutin_checks.V1.json", "post_headway": "validation/headway_recovery.V1.json",
-            "alike": "validation/cutin_checks.V2.json", "near": "validation/headway_recovery.V2.json", "lane": "validation/lane_match.V3.json"},
+            "alike": "validation/cutin_checks.V2.json", "near": "validation/headway_recovery.V2.json", "lane": "validation/lane_match.V3.json",
+            "streets": "validation/street_errors.V4.json"},
     "dev": {"family": "dev/confirmatory.json", "drives": "dev/confirmatory.json",
             "hazard": "dev/cutin_hazard.json", "checks": "dev/cutin_checks.json",
             "gap": "dev/cutin_by_gap.json", "events": "dev/interactions.json",
             "response": "dev/response_dynamics.json", "headway": "dev/headway_recovery.json",
             "post_checks": "dev/cutin_checks.json", "post_headway": "dev/headway_recovery.json",
-            "alike": "dev/cutin_checks.json", "near": "dev/headway_recovery.json", "lane": "dev/lane_match.json"},
+            "alike": "dev/cutin_checks.json", "near": "dev/headway_recovery.json", "lane": "dev/lane_match.json", "streets": "dev/street_errors.json"},
 }
 NUPLAN = "external/nuplan_h1.json"       # s62, run once after the tag prereg-v1-external
 BENCH = "external/tgsim_bench.json"      # s63, the same
@@ -191,6 +209,13 @@ ESTIMATORS = {"conditional_logit": "", "conditional_logit_adjusted": ".adj", "ma
 FOLLOWERS = {"sdc": "sdc", "human_beside_sdc": "beside", "human_with_sdc": "along", "human_other_direction": "other"}
 PLACES = {"behind_more_than_45_m": "back45", "behind_30_45_m": "back30", "behind_15_30_m": "back15", "sdc": "sdc",
           "in_the_sdcs_lane_within_15_m": "own", "ahead_15_30_m": "front15", "ahead_30_45_m": "front30", "ahead_more_than_45_m": "front45"}
+STREETS = {**{h: h for h in HYPOTHESES}, "added": "main", "by_place": "place", "lane": "own", "beyond_the_lane": "beyond", "sdc_vs_beside": "total"}      # deviation D6 (s65)
+HELD = {"nothing": "none", "own_lane": "lane", "habit": "habit", "speeds": "speed", "room": "room", "habit_and_speeds": "hspeed", "speeds_and_room": "drive", "all": "all", "all_in_curves": "curves", "habit_in_classes": "classes"}
+SDC_APART = {"apart": "lane", "all_apart": "all"}                      # by_place with the SDC apart by whether somebody is beside it
+CHANGED = {k: "by_classes" if k == "habit_in_classes" else f"by_{k}" for k in HELD if k not in ("nothing", "own_lane")}
+CASES = {"added": "main", "by_place": "place", "lane": "own"}
+MANNER = {"speed_m_s": ("speed", 1), "room_ahead_m": ("room", 0), "nobody_ahead_on_record": ("nobody", None), "room_ahead_where_both_have_somebody_m": ("known", 1)}      # of
+#                                                                        `driving` in s65, with the digits; None: a share
 LANE_ALONG = {"ahead": "", "ahead_and_behind": "both."}              # deviation D5 (womdcut/lane_match.py)
 LANE_WAYS = {"map": "", "place": ".place"}
 LANE_RATIOS = {"lane": "own", "beyond_the_lane": "beyond", "sdc_vs_beside": "total"}
@@ -224,7 +249,7 @@ ATTEMPTS = {"attempts": "try", "attempts_reach_0.3_m": "reach", "completed": "do
 COMPLETE = {"complete": "full", "other": "other"}
 MEASURES = {"H2": ("follower_is_sdc", "H2_response"), "H3": ("follower_is_sdc", "H3_f_min_after"), "H5": ("cutter_is_sdc", "H5_response")}
 # keys that come from the post hoc blocks: extra strata, exposure and balance of H1's rows, event-time curves, D4
-POST_HOC = re.compile(rf"H1\.\w+\.({'|'.join(EXTRA_STRATA.values())}|rate|hours|rows)\.|bal\.|curve\.|(like|step|place|kept|weight|near|more|lane|kerb|nu|tg)\.")
+POST_HOC = re.compile(rf"H1\.\w+\.({'|'.join(EXTRA_STRATA.values())}|rate|hours|rows)\.|bal\.|curve\.|(like|step|place|kept|weight|near|more|lane|kerb|street|left|habit|manner|shared|nu|tg)\.")
 Z95, Z90 = 1.96, 1.645      # as s50 and s51
 MIN_EVENTS = 15             # as the contrasts of s43, s44 and s48
 
@@ -957,6 +982,92 @@ def lane(n: Numbers, s: str) -> None:
         lane_ratios(n, s, n.file(FILES[s]["lane"]))
 
 
+def streets(n: Numbers, s: str) -> None:
+    """s65, deviations D6 and V4: the errors over stretches of street, and what is left of the excess at equal habit of the lane and at equal speeds."""
+    if n.block(s, "streets", "explained") is None:
+        return
+    f = n.file(FILES[s]["streets"])
+    unit = f["main_unit"].value
+    q = f["units"][unit]
+    n.put(f"street.{s}.n", q["units"], count)
+    n.put(f"street.{s}.others", q["others_on_the_unit_of_a_segment"], fix(0))
+    n.put(f"street.{s}.largest", q["largest"], count)
+    if (q := f["streets_of_the_development_subset"]).value is not None:
+        n.put(f"shared.{s}.share", q[unit]["share"], percent())
+        n.put(f"shared.{s}.median", q[unit]["median"], fix(0))
+    q = f["over"][unit]
+    for name, k in STREETS.items():
+        for outcome in ("",) if name in HYPOTHESES else ("completed", "attempts"):
+            r, o = (q["alike"][outcome][name], OUTCOMES[outcome]) if outcome else (q["registered"][name], "")
+            first = f["over"]["segment"]
+            first = first["alike"][outcome][name] if outcome else first["registered"][name]
+            b, se = r["log_odds_ratio" if outcome else "estimate"].value, max(r["se"].value, first["se"].value)
+            of = f"95% interval of {r.source}, with the larger of its standard errors over segment and {unit}"
+            if outcome or name == "H1":
+                n.derive(f"street.{s}.{k}{o}.ci", [math.exp(b - Z95 * se), math.exp(b + Z95 * se)], interval(2), of)
+            else:
+                n.derive(f"street.{s}.{k}.ci", [b - Z95 * se, b + Z95 * se], interval(3), of)
+            for of, m in ((unit, ""), *((u, re.sub(r"\D", "", u)) for u in f["growth_of_the_standard_errors"].value if u != unit)):
+                n.put(f"street.{s}.grow{m}.{k}{o}", f["growth_of_the_standard_errors"][of][f"{name} ({outcome})" if outcome else name], fix(2))
+    grown = f["growth_of_the_standard_errors"][unit]
+    for k, best in (("least", min), ("most", max)):
+        n.derive(f"street.{s}.grow.{k}", best(grown[h].value for h in HYPOTHESES), fix(2), f"{k} of H1 to H5 in {grown.source}")
+    left(n, s, f["explained"], ("segment", unit))
+    for name, k in {"sdc": "sdc", "human_beside_sdc": "beside", "human_elsewhere": "else"}.items():
+        q = f["explained"]["habits"][name]
+        n.put(f"habit.{s}.{k}.share", q["share_in_the_lane"], percent())
+        n.put(f"habit.{s}.{k}.others", q["other_trips_median"], fix(0))
+        n.put(f"habit.{s}.{k}.none", q["without_another_trip"], percent())
+    for name, (k, nd) in MANNER.items():
+        fmt, ends = (percent(), interval(0, 100)) if nd is None else (fix(nd), interval(nd))
+        q = [f["driving"]["between"][name][u] for u in ("segment", unit)]
+        for of, who in (("first", "sdc"), ("second", "beside")):
+            n.put(f"manner.{s}.{k}.{who}", q[0][of], fmt)
+        less, se = -q[0]["difference"].value, max(r["se"].value for r in q)
+        n.derive(f"manner.{s}.{k}.less", less, fmt, f"-{q[0]['difference'].source}")
+        n.derive(f"manner.{s}.{k}.ci", [less - Z95 * se, less + Z95 * se], ends, f"95% interval of -{q[0]['difference'].source}, the larger of the errors over segment and {unit}")
+    for outcome in ("completed", "attempts"):
+        for k in ("total", "direct"):
+            q = [f["driving"]["registered"][u][outcome][k] for u in ("segment", unit)]
+            b, se = q[0]["log_odds_ratio"].value, max(r[e].value for r in q for e in ("se", "se_jackknife"))
+            n.derive(f"manner.{s}.{k}{OUTCOMES[outcome]}.or", math.exp(b), fix(2), f"exp of {q[0].source}")
+            n.derive(f"manner.{s}.{k}{OUTCOMES[outcome]}.ci", [math.exp(b - Z95 * se), math.exp(b + Z95 * se)], interval(2), f"95% interval of {q[0].source}, with the largest of its errors")
+    q = f["explained"]["habits"]["tells_the_lane_of_the_sdc"]
+    odds(n, f"habit.{s}.slope", q["slope"], "ci95")
+    for j, v in enumerate(q["share_of_the_sdc_by_class"].value):
+        if v is not None:
+            n.derive(f"habit.{s}.class{j}", v, percent(), f"{q.source}/share_of_the_sdc_by_class")
+
+
+def left(n: Numbers, s: str, x: Node, units: tuple[str, str]) -> None:
+    """womdcut/other_trips.py: every model with the larger of its errors over the two units: D4's main comparison and by place, and D5's ratios."""
+    def put(key: str, over: list[Node], log: str) -> None:
+        if any(r.value is None or r[log].value is None for r in over):
+            return
+        b, se = over[0][log].value, max(r[k].value for r in over for k in ("se", "se_jackknife") if k in r)
+        source = f"{over[0].source}, with the largest of its standard errors (sandwich and jackknife) over {' and '.join(units)}"
+        n.derive(f"{key}.or", math.exp(b), fix(2), f"exp of {source}")
+        n.derive(f"{key}.ci", [math.exp(b - Z95 * se), math.exp(b + Z95 * se)], interval(2), f"95% interval of {source}")
+
+    ratios = [("added", "main", "sdc"), ("by_place", "place", "sdc"), *(("lane", k, name) for name, k in LANE_RATIOS.items())]
+    for outcome in ("completed", "attempts"):
+        for rows, r, of in ratios:
+            models = [x["over"][u][outcome][rows] for u in units]
+            for held, h in HELD.items():
+                if held in models[0]:
+                    key = f"left.{s}.{r}.{h}{OUTCOMES[outcome]}"
+                    put(key, [m[held][of] for m in models], "log_odds_ratio")
+                    if held in CHANGED:
+                        put(f"{key}.change", [m[CHANGED[held]][of] for m in models], "log")
+        models = [x["over"][u][outcome]["by_place"] for u in units]
+        for held, h in SDC_APART.items():
+            for of, k in {"sdc": "with", "sdc_where_nobody_is_beside_it": "without"}.items():
+                if of in models[0][held]:
+                    put(f"left.{s}.place.{h}.{k}{OUTCOMES[outcome]}", [m[held][of] for m in models], "log_odds_ratio")
+    for rows, r in CASES.items() if "case" in x.value else ():                  # not read on the validation split
+        n.put(f"left.{s}.case.{r}", x["case"][rows]["case"], str)
+
+
 def shown(r: Node) -> bool:
     """There is an odds ratio, and it does not rest on too few cut-ins (`few`: the external plan gives their numbers only)."""
     return r["log_odds_ratio"].value is not None and not too_few(r)
@@ -1428,7 +1539,7 @@ def build(results: Path = RESULTS) -> Numbers:
     for s in FILES:
         for part in (family, gap_bands, hazard, checks, responses, headway):
             part(n, s)
-        for part in (post_hoc_h1, curves, like_for_like, lane, near_sdc, more_checks, compare_post_hoc):       # never a reason to stop: what they miss is listed
+        for part in (post_hoc_h1, curves, like_for_like, lane, streets, near_sdc, more_checks, compare_post_hoc):       # never a reason to stop: what they miss is listed
             try:
                 part(n, s)
             except MissingPath as e:

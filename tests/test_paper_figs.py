@@ -134,6 +134,31 @@ def test_the_comparison_of_d4_is_read_as_the_deviation_says(numbers: pn.Numbers)
     assert numbers.entries["step.dev.all.registered.every.or"]["value"] == pytest.approx(numbers.entries["H1.dev.or"]["value"], abs=1e-4)
 
 
+def test_what_is_left_of_the_excess_is_read_as_deviation_d6_says(numbers: pn.Numbers) -> None:
+    file = pn.FILES["conf"]["streets"]
+    if not (pn.RESULTS / file).exists():
+        assert not any(re.match(r"(street|left|habit|shared)\.conf\.", k) for k in numbers.entries) and any(file in p for p in numbers.pending)
+    f, e = json.loads((pn.RESULTS / pn.FILES["dev"]["streets"]).read_text()), {k: v["value"] for k, v in numbers.entries.items()}
+    for rows, r, of in (("by_place", "place", "sdc"), ("added", "main", "sdc"), ("lane", "own", "lane"), ("lane", "total", "sdc_vs_beside")):
+        over = [f["explained"]["over"][u]["completed"][rows] for u in ("segment", f["main_unit"])]
+        b, se = over[0]["all"][of]["log_odds_ratio"], max(v["all"][of][k] for v in over for k in ("se", "se_jackknife"))            # the largest of the errors
+        assert e[f"left.dev.{r}.all.or"] == pytest.approx(math.exp(b)) and e[f"left.dev.{r}.all.ci"] == pytest.approx([math.exp(b - 1.96 * se), math.exp(b + 1.96 * se)])
+        assert e[f"left.dev.{r}.all.change.or"] == pytest.approx(e[f"left.dev.{r}.all.or"] / e[f"left.dev.{r}.{'none' if rows == 'lane' else 'lane'}.or"])
+        assert f"left.dev.{r}.none.change.or" not in e
+    assert e["left.dev.place.none.or"] == pytest.approx(e["kerb.dev.along.or"], abs=1e-3) and e["left.dev.main.none.try.or"] == pytest.approx(e["like.dev.out.beside.try.or"], abs=1e-3)
+    assert e["left.dev.own.none.or"] == pytest.approx(e["lane.dev.own.or"], abs=1e-3)
+    q = f["driving"]["between"]["speed_m_s"]
+    less, se = -q["segment"]["difference"], max(q["segment"]["se"], q["street_250_m"]["se"])
+    assert e["manner.dev.speed.less"] == pytest.approx(less) and e["manner.dev.speed.ci"] == pytest.approx([less - 1.96 * se, less + 1.96 * se], abs=1e-3) and e["manner.dev.known.sdc"] < e["manner.dev.room.sdc"]
+    assert {e[f"left.dev.case.{r}"] for r in ("main", "place", "own")} <= {"a", "b", "c"}
+    assert e["street.dev.grow.least"] == min(e[f"street.dev.grow.H{k}"] for k in range(1, 6)) <= e["street.dev.grow.most"]
+    low, high = sorted((e["left.dev.place.lane.with.or"], e["left.dev.place.lane.without.or"]))
+    assert low < e["left.dev.place.lane.or"] < high
+    assert math.prod(e["street.dev.H1.ci"]) == pytest.approx(e["H1.dev.or"] ** 2, rel=1e-3) and sum(e["street.dev.H3.ci"]) == pytest.approx(2 * e["H3.dev.b"], abs=1e-3)
+    assert e["street.dev.main.ci"][0] < e["like.dev.out.beside.or"] < e["street.dev.main.ci"][1] and 0.5 < e["street.dev.grow.main"] < 2
+    assert e["habit.dev.sdc.share"] > e["habit.dev.beside.share"] and e["habit.dev.slope.or"] > 1 and 0.5 < e["shared.dev.share"] < 1
+
+
 @pytest.mark.parametrize("dry_run", ["nuplan_h1_womd_dev.json", "nuplan_h1_blind.json"])
 def test_the_results_on_nuplan_are_read_once_they_exist(numbers: pn.Numbers, tmp_path: Path, dry_run: str) -> None:
     if (pn.RESULTS / pn.NUPLAN).exists():
@@ -216,6 +241,23 @@ def test_the_tables_of_the_supplement_say_where_nuplan_has_too_few_cut_ins(tmp_p
             few = min(n.entries[f"{x[1]}.{k}"]["value"] for k in ("nsdc", "nbeside", *(("nelse",) if "beside" not in x[1] else ()))) < pn.MIN_EVENTS
             assert (cells[1] == "too few") == (few and x[0] != "main") and (not few or x[2] != "change" or cells[4].strip(" \\") == ""), x[0]
     assert any(c[1] == "too few" for c in first)
+
+
+def test_every_number_of_the_two_tables_of_d6_is_there_once_it_is_run(tmp_path: Path) -> None:
+    results = tmp_path / "results"
+    shutil.copytree(pn.RESULTS, results)
+    for s in ("conf", "val"):
+        if not (results / pn.FILES[s]["streets"]).exists():                  # the development subset stands in for a sample that has not been read
+            shutil.copy(pn.RESULTS / pn.FILES["dev"]["streets"], results / pn.FILES[s]["streets"])
+    n = pn.build(results)
+    words = {"caption": "c", "label": "l", "wide": True, "columns": ["a", "b", "c", "d", "e"], "samples": ["x", "y"],
+             "rows": {k: k for k in (*(x[0] for x in tables.HELD if x is not tables.RULE), *pn.STREETS.values())}}
+    for f, columns in ((tables.table_left, 6), (tables.table_streets, 11)):
+        made = f(words)
+        assert not set(tables.KEY.findall(made)) - set(n.entries)
+        rows = [x for x in made.splitlines() if " & " in x and "multicolumn" not in x]
+        assert len(rows) > 10 and all(x.count(" & ") == columns - 1 for x in rows)
+    assert all(pn.is_post_hoc(k) for k in tables.KEY.findall(tables.table_left(words) + tables.table_streets(words)) if not k.startswith("H"))
 
 
 def test_an_interval_with_degrees_of_freedom_is_that_of_t(tmp_path: Path) -> None:
